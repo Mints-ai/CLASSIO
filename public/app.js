@@ -178,6 +178,63 @@
         ${staff && !item.ack ? button('Acknowledge report', `ack-${item.id}`) : ''}
       </div>`).join('') : '<p class="empty">No absences have been reported in this demo.</p>'}</section>`;
   }
+  // Demo presence is scoped to this browser and expires when the teacher view stops checking in.
+  const availabilityPrefix = 'classio-availability:';
+  const availabilityFallback = new Map();
+  let simulationAvailability = new Map();
+  const offline = { visible: false, checkedInAt: 0 };
+  const availabilityTimeout = 90_000;
+  const teacherId = () => state.management.teachers['4A'];
+
+  function teacherAvailability(id) {
+    if (activeSimulation) return simulationAvailability.get(id) ?? offline;
+    try {
+      return JSON.parse(localStorage.getItem(availabilityPrefix + id)) ?? availabilityFallback.get(id) ?? offline;
+    } catch {
+      return availabilityFallback.get(id) ?? offline;
+    }
+  }
+  function saveTeacherAvailability(id, availability) {
+    if (activeSimulation) {
+      simulationAvailability.set(id, availability);
+      return;
+    }
+    availabilityFallback.set(id, availability);
+    try { localStorage.setItem(availabilityPrefix + id, JSON.stringify(availability)); } catch {}
+  }
+  const isTeacherOnline = id => {
+    const availability = teacherAvailability(id);
+    return availability.visible && Date.now() - availability.checkedInAt < availabilityTimeout;
+  };
+  const presenceBadge = id => `<span class="teacher-presence" data-teacher-presence="${escape(id)}"></span>`;
+
+  function updatePresenceBadges() {
+    main.querySelectorAll('[data-teacher-presence]').forEach(badge => {
+      const online = isTeacherOnline(badge.dataset.teacherPresence);
+      badge.textContent = online ? 'Online' : 'Offline';
+      badge.classList.toggle('is-online', Boolean(online));
+    });
+  }
+  function checkTeacherPresence() {
+    const id = teacherId();
+    if (role === 'teacher' && id && document.visibilityState === 'visible' && teacherAvailability(id).visible) {
+      saveTeacherAvailability(id, { visible: true, checkedInAt: Date.now() });
+    }
+    if (role === 'parent' && page === 'messages') updatePresenceBadges();
+  }
+  function renderTeacherStatus() {
+    const status = document.querySelector('#teacher-status');
+    const id = teacherId();
+    status.hidden = role !== 'teacher' || !id;
+    if (status.hidden) return;
+    const online = teacherAvailability(id).visible;
+    status.innerHTML = `<span class="teacher-status-label" id="teacher-status-label">Your status</span>
+      <div class="teacher-status-options" role="group" aria-labelledby="teacher-status-label">
+        <button type="button" data-action="status-online" aria-pressed="${online}">Online</button>
+        <button type="button" data-action="status-offline" aria-pressed="${!online}">Offline</button>
+      </div>`;
+  }
+
   function teacherContacts() {
     const grade = pupil().grade;
     const mainTeacher = state.management.teachers[grade];
@@ -214,14 +271,14 @@
             const messages = state.messages.filter(item => item.teacherId === contact.id);
             return `<li><button type="button" data-action="chat-teacher-${escape(contact.id)}" aria-pressed="${contact.id === recipient.id}">
               <span class="avatar" aria-hidden="true">${escape(initials(contact.name))}</span>
-              <span class="contact-text"><strong>${escape(contact.name)}</strong><small>${escape(contact.description)}</small></span>
+              <span class="contact-text"><strong>${escape(contact.name)}</strong>${staff ? '' : presenceBadge(contact.id)}<small>${escape(contact.description)}</small></span>
               ${messages.length ? `<span class="badge" aria-label="${messages.length} messages">${messages.length}</span>` : ''}
             </button></li>`;
           }).join('')}</ul>
         </section>
         <section class="card">
           <div class="card-head"><div><h2>${escape(staff ? pupil().guardian : recipient.name)}</h2>
-          <p class="muted small message-recipient">${staff ? `Inbox for ${escape(recipient.name)} · Class ${escape(pupil().grade)}` : escape(recipient.description)}</p></div></div>
+          <p class="muted small message-recipient">${staff ? `Inbox for ${escape(recipient.name)} · Class ${escape(pupil().grade)}` : escape(recipient.description)}</p></div>${staff ? '' : presenceBadge(recipient.id)}</div>
           ${thread.length ? thread.map(message => `<div class="message ${message.from === role ? 'own' : ''}">
             <strong>${escape(message.author || (message.from === 'teacher' ? recipient.name : pupil().guardian))}</strong><p>${escape(message.body)}</p>
           </div>`).join('') : '<p class="empty">No messages in this conversation yet.</p>'}
@@ -233,6 +290,7 @@
       </div>`;
   }
   function render() {
+    renderTeacherStatus();
     document.querySelector('#roles').innerHTML = Object.entries(roles).map(([key, [label]]) => `<button type="button" data-role="${key}" aria-pressed="${key === role}">${label}</button>`).join('');
     document.querySelector('#navigation').innerHTML = [...nav[role], ['simulations', 'Demo simulations', '◈']].map(([key, label, icon]) => {
       const queued = role === 'management' && key === 'approvals' ? state.classio.posts.filter(post => post.status === 'pending').length : role === 'teacher' && key === 'attendance' ? state.absences.filter(item => !item.ack).length : 0;
@@ -267,7 +325,10 @@
     if (page === 'materials') main.innerHTML = role === 'teacher' ? materials.teacherPage() : materials.parentPage(pupil());
     if (page === 'attendance') main.innerHTML = attendance();
     if (page === 'fees' && role === 'parent') main.innerHTML = management.parentFees(pupil());
-    if (page === 'messages') main.innerHTML = messages();
+    if (page === 'messages') {
+      main.innerHTML = messages();
+      if (role === 'parent') updatePresenceBadges();
+    }
     if (page === 'posts' && role === 'teacher') main.innerHTML = classio.teacherHub();
     if (page === 'homework' && role === 'parent') main.innerHTML = classio.familyPage('homework');
     if (page === 'events' && role === 'parent') main.innerHTML = classio.familyPage('event');
@@ -279,6 +340,7 @@
   }
   function showPage(next) {
     page = next;
+    checkTeacherPresence();
     render();
     window.scrollTo(0, 0);
     main.focus({ preventScroll: true });
@@ -308,6 +370,7 @@
       if (!activeSimulation) savedDemo = { state, role };
       activeSimulation = { scenario, step: 0, files: MaterialFiles.practiceStorage() };
       state = initial();
+      simulationAvailability = new Map();
       scenario.seed?.(state);
       resetSimulationViews();
       simulationStep(0);
@@ -351,6 +414,14 @@
     const control = event.target.closest('[data-action]');
     if (!control) return;
     const action = control.dataset.action;
+    if (role === 'teacher' && teacherId() && ['status-online', 'status-offline'].includes(action)) {
+      const visible = action === 'status-online';
+      saveTeacherAvailability(teacherId(), { visible, checkedInAt: visible ? Date.now() : 0 });
+      renderTeacherStatus();
+      document.querySelector(`[data-action="${action}"]`)?.focus({ preventScroll: true });
+      announce(visible ? 'Parents can see you’re online in this demo.' : 'You appear offline to parents.');
+      return;
+    }
     if (action.startsWith('sim-')) return simulationAction(action);
     if (action === 'simulations' || nav[role].some(([key]) => key === action)) return showPage(action);
     if (action === 'absence-form' && role === 'parent') return openAbsence();
@@ -370,6 +441,10 @@
     if (action.startsWith('schedule-')) return timetable.navigate(action, role);
     if (role === 'management' && action.startsWith('manage-')) return management.action(action);
     if (action === 'confirm-reset') {
+      for (const id of state.management.staff.map(member => member.id)) {
+        availabilityFallback.delete(id);
+        try { localStorage.removeItem(availabilityPrefix + id); } catch {}
+      }
       state = initial();
       delete selectedTeacher.teacher;
       delete selectedTeacher.parent;
@@ -462,6 +537,16 @@
       render();
       document.querySelector('#message').focus({ preventScroll: true });
       if (save()) announce('Message added to the demo conversation.');
+    }
+  });
+  setInterval(checkTeacherPresence, 20_000);
+  document.addEventListener('visibilitychange', checkTeacherPresence);
+  window.addEventListener('storage', event => {
+    if (!event.key?.startsWith(availabilityPrefix)) return;
+    if (role === 'parent') updatePresenceBadges();
+    if (role === 'teacher' && event.key === availabilityPrefix + teacherId()) {
+      const online = document.querySelector('[data-action="status-online"]')?.getAttribute('aria-pressed') === 'true';
+      if (online !== teacherAvailability(teacherId()).visible) renderTeacherStatus();
     }
   });
   render();

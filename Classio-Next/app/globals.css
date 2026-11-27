@@ -335,3 +335,15 @@ dialog.growth-drawer{margin:0 0 0 auto;inset:0 0 0 auto;width:min(720px,100%);ma
 .attendance-choices button:focus-visible{outline:2px solid var(--attendance-ink);outline-offset:2px}
 .attendance-total{display:inline-flex;padding:5px 9px;font-size:13px}
 @media(max-width:560px){.attendance-roster li{flex-wrap:wrap}.attendance-roster .attendance-choices{grid-template-columns:repeat(3,minmax(0,1fr));width:100%}}
+
+/* Teacher availability */
+#teacher-status:not([hidden]){display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.teacher-status-label{color:var(--muted);font-size:13px;font-weight:650}
+.teacher-status-options{display:flex;gap:3px;align-items:center;padding:3px;border:1px solid var(--line);border-radius:10px;background:#f7f6fb}
+.teacher-status-options button{border:1px solid transparent;border-radius:7px;background:transparent;color:var(--muted);font-size:13px;font-weight:700;padding:6px 9px;min-height:36px;white-space:nowrap}
+.teacher-status-options button[aria-pressed=true]{background:#fff;border-color:#ded8eb;color:var(--ink)}
+.teacher-status-options [data-action=status-online][aria-pressed=true],.teacher-presence.is-online{background:#e5f5ea;color:#215d3d;border-color:#b3d8be}
+.teacher-presence{display:inline-flex;align-items:center;justify-self:start;width:max-content;border:1px solid #e7e2ee;border-radius:999px;background:#f3f1f6;color:#5b5167;font-size:12px;font-weight:700;padding:2px 8px}
+.teacher-presence::before{content:"";width:6px;height:6px;margin-inline-end:5px;border-radius:50%;background:currentColor}
+.topbar:has(#teacher-status:not([hidden])){flex-wrap:wrap}
+@media(max-width:560px){#teacher-status:not([hidden]){order:3;width:100%;padding-top:6px}}

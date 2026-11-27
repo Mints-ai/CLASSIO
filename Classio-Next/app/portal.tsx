@@ -36,6 +36,7 @@ export default function Portal() {
       <div className="workspace">
         <header className="topbar">
           <div className="location"><span>Sunrise Public School</span><span aria-hidden="true">/</span><strong>Classes 1–4</strong></div>
+          <div id="teacher-status" hidden />
           <div className="role-control"><span id="role-label">Demo view</span><div className="roles" id="roles" role="group" aria-labelledby="role-label" /></div>
         </header>
         <div id="simulation-guide" hidden />
