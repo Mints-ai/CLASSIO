@@ -1,0 +1,9 @@
+{
+  "name": "classio",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node --watch-path=public --watch-path=worker scripts/dev.mjs"
+  }
+}
