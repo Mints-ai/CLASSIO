@@ -10,7 +10,7 @@ a{color:var(--violet-dark)}
 .skip{position:fixed;top:10px;left:10px;z-index:5;transform:translateY(-180%);background:white;padding:12px}
 .skip:focus{transform:none}
 .app{min-height:100vh;display:grid;grid-template-columns:246px minmax(0,1fr)}
-.sidebar{position:sticky;top:0;height:100dvh;background:var(--sidebar);color:#e2d9f9;padding:32px 19px 22px;display:flex;flex-direction:column}
+.sidebar{position:sticky;top:0;height:100dvh;overflow-y:auto;background:var(--sidebar);color:#e2d9f9;padding:32px 19px 22px;display:flex;flex-direction:column}
 .brand{display:flex;align-items:center;gap:13px;padding:0 9px;color:white;text-decoration:none;font-size:26px;font-weight:780;line-height:.95;letter-spacing:-.065em}
 .brand-mark{width:44px;height:44px;display:grid;place-items:center;border-radius:13px;background:#c8b7ff;color:#291952;font-size:31px;letter-spacing:0}
 .school-name{color:#c5b8de;margin:20px 10px 37px;font-size:14px}
@@ -173,6 +173,13 @@ table select{min-width:114px}
 .class-assignments,.attendance-week{margin-bottom:18px}
 .class-register .card-head>div:first-child p{margin-bottom:0}
 .register-date{min-width:138px}
+.fee-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+.fee-summary{margin:0 0 16px}
+.fee-summary div{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.fee-summary dt{color:var(--muted)}
+.fee-summary dd{margin:0;font-weight:700;text-align:right}
+@media(max-width:790px){.fee-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:460px){.fee-stats{grid-template-columns:1fr}}
 .roster li{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid var(--line);padding:12px 0}
 .roster li:last-child{padding-bottom:0}
 .roster select{width:auto;max-width:48%;min-width:110px}

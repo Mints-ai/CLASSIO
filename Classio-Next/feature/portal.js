@@ -24,7 +24,7 @@ export async function mount(root, signal) {
   const nav = {
     teacher: [['today', 'Today', '▦'], ['timetable', 'My timetable', '▥'], ['classes', 'My classes', '♙'], ['posts', 'Daily posts', '▣'], ['lesson', 'Lesson workspace', '▤'], ['materials', 'Teaching materials', '▧'], ['attendance', 'Absence reports', '◷'], ['growth', 'Student growth', '◈'], ['messages', 'Parent messages', '✉']],
     management: SchoolManagement.navigation,
-    parent: [['today', 'Daily feed', '▦'], ['homework', 'Homework', '▣'], ['events', 'Events', '◫'], ['clubs', 'Extracurriculars', '♧'], ['timetable', 'Class timetable', '▥'], ['lesson', 'Learning updates', '▤'], ['materials', 'Class materials', '▧'], ['attendance', 'Attendance', '◷'], ['growth', 'Student growth', '◈'], ['messages', 'Messages', '✉']],
+    parent: [['today', 'Daily feed', '▦'], ['homework', 'Homework', '▣'], ['events', 'Events', '◫'], ['clubs', 'Extracurriculars', '♧'], ['timetable', 'Class timetable', '▥'], ['lesson', 'Learning updates', '▤'], ['materials', 'Class materials', '▧'], ['attendance', 'Attendance', '◷'], ['fees', 'Fees', '₹'], ['growth', 'Student growth', '◈'], ['messages', 'Messages', '✉']],
   };
   const initial = () => ({
     classio: ClassioFeed.initial(),
@@ -334,6 +334,7 @@ export async function mount(root, signal) {
     if (page === 'lesson') main.innerHTML = role === 'teacher' ? teacherLesson() : familyLesson();
     if (page === 'materials') main.innerHTML = role === 'teacher' ? materials.teacherPage() : materials.parentPage(pupil());
     if (page === 'attendance') main.innerHTML = attendance();
+    if (page === 'fees' && role === 'parent') main.innerHTML = management.parentFees(pupil());
     if (page === 'messages') {
       main.innerHTML = messages();
       if (role === 'parent') updatePresenceBadges();

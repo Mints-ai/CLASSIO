@@ -1,7 +1,29 @@
 type Snapshot = Record<string, unknown>;
 type SavedDemo = { snapshot: Snapshot | null; revision: number };
 
+export const usesBrowserStorage = process.env.NEXT_PUBLIC_CLASSIO_STORAGE !== "postgres";
+
+function connectBrowserDemo() {
+  const key = "classroom-day-demo-v1";
+  let snapshot: Snapshot | null = null;
+  try { snapshot = JSON.parse(localStorage.getItem(key) ?? "null"); }
+  catch {}
+  return {
+    snapshot,
+    save(value: Snapshot, announce: (message: string) => void) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+        return true;
+      } catch {
+        announce("Browser storage is unavailable. Changes will last until this page closes.");
+        return false;
+      }
+    },
+  };
+}
+
 export async function connectDemo(signal: AbortSignal) {
+  if (usesBrowserStorage) return connectBrowserDemo();
   const response = await fetch("/api/demo/state", {cache: "no-store", signal});
   if (!response.ok) throw new Error("Could not open demo storage.");
   const current: SavedDemo = await response.json();

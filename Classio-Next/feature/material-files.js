@@ -1,3 +1,5 @@
+import { usesBrowserStorage } from "../lib/demo-client";
+
 const MaterialFiles = (()=>{
   const storeName = 'resources';
   let connection;
@@ -20,12 +22,14 @@ const MaterialFiles = (()=>{
     });
   }
   async function save(id, file) {
+    if (usesBrowserStorage) return access('readwrite', store => store.put(file, id));
     const response = await fetch('/api/demo/files/' + encodeURIComponent(id), {
       method: 'PUT', body: file, headers: { 'Content-Type': file.type || 'application/octet-stream' },
     });
     if (!response.ok) throw new Error('File could not be saved.');
   }
   async function load(id) {
+    if (usesBrowserStorage) return access('readonly', store => store.get(id));
     const response = await fetch('/api/demo/files/' + encodeURIComponent(id), {cache:'no-store'});
     if (response.status === 404) {
       const legacy = await access('readonly', store => store.get(id));
@@ -37,6 +41,7 @@ const MaterialFiles = (()=>{
     return blob.slice(0, blob.size, response.headers.get('X-Classio-File-Type') || '');
   }
   async function clear() {
+    if (usesBrowserStorage) return access('readwrite', store => store.clear());
     const response = await fetch('/api/demo/files', {method:'DELETE'});
     if (!response.ok) throw new Error('Files could not be cleared.');
     await access('readwrite', store => store.clear());
