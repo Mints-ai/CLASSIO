@@ -75,8 +75,8 @@ const ClassioSimulations = (() => {
       id: 'growth', group: 'Teaching and setup', title: 'Student growth and support',
       summary: 'Record a classroom observation, approve it for Anaya’s family and track a follow-up.',
       steps: [
-        ['teacher', 'growth-create', 'Create an observation', 'Choose Teacher observation and record what Anaya did, her progress and one next step. Save it as a draft.'],
-        ['teacher', 'growth-create', 'Review and approve the update', 'Open the observation from Waiting for your review. Approve it to share with Anaya’s family.'],
+        ['teacher', 'growth', 'Create an observation', 'Open Anaya Nair’s record, choose Add observation and save it as a draft.'],
+        ['teacher', 'growth', 'Review and approve the update', 'Open Anaya Nair’s record. Review the observation under Drafts and approve it to share with her family.'],
         ['management', 'growth', 'Check support and follow-up', 'Open Strengths & support to see the Maths case, its assigned teacher and next review date.'],
         ['parent', 'growth', 'View the pupil’s approved updates', 'Explore the observation, goals and subject performance from Anaya’s family view.'],
       ],

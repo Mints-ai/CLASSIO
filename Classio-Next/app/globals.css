@@ -347,3 +347,66 @@ dialog.growth-drawer{margin:0 0 0 auto;inset:0 0 0 auto;width:min(720px,100%);ma
 .teacher-presence::before{content:"";width:6px;height:6px;margin-inline-end:5px;border-radius:50%;background:currentColor}
 .topbar:has(#teacher-status:not([hidden])){flex-wrap:wrap}
 @media(max-width:560px){#teacher-status:not([hidden]){order:3;width:100%;padding-top:6px}}
+
+.growth-comparison{display:flex;flex-wrap:wrap;gap:9px;margin:4px 0 14px;color:var(--muted);font-size:14px}
+.growth-comparison strong{color:var(--ink)}
+
+/* Parent Student Growth dashboard */
+.app:has(.parent-growth-page){background:#f6f5fa}
+.app:has(.parent-growth-page) .sidebar{background:#28176b}
+.parent-growth-page{--sample-ink:#1c1840;--sample-muted:#605b75;--sample-purple:#4d2fb2;color:var(--sample-ink)}
+.parent-growth-page h1{font-size:clamp(34px,4vw,52px);letter-spacing:-.04em;margin-bottom:3px}
+.parent-growth-page .page-head{margin-bottom:24px}
+.parent-growth-page .growth-profile{padding:22px;border-radius:16px}
+.parent-growth-page .growth-profile h2{font-size:24px;letter-spacing:-.02em}
+.parent-growth-page .growth-profile p{margin-top:3px}
+.parent-growth-page .growth-tabs{gap:9px;margin:20px 0}
+.parent-growth-page .growth-tabs button{padding:10px 14px}
+.parent-growth-page .growth-tabs button[aria-current=page]{border-color:var(--sample-purple);color:var(--sample-purple);background:#ede8fb}
+.sample-growth-primary{--sample-ring:#5d40af}
+.sample-growth-good{--sample-ring:#309b60;--sample-chip:#dff3e7;--sample-label:#20613e}
+.sample-growth-quiet{--sample-ring:#9488b2;--sample-chip:#efecf6;--sample-label:#544867}
+.sample-growth-stats,.sample-growth-updates{display:grid;gap:16px}
+.sample-growth-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+.sample-growth-stat{display:flex;align-items:center;gap:12px;padding:17px;min-height:143px}
+.sample-growth-stat .btn.link{padding-inline:0;min-height:30px;text-align:left}
+.sample-growth-stat h2{font-size:16px;margin:0 0 4px}
+.sample-growth-stat p{font-size:14px;color:var(--sample-muted);margin:0;line-height:1.45}
+.sample-growth-ring{position:relative;isolation:isolate;display:grid;place-items:center;width:76px;height:76px;flex:0 0 76px;border-radius:50%;background:conic-gradient(var(--sample-ring) var(--sample-progress),#e9e4f3 0)}
+.sample-growth-ring::before{content:"";position:absolute;z-index:-1;inset:7px;border-radius:50%;background:white}
+.sample-growth-ring strong{font-size:18px;letter-spacing:-.02em}
+.sample-growth-section-title{font-size:22px;margin:30px 0 13px}
+.parent-growth-page .sample-growth-updates{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sample-growth-detail{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.sample-growth-detail .sample-growth-ring{width:66px;height:66px;flex-basis:66px}
+.sample-growth-detail .sample-growth-ring::before{inset:6px}
+.sample-growth-detail .sample-growth-ring strong{font-size:16px}
+@media(max-width:1180px){.sample-growth-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:1000px){.parent-growth-page .sample-growth-updates{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.sample-growth-stat{flex-direction:column;align-items:flex-start;min-height:0;gap:8px;padding:13px}.parent-growth-page .sample-growth-updates{grid-template-columns:1fr}}
+
+/* Teacher Student Growth workspace */
+.teacher-growth-workspace .growth-profile{margin-bottom:15px}
+.teacher-growth-actions{display:flex;gap:8px;flex-wrap:wrap}
+.teacher-growth-more{margin-top:14px}
+.teacher-growth-more summary{cursor:pointer;color:var(--violet-dark);font-weight:700;padding-block:5px;width:fit-content}
+.teacher-growth-more[open]>summary{margin-bottom:10px}
+.teacher-growth-more .actions{margin:8px 0}
+.teacher-growth-more p{margin:10px 0 0}
+.teacher-growth-list,.teacher-growth-details{margin-top:14px}
+.teacher-growth-list h2{font-size:18px;margin-bottom:10px}
+.teacher-growth-list .empty{margin:0;padding:3px 0}
+.teacher-growth-list .growth-row:last-child{padding-bottom:0}
+.teacher-growth-list .growth-row .btn{flex-shrink:0}
+
+/* Teacher pupil picker */
+.teacher-pupil-directory h2{font-size:18px;margin:6px 0 12px}
+.teacher-pupil-list{margin:0;padding:0;list-style:none}
+.teacher-pupil-list li+li{border-top:1px solid var(--line)}
+.teacher-pupil-list button{border:0;background:none;display:flex;align-items:center;gap:12px;text-align:left;width:100%;padding:10px 6px;color:var(--ink);border-radius:8px}
+.teacher-pupil-list button:hover{background:#f6f2ff}
+.teacher-pupil-avatar{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--lavender);color:var(--violet-dark);font-weight:700;font-size:13px;flex:none}
+.teacher-pupil-name{display:grid;gap:2px;flex:1;min-width:0;overflow-wrap:anywhere}
+.teacher-pupil-name small{color:var(--muted)}
+.teacher-pupil-open{color:var(--violet-dark);font-size:13px;font-weight:700;flex:none}
+.teacher-pupil-back{margin-bottom:12px}

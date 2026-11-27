@@ -13,7 +13,7 @@
     get parent() { const name = pupil().guardian; return ['Parent', name, initials(name)]; },
   };
   const nav = {
-    teacher: [['today', 'Today', '▦'], ['timetable', 'My timetable', '▥'], ['classes', 'My classes', '♙'], ['posts', 'Daily posts', '▣'], ['lesson', 'Lesson workspace', '▤'], ['materials', 'Teaching materials', '▧'], ['growth-create', 'Create & upload', '＋'], ['attendance', 'Absence reports', '◷'], ['growth', 'Student growth', '◈'], ['messages', 'Parent messages', '✉']],
+    teacher: [['today', 'Today', '▦'], ['timetable', 'My timetable', '▥'], ['classes', 'My classes', '♙'], ['posts', 'Daily posts', '▣'], ['lesson', 'Lesson workspace', '▤'], ['materials', 'Teaching materials', '▧'], ['attendance', 'Absence reports', '◷'], ['growth', 'Student growth', '◈'], ['messages', 'Parent messages', '✉']],
     management: SchoolManagement.navigation,
     parent: [['today', 'Daily feed', '▦'], ['homework', 'Homework', '▣'], ['events', 'Events', '◫'], ['clubs', 'Extracurriculars', '♧'], ['timetable', 'Class timetable', '▥'], ['lesson', 'Learning updates', '▤'], ['materials', 'Class materials', '▧'], ['attendance', 'Attendance', '◷'], ['fees', 'Fees', '₹'], ['growth', 'Student growth', '◈'], ['messages', 'Messages', '✉']],
   };
@@ -335,10 +335,10 @@
     if (page === 'clubs' && role === 'parent') main.innerHTML = planning.clubsPage(false);
     if (page === 'groups') main.innerHTML = (role === 'teacher' ? classio.teacherGroups() : classio.familyPage('group')) + button('Back to messages', 'messages', 'link');
     if (page === 'growth') main.innerHTML = growth.dashboard(role);
-    if (page === 'growth-create' && role === 'teacher') main.innerHTML = growth.createPage(role);
     document.title = `Classio · ${label} · ${school}`;
   }
   function showPage(next) {
+    if (next === 'growth' && role === 'teacher') growth.openDirectory();
     page = next;
     checkTeacherPresence();
     render();
@@ -472,6 +472,7 @@
   document.addEventListener('input', event => {
     const { id, value } = event.target;
     if (role !== 'teacher') return;
+    if (id === 'growth-pupil-search') return growth.search(value);
     if (id.startsWith('material-')) return materials.input(event.target);
     if (['notes', 'homework', 'due'].includes(id)) state[id] = value;
     else if (id === 'parent-draft') state.draft.parent = value;
