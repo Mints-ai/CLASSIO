@@ -1,0 +1,14 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: classio
+      POSTGRES_PASSWORD: classio
+      POSTGRES_DB: classio
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - classio-db:/var/lib/postgresql/data
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-classio.sql:ro
+volumes:
+  classio-db:
