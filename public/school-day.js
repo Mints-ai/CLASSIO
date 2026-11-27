@@ -22,7 +22,27 @@ const SchoolDay = (() => {
     '3A': { subject: 'EVS', days: [0, 2], slot: 4, topics: ['Plants around us', 'Parts of a plant'] },
   };
   const available = [mainClass, ...Object.keys(otherClasses)];
-  const statuses = ['', 'Present', 'Absent', 'Late'];
+  const attendanceOptions = [
+    { key: 'present', value: 'Present', label: 'Present' },
+    { key: 'unmarked', value: '', label: 'Not marked' },
+    { key: 'absent', value: 'Absent', label: 'Absent' },
+  ];
+  const statusLabel = status => status || 'Not marked';
+  const currentStatus = status => status === 'Late' ? 'Present' : status || '';
+  function attendanceButtons(pupil, status, prefix, esc) {
+    return `<div class="attendance-choices" role="group" aria-label="Attendance for ${esc(pupil.name)}">${attendanceOptions.map(option =>
+      `<button type="button" class="attendance-${option.key}" data-action="${prefix}:${esc(pupil.id)}:${option.key}" aria-pressed="${option.value === currentStatus(status)}">${option.label}</button>`).join('')}</div>`;
+  }
+  function attendanceSummary(statuses) {
+    const marks = statuses.map(currentStatus);
+    return attendanceOptions.map(option =>
+      `<span class="attendance-total attendance-${option.key}">${marks.filter(mark => mark === option.value).length} ${option.label.toLowerCase()}</span>`).join('');
+  }
+  function attendanceSelection(action) {
+    const [, id, key] = action.split(':');
+    const option = attendanceOptions.find(item => item.key === key);
+    return id && option ? { id, status: option.value } : null;
+  }
   const weekday = date => new Intl.DateTimeFormat('en-IN', { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`));
   const lessonSlot = (slot, subject, topic, grade, isMine = true, linked = false) => ({
     slot, subject, topic, grade, isMine, linked,
@@ -41,12 +61,13 @@ const SchoolDay = (() => {
     return entries.sort((a, b) => a.slot - b.slot);
   }
   function markRegister(data, date, pupilId, status, actor) {
-    if (!date || !statuses.includes(status)) return;
+    if (!date || !attendanceOptions.some(option => option.value === status)) return false;
     const marks = data.attendance[date] ??= {};
     const previous = marks[pupilId] || '';
-    if (previous === status) return;
+    if (previous === status) return false;
     (data.attendanceAudit ??= []).unshift({ pupilId, date, previous, status, actor, time: Date.now() });
     marks[pupilId] = status;
+    return true;
   }
   function create({ getState, pupil, teacherName, classTeacher, header, button, esc, dateText, showPage, render, announce, save, activity }) {
     const timetableViews = {
@@ -61,9 +82,11 @@ const SchoolDay = (() => {
     let classTab = 'main';
     let selectedClass = mainClass;
     let registerDate = today;
-    const statusLabel = status => status || 'Not marked';
     const tag = (text, style = '') => `<span class="badge ${style}">${esc(text)}</span>`;
-    const markTag = status => tag(statusLabel(status), status === 'Present' ? 'good' : status === 'Absent' ? 'wait' : '');
+    const markTag = status => {
+      const option = attendanceOptions.find(item => item.value === currentStatus(status));
+      return `<span class="attendance-total attendance-${option.key}">${option.label}</span>`;
+    };
     function statusFor(date, id) {
       return getState().management.attendance[date]?.[id] || '';
     }
@@ -123,15 +146,11 @@ const SchoolDay = (() => {
     }
     function register(grade) {
       const pupils = getState().management.pupils.filter(item => item.grade === grade);
-      const present = pupils.filter(item => statusFor(registerDate, item.id) === 'Present').length;
-      const absent = pupils.filter(item => statusFor(registerDate, item.id) === 'Absent').length;
-      const late = pupils.filter(item => statusFor(registerDate, item.id) === 'Late').length;
       return `<section class="card class-register">
         <div class="card-head"><div><h2 tabindex="-1">Class ${grade} register</h2><p class="muted small">${grade === mainClass ? 'Your main class' : `Subject class · ${otherClasses[grade].subject}`}</p></div>
         <div class="register-date"><label for="teacher-register-date">Register date</label><input type="date" id="teacher-register-date" value="${registerDate}" required></div></div>
-        <div class="attendance-summary">${tag(`${present} present`, 'good')}${tag(`${absent} absent`, 'wait')}${tag(`${late} late`, 'wait')}${tag(`${pupils.length - present - absent - late} unmarked`)}</div>
-        ${pupils.length ? `<ul class="roster">${pupils.map(item => `<li><strong>${esc(item.name)}</strong><select data-teacher-mark="${esc(item.id)}" aria-label="Attendance for ${esc(item.name)}">${statuses.map(status =>
-          `<option value="${status}" ${status === statusFor(registerDate, item.id) ? 'selected' : ''}>${statusLabel(status)}</option>`).join('')}</select></li>`).join('')}</ul>` : '<p class="empty">No pupils are enrolled in this class.</p>'}
+        <div class="attendance-summary">${attendanceSummary(pupils.map(item => statusFor(registerDate, item.id)))}</div>
+        ${pupils.length ? `<ul class="roster attendance-roster">${pupils.map(item => `<li><strong>${esc(item.name)}</strong>${attendanceButtons(item, statusFor(registerDate, item.id), 'schedule-mark', esc)}</li>`).join('')}</ul>` : '<p class="empty">No pupils are enrolled in this class.</p>'}
         </section>`;
     }
     function teacherClasses() {
@@ -153,11 +172,8 @@ const SchoolDay = (() => {
     }
     function parentAttendance() {
       const id = pupil().id;
-      const present = schoolWeek.filter(day => statusFor(day, id) === 'Present').length;
-      const absent = schoolWeek.filter(day => statusFor(day, id) === 'Absent').length;
-      const late = schoolWeek.filter(day => statusFor(day, id) === 'Late').length;
       return `<section class="card attendance-week"><div class="card-head"><h2>Attendance record</h2>${tag('23–27 November')}</div>
-        <div class="attendance-summary">${tag(`${present} present`, 'good')}${tag(`${absent} absent`, 'wait')}${tag(`${late} late`, 'wait')}${tag(`${schoolWeek.length - present - absent - late} unmarked`)}</div>
+        <div class="attendance-summary">${attendanceSummary(schoolWeek.map(day => statusFor(day, id)))}</div>
         <ul class="roster">${schoolWeek.map(day => `<li><strong>${dateText(day)}${day === today ? ' · Today' : ''}</strong>${markTag(statusFor(day, id))}</li>`).join('')}</ul></section>`;
     }
     function navigate(action, role) {
@@ -178,6 +194,19 @@ const SchoolDay = (() => {
         return document.querySelector(`[data-action="${action}"]`)?.focus({ preventScroll: true });
       }
       if (role !== 'teacher') return;
+      if (action.startsWith('schedule-mark:')) {
+        const selection = attendanceSelection(action);
+        if (!selection || !available.includes(selectedClass)) return;
+        const data = getState().management;
+        const child = data.pupils.find(item => item.id === selection.id && item.grade === selectedClass);
+        if (!child || !markRegister(data, registerDate, child.id, selection.status, teacherName())) return;
+        const text = `${child.name} · ${dateText(registerDate)} · ${statusLabel(selection.status)}.`;
+        activity(text);
+        render();
+        document.querySelector(`[data-action="${CSS.escape(action)}"]`)?.focus({ preventScroll: true });
+        if (save()) announce(text);
+        return;
+      }
       if (action === 'schedule-main-register') {
         classTab = 'main';
         selectedClass = mainClass;
@@ -205,17 +234,6 @@ const SchoolDay = (() => {
         render();
         return document.querySelector('#teacher-register-date')?.focus({ preventScroll: true });
       }
-      const id = target.dataset.teacherMark;
-      if (!id) return;
-      const data = getState().management;
-      const child = data.pupils.find(item => item.id === id && item.grade === selectedClass);
-      if (!child || !available.includes(selectedClass) || !statuses.includes(target.value)) return;
-      markRegister(data, registerDate, id, target.value, teacherName());
-      const text = `${child.name} · ${dateText(registerDate)} marked ${statusLabel(target.value).toLowerCase()}.`;
-      activity(text);
-      render();
-      document.querySelector(`[data-teacher-mark="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
-      if (save()) announce(text);
     }
     function reset() {
       for (const scope of Object.keys(timetableDates)) delete timetableDates[scope];
@@ -227,5 +245,5 @@ const SchoolDay = (() => {
     return { timetableCard, teacherTimetable, parentTimetable, mainClassCard, teacherClasses, parentAttendanceCard, parentAttendance, navigate, change, reset };
   }
   const mainClassSubjects = [...new Set(classFourWeek.flatMap(day => day.map(([, subject]) => subject)))];
-  return { create, markRegister, mainClassSubjects, attendanceStatuses: statuses };
+  return { create, markRegister, mainClassSubjects, attendanceButtons, attendanceSelection, attendanceSummary, statusLabel };
 })();

@@ -31,11 +31,21 @@ const SchoolManagement = (()=>{
       attendance: {
         '2026-11-23': { anaya: 'Present', p8: 'Present' },
         '2026-11-24': { anaya: 'Absent', p8: 'Present' },
-        [demoDate]: { p1: 'Present', p2: 'Present', p3: 'Present', p4: 'Absent', p5: 'Present', p6: 'Present' },
       },
       notices: [],
       activity: [],
     };
+  }
+
+  function removeSeededCurrentMarks(data) {
+    const marks = data.attendance[demoDate];
+    if (!marks) return;
+    // Older demo versions prefilled today’s register without an audit entry.
+    const oldDefaults = { p1: 'Present', p2: 'Present', p3: 'Present', p4: 'Absent', p5: 'Present', p6: 'Present' };
+    const recorded = new Set((data.attendanceAudit || []).filter(entry => entry.date === demoDate).map(entry => entry.pupilId));
+    for (const [id, status] of Object.entries(oldDefaults)) {
+      if (marks[id] === status && !recorded.has(id)) delete marks[id];
+    }
   }
 
   function create({ getState, escape: esc, dateText, button, announce, save, render, dialog }) {
@@ -194,20 +204,17 @@ const SchoolManagement = (()=>{
       const data = schoolData();
       const marks = data.attendance[registerDate] || {};
       const matching = data.pupils.filter(byGrade);
-      const present = matching.filter(pupil => marks[pupil.id] === 'Present').length;
-      const absent = matching.filter(pupil => marks[pupil.id] === 'Absent').length;
-      const late = matching.filter(pupil => marks[pupil.id] === 'Late').length;
       const history = (data.attendanceAudit || []).filter(entry => entry.date === registerDate && matching.some(pupil => pupil.id === entry.pupilId));
       const reports = getState().absences.filter(report => report.date === registerDate && (gradeFilter === 'all' || gradeFilter === '4A'));
       return `${title('Attendance', 'Review the daily register and track absence reports submitted by families.')}
         <section class="card"><div class="management-filters">${classFilter()}<div class="form-row"><label for="register-date">Register date</label><input type="date" id="register-date" value="${registerDate}" required></div></div>
-        <div class="attendance-summary">${badge(`${present} present`, 'good')}${badge(`${absent} absent`, 'wait')}${badge(`${late} late`, 'wait')}${badge(`${matching.length - present - absent - late} unmarked`)}</div>
-        ${matching.length ? table('Attendance register', ['Pupil', 'Class', 'Register status'], matching.map(pupil => `<tr><th scope="row">${esc(pupil.name)}</th><td>${sectionName(pupil.grade)}</td><td><select data-mark="${esc(pupil.id)}" aria-label="Attendance for ${esc(pupil.name)}">${SchoolDay.attendanceStatuses.map(status => `<option value="${status}" ${(marks[pupil.id] || '') === status ? 'selected' : ''}>${status || 'Unmarked'}</option>`).join('')}</select></td></tr>`)) : '<p class="empty">No pupils match this class.</p>'}</section>
+        <div class="attendance-summary">${SchoolDay.attendanceSummary(matching.map(pupil => marks[pupil.id]))}</div>
+        ${matching.length ? table('Attendance register', ['Pupil', 'Class', 'Register status'], matching.map(pupil => `<tr><th scope="row">${esc(pupil.name)}</th><td>${sectionName(pupil.grade)}</td><td>${SchoolDay.attendanceButtons(pupil, marks[pupil.id], 'manage-mark', esc)}</td></tr>`)) : '<p class="empty">No pupils match this class.</p>'}</section>
         <section class="card management-followup">${cardHead('Parent absence reports')}
           ${reports.length ? table('Parent absence reports', ['Pupil', 'Date', 'Acknowledgement'], reports.map(report => `<tr><th scope="row">${esc(data.pupils.find(pupil => pupil.id === 'anaya').name)}</th><td>${esc(dateText(report.date))}</td><td>${badge(report.ack ? 'Acknowledged' : 'Awaiting teacher', report.ack ? 'good' : 'wait')}</td></tr>`)) : '<p class="empty">No reports for this date and class selection.</p>'}
           <p class="muted small">Detailed absence notes are available in the teacher and linked parent views.</p>
         </section><section class="card management-followup"><h2>Register change history</h2>
-        ${history.length ? history.map(entry => `<article class="entry"><strong>${esc(matching.find(pupil => pupil.id === entry.pupilId).name)}</strong><p>${esc(entry.previous || 'Unmarked')} to ${esc(entry.status || 'Unmarked')} · ${esc(entry.actor)} · ${esc(new Date(entry.time).toLocaleString('en-IN'))}</p></article>`).join('') : '<p class="empty">No register changes for this selection.</p>'}</section>`;
+        ${history.length ? history.map(entry => `<article class="entry"><strong>${esc(matching.find(pupil => pupil.id === entry.pupilId).name)}</strong><p>${esc(SchoolDay.statusLabel(entry.previous))} to ${esc(SchoolDay.statusLabel(entry.status))} · ${esc(entry.actor)} · ${esc(new Date(entry.time).toLocaleString('en-IN'))}</p></article>`).join('') : '<p class="empty">No register changes for this selection.</p>'}</section>`;
     }
     function learning() {
       const data = schoolData();
@@ -246,6 +253,16 @@ const SchoolManagement = (()=>{
       return `<form data-management-form="${id}" data-record-id="${esc(recordId)}">${content}<button type="submit" class="btn primary">${label}</button></form>`;
     }
     function action(key) {
+      if (key.startsWith('manage-mark:')) {
+        const selection = SchoolDay.attendanceSelection(key);
+        if (!selection) return;
+        const data = schoolData();
+        const pupil = data.pupils.find(item => item.id === selection.id && byGrade(item));
+        if (!pupil || !SchoolDay.markRegister(data, registerDate, pupil.id, selection.status, 'School management')) return;
+        complete(`${pupil.name} · ${dateText(registerDate)} · ${SchoolDay.statusLabel(selection.status)}.`);
+        document.querySelector(`[data-action="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
+        return;
+      }
       if (key.startsWith('manage-view-')) {
         const grade = key.slice('manage-view-'.length);
         const entry = todayRecaps().find(item => item.grade === grade && item.status === 'Published');
@@ -312,14 +329,6 @@ const SchoolManagement = (()=>{
         render();
         return document.querySelector('#register-date').focus();
       }
-      if (target.dataset.mark) {
-        const id = target.dataset.mark;
-        const data = schoolData();
-        const status = target.value;
-        SchoolDay.markRegister(data, registerDate, id, status, 'School management');
-        const name = data.pupils.find(pupil => pupil.id === id).name;
-        complete(`${name} · ${dateText(registerDate)} marked ${status.toLowerCase() || 'unmarked'}.`);
-      }
     }
     function submit(target) {
       const { managementForm, recordId } = target.dataset;
@@ -369,5 +378,5 @@ const SchoolManagement = (()=>{
     const reset = () => { gradeFilter = 'all'; feeStatusFilter = 'all'; registerDate = demoDate; };
     return { pages, action, change, submit, log, noticeList, noticesFor, parentFees, reset, staffName };
   }
-  return { navigation, initial, create };
+  return { navigation, initial, create, removeSeededCurrentMarks };
 })();

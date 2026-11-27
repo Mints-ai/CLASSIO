@@ -39,6 +39,7 @@
       const legacyTeacher = stored.management.staff.find(member => member.name === firstTeacher?.author)?.id
         || stored.management.teachers['4A'] || 'm4';
       stored.messages = stored.messages.map(message => message.teacherId ? message : { ...message, teacherId: legacyTeacher });
+      SchoolManagement.removeSeededCurrentMarks(stored.management);
       return stored;
     }
     catch { return initial(); }

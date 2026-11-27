@@ -322,3 +322,16 @@ dialog.growth-drawer{margin:0 0 0 auto;inset:0 0 0 auto;width:min(720px,100%);ma
 .growth-document{width:100%;height:360px;border:1px solid var(--line)}
 @media(max-width:960px){.growth-create-grid,.growth-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.growth-lower,.growth-records,.growth-form-grid{grid-template-columns:1fr}.growth-tile{padding:12px;min-height:88px}.growth-tile-icon{display:none}.growth-profile{align-items:flex-start;flex-direction:column}.growth-profile .form-row{width:100%}}
+
+/* Attendance controls and totals */
+.attendance-choices{display:inline-grid;grid-template-columns:repeat(3,max-content);gap:5px;padding:4px;border:1px solid var(--line);border-radius:12px;background:#f8f7fc}
+.attendance-choices button,.attendance-total{border:1px solid var(--attendance-border);border-radius:8px;background:var(--attendance-light);color:var(--attendance-ink);font-weight:700;white-space:nowrap}
+.attendance-present{--attendance-light:#e9f7ed;--attendance-border:#a9d6b7;--attendance-ink:#195c37;--attendance-active:#20623d}
+.attendance-unmarked{--attendance-light:#f3f1f7;--attendance-border:#d7cfe3;--attendance-ink:#514862;--attendance-active:#5d526d}
+.attendance-absent{--attendance-light:#fff0ee;--attendance-border:#f0b7b0;--attendance-ink:#932c30;--attendance-active:#a22d33}
+.attendance-choices button{padding:0 9px;min-height:44px;font-size:13px}
+.attendance-choices button[aria-pressed="true"]{background:var(--attendance-active);color:white;border-color:var(--attendance-active)}
+.attendance-choices button[aria-pressed="true"]::before{content:"✓";display:inline-block;margin-right:4px}
+.attendance-choices button:focus-visible{outline:2px solid var(--attendance-ink);outline-offset:2px}
+.attendance-total{display:inline-flex;padding:5px 9px;font-size:13px}
+@media(max-width:560px){.attendance-roster li{flex-wrap:wrap}.attendance-roster .attendance-choices{grid-template-columns:repeat(3,minmax(0,1fr));width:100%}}

@@ -20,13 +20,12 @@ const ClassioSimulations = (() => {
       summary: 'Acknowledge a parent’s absence report, mark the register and review its history.',
       steps: [
         ['teacher', 'attendance', 'Acknowledge the absence', 'Anaya’s parent reported an appointment. Acknowledge the report.'],
-        ['teacher', 'classes', 'Mark today’s register', 'In the Class 4A register, change Anaya’s status to Absent or Late.'],
+        ['teacher', 'classes', 'Mark today’s register', 'In the Class 4A register, tap Absent next to Anaya’s name.'],
         ['parent', 'attendance', 'Check the parent record', 'Look for today’s mark and the acknowledged absence report.'],
         ['management', 'attendance', 'Review the history', 'See who changed the register and check the previous and new values.'],
       ],
       seed: state => {
         state.absences.push({ id: 'practice-absence', date: schoolDay, reason: 'Medical appointment', note: 'Sample report: Anaya may arrive late.', ack: false });
-        state.management.attendance[schoolDay].anaya = 'Present';
       },
     },
     {
