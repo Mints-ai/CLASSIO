@@ -60,6 +60,7 @@ Primary-school communication often fractures across ad-hoc channels and manual w
 | :--- | :--- |
 | **Administrative Dashboard** | *School overview* displays summary metrics (class sections, homework completion totals, daily attendance marked, pending approvals), a *Needs attention* action list, recent school activity log, and quick notice publishing. |
 | **Teacher & Student Management** | Manage the staff directory (add/edit staff), assign class teachers to sections (`1A`–`4A`), and maintain pupil enrolment records linked to parent/guardian names with class filtering. |
+| **Fee Management** | Review annual fees, payments, outstanding balances and due dates by pupil; record payments and log parent reminders visible in the linked parent portal. Reminder delivery is simulated locally and does not send external messages. |
 | **Content Approval Workflows** | Review teacher-submitted *Activity*, *Homework*, *Event*, and *Class group* posts filtered by type or class; approve individually, edit before approval, request changes with a review note, or bulk-approve filtered items. |
 | **School-Wide Announcements** | Publish school notices targeted to all classes or a specific class section, track pupil read receipts, and view Class 4A parent/teacher message activity counts. |
 | **Oversight & Progress Reports** | Inspect daily attendance registers and change audit logs (previous value, new value, actor, timestamp), track Class 1A–4A lesson recap publishing with follow-up requests, manage events/RSVPs and extracurricular club rosters, and export pupil growth PDF reports. |
@@ -80,6 +81,7 @@ Primary-school communication often fractures across ad-hoc channels and manual w
 | :--- | :--- |
 | **Child-Specific Activity Feed** | View approved classroom updates, published lesson recaps, class materials, and school/class notices scoped to the linked child (`Anaya Nair`, `Class 4A`), with notice read-receipt confirmation. |
 | **Attendance Tracking** | Check today's attendance badge and weekly attendance summary (`Present`, `Absent`, `Late`, `Unmarked`), submit absence reports (date, reason, optional note), and track teacher acknowledgement. |
+| **Fee Details** | View the linked child's annual fee, amount paid, balance, due date, payment history and school fee reminders. |
 | **Homework Checklist** | Review approved homework assignments with due dates, open attached worksheets or Moodle resources, and toggle items between *Mark complete* and *Mark incomplete*. |
 | **School Events & Extracurriculars** | RSVP (*Going* / *Not going*) to approved events, complete parent permission checkboxes when required, and browse/enrol/withdraw from capacity-limited extracurricular clubs. |
 | **Student Growth & Communication** | Inspect approved growth metrics, subject score trends (3/6/12-month periods), learning goals, portfolio items, and shared support updates; export PDF progress reports; message class/subject teachers directly or reply in open class groups. |
