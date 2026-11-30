@@ -60,7 +60,7 @@ const TeachingMaterials = (()=>{
       return `<form data-material-form="${type}">${fields}<button type="submit" class="btn primary">${label}</button></form>`;
     }
     function share() {
-      return '<label class="material-checkbox"><input type="checkbox" name="share" checked> Include for parents when I publish</label>';
+      return '<label class="material-checkbox"><input type="checkbox" name="share" checked> Include for students when I publish</label>';
     }
     function complete(message, { close = true } = {}) {
       if (close && dialog.open) dialog.close();
@@ -75,7 +75,7 @@ const TeachingMaterials = (()=>{
         ${item.details ? `<small>${esc(item.details)}</small>` : ''}${edit ? `<small>${item.shared ? 'Included when published' : 'Teacher only'}</small>` : ''}</div>
         <div class="actions">${item.href ? `<a class="btn secondary" href="${esc(item.href)}" target="_blank" rel="noopener noreferrer">Open</a>` :
           item.file ? button('Open', `materials-open-${item.id}`) : ''}
-        ${edit ? button(item.shared ? 'Make teacher only' : 'Include for parents', `materials-share-${item.id}`) + button('Remove', `materials-remove-${item.id}`, 'link') : ''}</div>
+        ${edit ? button(item.shared ? 'Make teacher only' : 'Include for students', `materials-share-${item.id}`) + button('Remove', `materials-remove-${item.id}`, 'link') : ''}</div>
       </li>`).join('')}</ul>`;
     }
     function teacherPage() {
@@ -96,19 +96,19 @@ const TeachingMaterials = (()=>{
             <form data-material-form="save-lesson">
               ${field('material-lesson-title', 'Lesson title', { value: lesson.title })}
               ${textArea('material-teacher-notes', 'Teaching notes (teacher only)', lesson.notes)}
-              ${textArea('material-family-note', 'Note for parents (optional)', lesson.family, 2400)}
+              ${textArea('material-family-note', 'Note for students (optional)', lesson.family, 2400)}
               <div class="actions"><button type="submit" class="btn secondary">Save lesson</button>${button('Open teaching view', 'materials-teach')}</div>
             </form>
           </section>
           <section class="card"><h2>Lesson resources</h2><div class="actions material-resource-actions">
             ${button('Upload file', 'materials-add-file', 'primary')}${button('Create PDF', 'materials-add-pdf')}${button('Add textbook reference', 'materials-add-textbook')}${button('Add link', 'materials-add-link')}
           </div>${resourceRows(lesson.resources, true)}</section>
-          <section class="card"><div class="card-head"><h2>Share with parents</h2>${button('Submit for approval', 'materials-publish', 'primary')}</div>
-          <p class="muted">Send the parent note and selected files for ${classes(grade)} to school management. The parent copy updates after approval.</p></section>` : ''}
+          <section class="card"><div class="card-head"><h2>Share with students</h2>${button('Submit for approval', 'materials-publish', 'primary')}</div>
+          <p class="muted">Send the student note and selected files for ${classes(grade)} to school management. The student copy updates after approval.</p></section>` : ''}
         </div>
       </div>`;
     }
-    function parentPage(child) {
+    function studentPage(child) {
       const groups = new Map();
       for (const module of modules().filter(item => item.grade === child.grade)) {
         for (const { published } of module.lessons) {
@@ -119,8 +119,8 @@ const TeachingMaterials = (()=>{
         }
       }
       const visible = [...groups].map(([title, lessons]) => ({ title, lessons }));
-      return `<div class="page-head"><p class="eyebrow">${classes(child.grade)} · Parent</p><h1>Class materials</h1><p class="page-detail">Resources shared for ${esc(child.name)}’s class.</p></div>
-      <div class="stack">${visible.length ? visible.map(module => `<section class="card"><h2>${esc(module.title)}</h2>
+      return `<div class="page-head"><p class="eyebrow">${classes(child.grade)} · Student</p><h1>${esc(child.name.split(' ')[0])}’s Learning</h1><p class="page-detail">View notes, books, videos and worksheets shared for this class.</p></div>
+      <div class="stack">${child.grade === '4A' ? `<section class="card"><h2>Fractions practice</h2><div class="actions">${resourceRows([{ type: 'pdf', title: 'Comparing fractions worksheet', href: './sample-fractions.pdf' }])}${button('Open lesson recap', 'lesson')}</div></section>` : ''}${visible.length ? visible.map(module => `<section class="card"><h2>${esc(module.title)}</h2>
         ${module.lessons.map(lesson => `<article class="entry"><h3>${esc(lesson.title)}</h3>${lesson.family ? `<p class="posted-body">${esc(lesson.family)}</p>` : ''}
           ${resourceRows(lesson.resources)}</article>`).join('')}</section>`).join('') : '<section class="card"><p class="empty">Published lesson materials will appear here.</p></section>'}</div>`;
     }
@@ -163,11 +163,11 @@ const TeachingMaterials = (()=>{
       render();
       document.querySelector('#materials-class')?.focus();
     }
-    function action(key, role, parentGrade) {
-      if (key.startsWith('materials-open-') && ['teacher', 'parent'].includes(role)) {
+    function action(key, role, studentGrade) {
+      if (key.startsWith('materials-open-') && ['teacher', 'student'].includes(role)) {
         const resourceId = key.slice('materials-open-'.length);
         const resources = role === 'teacher' ? (selectedLesson()?.resources || [])
-          : modules().filter(module => module.grade === parentGrade).flatMap(module => module.lessons.flatMap(lesson => lesson.published?.resources || []));
+          : modules().filter(module => module.grade === studentGrade).flatMap(module => module.lessons.flatMap(lesson => lesson.published?.resources || []));
         const item = resources.find(resource => resource.id === resourceId && resource.file);
         if (item) return showFile(item);
         return;
@@ -291,7 +291,7 @@ const TeachingMaterials = (()=>{
         announce('The file could not be saved. Check browser storage or try a smaller file.');
       } finally { control.disabled = false; }
     }
-    return { teacherPage, parentPage, action, input, change, submit, reset };
+    return { teacherPage, studentPage, action, input, change, submit, reset };
   }
   return { initial, create };
 })();

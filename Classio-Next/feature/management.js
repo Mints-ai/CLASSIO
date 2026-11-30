@@ -99,13 +99,13 @@ const SchoolManagement = (()=>{
       const assigned = homework.reduce((count, post) => count + data.pupils.filter(pupil => pupil.grade === post.grade).length, 0);
       const feesDue = data.pupils.filter(pupil => data.fees[pupil.id].annual > data.fees[pupil.id].paid).length;
       const tiles = [
-        ['Class sections', grades.length, 'View classes', 'classes', 'lavender'],
-        ['Homework completed', `${completed}/${assigned}`, 'View learning oversight', 'learning', 'green'],
-        ['Attendance marked', `${marked}/${data.pupils.length}`, 'Open attendance', 'attendance', 'gold'],
-        ['Pending approvals', pending, 'Open approval queue', 'approvals', 'blue'],
+        ['Class sections', grades.length, 'View classes', 'classes', 'lavender', '▤'],
+        ['Homework completed', `${completed}/${assigned}`, 'View learning oversight', 'learning', 'green', '✓'],
+        ['Attendance marked', `${marked}/${data.pupils.length}`, 'Open attendance', 'attendance', 'gold', '◷'],
+        ['Pending approvals', pending, 'Open approval queue', 'approvals', 'blue', '▣'],
       ];
       return `<section class="management-hero"><div><p class="eyebrow">Wednesday, 25 November · Classes 1–4</p><h1>School overview</h1><p>Review teacher posts, check class attendance and keep families up to date.</p></div>${button('Post a school notice', 'manage-notice-new', 'primary')}</section>
-        <div class="management-stats">${tiles.map(([label, value, actionLabel, action, color]) => `<section class="card stat-card ${color}"><h2>${label}</h2><div class="stat-number">${value}</div>${button(actionLabel, action, 'link')}</section>`).join('')}</div>
+        <div class="management-stats">${tiles.map(([label, value, actionLabel, action, color, icon]) => `<section class="card stat-card ${color}"><div class="stat-card-head"><h2>${label}</h2><span class="stat-icon" aria-hidden="true">${icon}</span></div><div class="stat-number">${value}</div>${button(actionLabel, action, 'link')}</section>`).join('')}</div>
         <div class="grid">
           <section class="card">${cardHead('Needs attention')}
             <div class="management-list">
@@ -114,7 +114,7 @@ const SchoolManagement = (()=>{
               <div><div><h3>Unpublished learning recaps</h3><p>${count(grades.length - published, 'class', 'classes')} awaiting an update</p></div>${button('Review recaps', 'learning')}</div>
               <div><div><h3>Outstanding fees</h3><p>${count(feesDue, 'family', 'families')} with a balance to follow up</p></div>${button('Review fees', 'fees')}</div>
               <div><div><h3>Events and clubs</h3><p>Publish activities and check family responses.</p></div><div class="actions">${button('Manage events', 'events')}${button('Manage extracurriculars', 'clubs')}</div></div>
-              <div><div><h3>Parent communication</h3><p>${count(getState().messages.length, 'message')} across Class 4A teacher conversations</p></div>${button('View activity', 'communications')}</div>
+              <div><div><h3>Parent communication</h3><p>${count(getState().messages.length, 'message')} across family and teacher conversations</p></div>${button('View activity', 'communications')}</div>
             </div>
           </section>
           <section class="card">${cardHead('Recent school activity')}${data.activity.length ? `<ul class="activity-list">${data.activity.slice(0, 6).map(item => `<li>${esc(item)}</li>`).join('')}</ul>` : '<p class="empty">Staff changes, attendance updates and notices will appear here.</p>'}</section>
@@ -183,14 +183,14 @@ const SchoolManagement = (()=>{
           <p class="small muted">Reminders are simulated in this prototype. No message is sent outside Classio.</p>
         </section>`;
     }
-    function parentFees(pupil) {
+    function studentFees(pupil) {
       const data = schoolData();
       const fee = data.fees[pupil.id];
       const balance = Math.max(0, fee.annual - fee.paid);
       const status = feeStatus(fee);
       const payments = [...fee.payments].sort((a, b) => b.paidAt.localeCompare(a.paidAt));
       const reminders = [...fee.reminders].sort((a, b) => b.sentAt.localeCompare(a.sentAt));
-      return `<header class="page-head"><p class="eyebrow">Parent view · Class ${esc(pupil.grade)}</p><h1>Fees</h1><p class="page-detail">Review ${esc(pupil.name)}’s school fee balance and payment updates.</p></header>
+      return `<header class="page-head"><p class="eyebrow">Student view · Class ${esc(pupil.grade)}</p><h1>Fees</h1><p class="page-detail">Review ${esc(pupil.name)}’s school fee balance and payment updates.</p></header>
         <div class="grid">
           <section class="card"><div class="card-head"><h2>Fee summary</h2>${badge(status.label, status.colour)}</div>
             <dl class="fee-summary"><div><dt>Annual fee</dt><dd>${currency(fee.annual)}</dd></div><div><dt>Paid to date</dt><dd>${currency(fee.paid)}</dd></div><div><dt>Balance due</dt><dd><strong>${currency(balance)}</strong></dd></div><div><dt>Payment due date</dt><dd>${esc(dateText(fee.dueDate))}</dd></div></dl>
@@ -207,14 +207,14 @@ const SchoolManagement = (()=>{
       const marks = data.attendance[registerDate] || {};
       const matching = data.pupils.filter(byGrade);
       const history = (data.attendanceAudit || []).filter(entry => entry.date === registerDate && matching.some(pupil => pupil.id === entry.pupilId));
-      const reports = getState().absences.filter(report => report.date === registerDate && (gradeFilter === 'all' || gradeFilter === '4A'));
+      const reports = getState().absences.filter(report => report.date === registerDate && matching.some(child => child.id === report.pupilId));
       return `${title('Attendance', 'Review the daily register and track absence reports submitted by families.')}
         <section class="card"><div class="management-filters">${classFilter()}<div class="form-row"><label for="register-date">Register date</label><input type="date" id="register-date" value="${registerDate}" required></div></div>
         <div class="attendance-summary">${SchoolDay.attendanceSummary(matching.map(pupil => marks[pupil.id]))}</div>
         ${matching.length ? table('Attendance register', ['Pupil', 'Class', 'Register status'], matching.map(pupil => `<tr><th scope="row">${esc(pupil.name)}</th><td>${sectionName(pupil.grade)}</td><td>${SchoolDay.attendanceButtons(pupil, marks[pupil.id], 'manage-mark', esc)}</td></tr>`)) : '<p class="empty">No pupils match this class.</p>'}</section>
         <section class="card management-followup">${cardHead('Parent absence reports')}
-          ${reports.length ? table('Parent absence reports', ['Pupil', 'Date', 'Acknowledgement'], reports.map(report => `<tr><th scope="row">${esc(data.pupils.find(pupil => pupil.id === 'anaya').name)}</th><td>${esc(dateText(report.date))}</td><td>${badge(report.ack ? 'Acknowledged' : 'Awaiting teacher', report.ack ? 'good' : 'wait')}</td></tr>`)) : '<p class="empty">No reports for this date and class selection.</p>'}
-          <p class="muted small">Detailed absence notes are available in the teacher and linked parent views.</p>
+          ${reports.length ? table('Parent absence reports', ['Pupil', 'Date', 'Acknowledgement'], reports.map(report => `<tr><th scope="row">${esc(matching.find(pupil => pupil.id === report.pupilId).name)}</th><td>${esc(dateText(report.date))}</td><td>${badge(report.ack ? 'Acknowledged' : 'Awaiting teacher', report.ack ? 'good' : 'wait')}</td></tr>`)) : '<p class="empty">No reports for this date and class selection.</p>'}
+          <p class="muted small">Detailed absence notes are available in the teacher view.</p>
         </section><section class="card management-followup"><h2>Register change history</h2>
         ${history.length ? history.map(entry => `<article class="entry"><strong>${esc(matching.find(pupil => pupil.id === entry.pupilId).name)}</strong><p>${esc(SchoolDay.statusLabel(entry.previous))} to ${esc(SchoolDay.statusLabel(entry.status))} · ${esc(entry.actor)} · ${esc(new Date(entry.time).toLocaleString('en-IN'))}</p></article>`).join('') : '<p class="empty">No register changes for this selection.</p>'}</section>`;
     }
@@ -239,9 +239,9 @@ const SchoolManagement = (()=>{
       const { messages } = getState();
       const incoming = messages.filter(item => item.from === 'parent').length;
       const replyCount = messages.length - incoming;
-      return `${title('Communications', 'Send school notices and monitor parent communication activity.')}
+      return `${title('Communications', 'Send school notices and review communication activity.')}
         <div class="grid"><section class="card">${cardHead('School notices', button('Post a notice', 'manage-notice-new', 'primary'))}${noticeList(schoolData().notices, true)}</section>
-        <section class="card">${cardHead('Class 4A conversations')}<p><strong>${incoming}</strong> from parent · <strong>${replyCount}</strong> from teachers</p><p class="muted">The school overview shows conversation activity. The teacher and linked parent can open their messages.</p></section></div>`;
+        <section class="card">${cardHead('Family conversations')}<p><strong>${incoming}</strong> from parent · <strong>${replyCount}</strong> from teachers</p><p class="muted">The school overview shows conversation activity. The teacher and linked parent can open their messages.</p></section></div>`;
     }
     const pages = { today: dashboard, classes: staff, people, fees, attendance, learning, communications };
     function modal(title, content) {
@@ -284,7 +284,7 @@ const SchoolManagement = (()=>{
       if (key.startsWith('manage-pupil-')) {
         const id = key.slice('manage-pupil-'.length);
         const pupil = schoolData().pupils.find(item => item.id === id);
-        const select = id === 'anaya' ? '<p class="small muted">Class 4A is the section linked to the demo parent and teacher.</p>' : dropdown('pupil-grade', gradeOptions, pupil?.grade || (gradeFilter !== 'all' ? gradeFilter : '1A'), 'Class section');
+        const select = id === 'anaya' ? '<p class="small muted">Class 4A is the section linked to the demo student and teacher.</p>' : dropdown('pupil-grade', gradeOptions, pupil?.grade || (gradeFilter !== 'all' ? gradeFilter : '1A'), 'Class section');
         return modal(pupil ? 'Edit pupil' : 'Add pupil', form('pupil', field('pupil-name', 'Pupil name', pupil?.name) + select + field('guardian-name', 'Parent or guardian name', pupil?.guardian), 'Save pupil record', id));
       }
       if (key.startsWith('manage-fee-pay-')) {
@@ -378,7 +378,7 @@ const SchoolManagement = (()=>{
       }
     }
     const reset = () => { gradeFilter = 'all'; feeStatusFilter = 'all'; registerDate = demoDate; };
-    return { pages, action, change, submit, log, noticeList, noticesFor, parentFees, reset, staffName };
+    return { pages, action, change, submit, log, noticeList, noticesFor, studentFees, reset, staffName };
   }
   return { navigation, initial, create, removeSeededCurrentMarks };
 })();

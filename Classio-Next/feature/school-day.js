@@ -47,8 +47,14 @@ const SchoolDay = (() => {
   const lessonSlot = (slot, subject, topic, grade, isMine = true, linked = false) => ({
     slot, subject, topic, grade, isMine, linked,
   });
-  function childDay(date) {
-    return (classFourWeek[schoolWeek.indexOf(date)] || []).map(([slot, subject, topic, isMine]) =>
+  function childDay(date, grade = mainClass) {
+    const day = schoolWeek.indexOf(date);
+    if (grade !== mainClass) {
+      const assignment = otherClasses[grade];
+      const index = assignment?.days.indexOf(day) ?? -1;
+      return index === -1 ? [] : [lessonSlot(assignment.slot, assignment.subject, assignment.topics[index], grade)];
+    }
+    return (classFourWeek[day] || []).map(([slot, subject, topic, isMine]) =>
       lessonSlot(slot, subject, topic, mainClass, Boolean(isMine), date === today && slot === 1));
   }
   function teacherDay(date) {
@@ -72,10 +78,10 @@ const SchoolDay = (() => {
   function create({ getState, pupil, teacherName, classTeacher, header, button, esc, dateText, showPage, render, announce, save, activity }) {
     const timetableViews = {
       teacher: 'Teaching schedule',
-      parent: 'Class schedule',
+      student: 'Class schedule',
       main: 'Class 4A timetable',
       'teacher-overview': 'My timetable',
-      'parent-overview': 'Class timetable',
+      'student-overview': 'Timetable today',
     };
     const timetableDates = {};
     const expandedTimetables = new Set();
@@ -97,7 +103,7 @@ const SchoolDay = (() => {
     function lessonRows(items, scope) {
       if (!items.length) return '<p class="empty">No lessons are on the timetable for this day.</p>';
       const staffView = scope === 'teacher';
-      const lessonAction = scope === 'parent' ? 'See update' : 'Open lesson';
+      const lessonAction = scope === 'student' ? 'See update' : 'Open lesson';
       return `<ol class="daily-lessons">${items.map(({ slot, subject, topic, grade, linked }) => {
         const [start, end] = periods[slot];
         const [symbol, colour] = subjects[subject];
@@ -113,7 +119,7 @@ const SchoolDay = (() => {
     function timetableCard(scope) {
       const date = timetableDates[scope] || today;
       const audience = scope.split('-')[0];
-      const rows = audience === 'teacher' ? teacherDay(date) : childDay(date);
+      const rows = audience === 'teacher' ? teacherDay(date) : childDay(date, audience === 'student' ? pupil().grade : mainClass);
       const expanded = expandedTimetables.has(scope);
       const panel = `timetable-details-${scope}`;
       const count = `${rows.length} ${rows.length === 1 ? 'lesson' : 'lessons'}`;
@@ -134,9 +140,9 @@ const SchoolDay = (() => {
       return `${header('My timetable', 'Your teaching timetable includes your main class and the other classes you teach.')}
         ${mainClassCard()}${timetableCard('teacher')}`;
     }
-    function parentTimetable() {
+    function studentTimetable() {
       const child = pupil();
-      return `${header('Class timetable', `${esc(child.name)} · Class ${child.grade}`)}${timetableCard('parent')}`;
+      return `${header(esc(child.name.split(' ')[0]) + '’s Timetable', `Class ${esc(child.grade)}`)}${timetableCard('student')}`;
     }
     function mainClassCard(showLink = true) {
       const total = getState().management.pupils.filter(item => item.grade === mainClass).length;
@@ -165,12 +171,12 @@ const SchoolDay = (() => {
           ${button(selectedClass === grade ? 'Class open' : `Open Class ${grade}`, `schedule-class-${grade}`, selectedClass === grade ? 'primary' : 'secondary')}</div>`).join('')}</div></section>` : mainClassCard(false) + timetableCard('main')}
         ${selectedClass ? register(selectedClass) : ''}`;
     }
-    function parentAttendanceCard() {
+    function studentAttendanceCard() {
       const status = statusFor(today, pupil().id);
       return `<section class="card"><div class="card-head"><h2>Attendance today</h2>${markTag(status)}</div><p class="muted">${dateText(today)} · Class ${esc(pupil().grade)}</p>
-      <div class="actions">${button('View attendance', 'attendance')}${button('Report an absence', 'absence-form', 'secondary')}</div></section>`;
+      <div class="actions">${button('View attendance', 'attendance')}${button('Report an absence', 'absence-form')}</div></section>`;
     }
-    function parentAttendance() {
+    function studentAttendance() {
       const id = pupil().id;
       return `<section class="card attendance-week"><div class="card-head"><h2>Attendance record</h2>${tag('23–27 November')}</div>
         <div class="attendance-summary">${attendanceSummary(schoolWeek.map(day => statusFor(day, id)))}</div>
@@ -242,7 +248,7 @@ const SchoolDay = (() => {
       classTab = 'main';
       selectedClass = mainClass;
     }
-    return { timetableCard, teacherTimetable, parentTimetable, mainClassCard, teacherClasses, parentAttendanceCard, parentAttendance, navigate, change, reset };
+    return { timetableCard, teacherTimetable, studentTimetable, mainClassCard, teacherClasses, studentAttendanceCard, studentAttendance, navigate, change, reset };
   }
   const mainClassSubjects = [...new Set(classFourWeek.flatMap(day => day.map(([, subject]) => subject)))];
   return { create, markRegister, mainClassSubjects, attendanceButtons, attendanceSelection, attendanceSummary, statusLabel };

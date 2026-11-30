@@ -1,89 +1,61 @@
-export type ClassioRole = "management" | "teacher";
+const DEMO_PASSWORD = "classio-demo";
 
-export interface AuthSession {
-  role: ClassioRole;
-  email: string;
-  name: string;
-}
-
-export const DEMO_ACCOUNTS: Record<
-  ClassioRole,
-  { label: string; name: string; email: string; password: string }
-> = {
-  management: {
-    label: "School management",
-      name: "Head teacher",
-        email: "headteacher@sunrisepublic.edu",
-          password: "classio-demo",
-  },
-  teacher: {
-    label: "Teacher",
-      name: "Class 4A Teacher",
-        email: "teacher@sunrisepublic.edu",
-          password: "classio-demo",
-  },
+export const STAFF_DEMO_ACCOUNTS = {
+  management: { label: "School Admin", email: "headteacher@sunrisepublic.edu", password: DEMO_PASSWORD },
+  teacher: { label: "Teacher", email: "teacher@sunrisepublic.edu", password: DEMO_PASSWORD },
 };
 
-const AUTH_STORAGE_KEY = "classio-auth-session-v1";
+export const STUDENT_DEMO_ACCOUNTS = [
+  { id: "CLASS-401", pupilId: "anaya", label: "Anaya (CLASS-401)", password: DEMO_PASSWORD },
+  { id: "CLASS-402", pupilId: "p8", label: "Kabir (CLASS-402)", password: DEMO_PASSWORD },
+];
 
-function parseSession(raw: string | null): AuthSession | null {
-  if (!raw) return null;
-  try {
-    const parsed = JSON.parse(raw) as Partial<AuthSession>;
-    if (
-      parsed &&
-      (parsed.role === "management" || parsed.role === "teacher") &&
-      typeof parsed.email === "string" &&
-      parsed.email.trim().length > 0
-    ) {
-      return {
-        role: parsed.role,
-        email: parsed.email,
-        name:
-          typeof parsed.name === "string" && parsed.name.trim()
-            ? parsed.name
-            : DEMO_ACCOUNTS[parsed.role].name,
-      };
-    }
-  } catch {
-    return null;
+export type StaffRole = keyof typeof STAFF_DEMO_ACCOUNTS;
+export type AuthSession = { role: StaffRole } | { role: "student"; pupilId: string };
+
+const sessionKey = "classio-demo-login-v1";
+const legacySessionKey = "classio-auth-session-v1";
+
+export function readAuthSession(): AuthSession | null {
+  for (const getStorage of [() => window.sessionStorage, () => window.localStorage]) {
+    try {
+      const storage = getStorage();
+      const value = JSON.parse(storage.getItem(sessionKey) ?? "null");
+      if (value?.role === "management" || value?.role === "teacher") return { role: value.role };
+      if (value?.role === "student" && STUDENT_DEMO_ACCOUNTS.some(student => student.pupilId === value.pupilId)) {
+        return { role: "student", pupilId: value.pupilId };
+      }
+      const legacy = JSON.parse(storage.getItem(legacySessionKey) ?? "null");
+      if ((legacy?.role === "management" || legacy?.role === "teacher") &&
+        legacy.email === STAFF_DEMO_ACCOUNTS[legacy.role as StaffRole].email) {
+        return { role: legacy.role };
+      }
+    } catch {}
   }
   return null;
 }
 
-export function readAuthSession(): AuthSession | null {
-  if (typeof window === "undefined") return null;
-  try {
-    return (
-      parseSession(window.sessionStorage.getItem(AUTH_STORAGE_KEY)) ??
-      parseSession(window.localStorage.getItem(AUTH_STORAGE_KEY))
-    );
-  } catch {
-    return null;
+export function clearAuthSession() {
+  for (const getStorage of [() => window.sessionStorage, () => window.localStorage]) {
+    try {
+      const storage = getStorage();
+      storage.removeItem(sessionKey);
+      storage.removeItem(legacySessionKey);
+    } catch {}
   }
 }
 
-export function writeAuthSession(session: AuthSession, remember: boolean): void {
-  if (typeof window === "undefined") return;
-  const serialized = JSON.stringify(session);
+export function writeAuthSession(session: AuthSession, remember: boolean) {
+  clearAuthSession();
+  const value = JSON.stringify(session);
   try {
-    window.sessionStorage.setItem(AUTH_STORAGE_KEY, serialized);
-    if (remember) {
-      window.localStorage.setItem(AUTH_STORAGE_KEY, serialized);
-    } else {
-      window.localStorage.removeItem(AUTH_STORAGE_KEY);
-    }
+    (remember ? window.localStorage : window.sessionStorage).setItem(sessionKey, value);
+    return true;
   } catch {
-    // Ignore storage quota or privacy-mode errors.
-  }
-}
-
-export function clearAuthSession(): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.sessionStorage.removeItem(AUTH_STORAGE_KEY);
-    window.localStorage.removeItem(AUTH_STORAGE_KEY);
-  } catch {
-    // Ignore storage errors.
+    if (!remember) return false;
+    try {
+      window.sessionStorage.setItem(sessionKey, value);
+      return true;
+    } catch { return false; }
   }
 }

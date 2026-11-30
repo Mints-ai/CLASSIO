@@ -2,48 +2,24 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  AuthSession,
-  clearAuthSession,
-  readAuthSession,
-} from "../lib/auth";
+import { clearAuthSession, readAuthSession, type AuthSession } from "../lib/auth";
 import Portal from "./portal";
 
 export default function AuthGate() {
   const router = useRouter();
-  const [session, setSession] = useState<AuthSession | null | undefined>(
-    undefined
-  );
+  const [session, setSession] = useState<AuthSession | null>(null);
 
   useEffect(() => {
     const existing = readAuthSession();
-    if (!existing) {
-      setSession(null);
-      router.replace("/login");
-      return;
-    }
-    setSession(existing);
+    if (existing) setSession(existing);
+    else router.replace("/login");
   }, [router]);
 
-  if (!session) {
-    return (
-      <div className="login-loading" role="status">
-        <span className="brand-mark" aria-hidden="true">
-          ◒
-        </span>
-        <p>Loading Classio…</p>
-      </div>
-    );
-  }
+  if (!session) return <p className="login-loading" role="status">Loading Classio…</p>;
 
-  return (
-    <Portal
-      initialRole={session.role}
-      onLogout={() => {
-        clearAuthSession();
-        setSession(null);
-        router.replace("/login");
-      }}
-    />
-  );
+  return <Portal session={session} onLogout={() => {
+    clearAuthSession();
+    setSession(null);
+    router.replace("/login");
+  }} />;
 }
