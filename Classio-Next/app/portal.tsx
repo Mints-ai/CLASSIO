@@ -1,8 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { ClassioRole } from "../lib/auth";
 
-export default function Portal() {
+interface PortalProps {
+  initialRole?: ClassioRole;
+  onLogout?: () => void;
+}
+
+export default function Portal({ initialRole = "management", onLogout }: PortalProps) {
   const root = useRef<HTMLDivElement>(null);
   const [loading, setLoading] = useState("Loading Classio…");
   const [attempt, setAttempt] = useState(0);
@@ -13,13 +19,13 @@ export default function Portal() {
     let dispose: (() => void) | undefined;
     import("../feature/portal").then(async ({ mount }) => {
       if (controller.signal.aborted) return;
-      dispose = await mount(target, controller.signal);
+      dispose = await mount(target, controller.signal, { initialRole });
       if (!controller.signal.aborted) setLoading("");
     }).catch(() => {
       if (!controller.signal.aborted) setLoading("Classio could not connect to its data store.");
     });
     return () => { controller.abort(); dispose?.(); };
-  }, [attempt]);
+  }, [attempt, initialRole]);
 
   return <div ref={root}>
     <a className="skip" href="#main">Skip to content</a>
@@ -29,7 +35,10 @@ export default function Portal() {
         <p className="school-name">Sunrise Public School</p>
         <nav id="navigation" aria-label="Dashboard sections" />
         <div className="sidebar-bottom">
-          <button type="button" id="reset" className="reset" hidden>Reset demo</button>
+          <div className="sidebar-actions">
+            <button type="button" id="reset" className="reset" hidden>Reset demo</button>
+            {onLogout && <button type="button" className="reset sign-out" onClick={onLogout}>Sign out</button>}
+          </div>
           <div id="profile" className="profile" />
         </div>
       </aside>

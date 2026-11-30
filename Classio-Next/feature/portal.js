@@ -7,7 +7,7 @@ import { ClassioSimulations } from "./simulations";
 import { TeachingMaterials } from "./teaching-materials";
 import { MaterialFiles } from "./material-files";
 import { connectDemo } from "../lib/demo-client";
-export async function mount(root, signal) {
+export async function mount(root, signal, options = {}) {
   const school = 'Sunrise Public School';
   const pupil = () => state.management.pupils.find(item => item.id === 'anaya');
   const pupilName = () => pupil().name;
@@ -58,7 +58,7 @@ export async function mount(root, signal) {
   let state = readState();
   let activeSimulation;
   let savedDemo;
-  let role = 'management';
+  let role = ['management', 'teacher', 'parent'].includes(options?.initialRole) ? options.initialRole : 'management';
   let page = 'today';
   const selectedTeacher = {};
   let timer;

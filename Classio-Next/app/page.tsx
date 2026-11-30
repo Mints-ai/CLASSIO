@@ -1,5 +1,5 @@
-import Portal from "./portal";
+import AuthGate from "./auth-gate";
 
 export default function Home() {
-  return <Portal />;
+  return <AuthGate />;
 }
