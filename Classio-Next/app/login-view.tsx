@@ -19,7 +19,7 @@ export default function LoginView({ onLogin }: LoginViewProps) {
   const [email, setEmail] = useState(DEMO_ACCOUNTS.management.email);
   const [password, setPassword] = useState(DEMO_ACCOUNTS.management.password);
   const [showPassword, setShowPassword] = useState(false);
-  const [remember, setRemember] = useState(true);
+  const [remember, setRemember] = useState(false);
   const [error, setError] = useState("");
 
   function selectRole(nextRole: ClassioRole) {
