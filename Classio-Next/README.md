@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:3000. Use **Demo view** to switch roles and review how the workflows connect. Demo records use browser local storage, and uploaded files use IndexedDB. Keep the same browser and site address to see saved changes. Moodle uses sample content locally.
+Open http://localhost:3000. Sign in with the pre-filled School Admin, Teacher or Student demo credentials. Sign out to switch roles. Demo records use browser local storage, and uploaded files use IndexedDB. Keep the same browser and site address to see saved changes. Moodle uses sample content locally.
 
 ```sh
 npm run typecheck

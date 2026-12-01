@@ -109,7 +109,7 @@ const SchoolPlanning = (()=>{
     function clubsPage(admin) {
       const items = clubs().filter(club => admin || isForGrade(club, pupil().grade)).sort(byDate);
       return description('Extracurriculars', admin ? 'Set up clubs and activities, manage capacity and see who has signed up.' :
-        `Browse activities available to ${esc(pupil().name)} and manage their sign-ups.`, admin ? 'School management' : 'Parent') +
+        `Browse activities available to ${esc(pupil().name)} and manage their sign-ups.`, admin ? 'School management' : 'Student') +
         (admin ? `<div class="planning-toolbar">${button('Create activity', 'planning-club-new', 'primary')}</div>` : '') +
         `<div class="planning-grid">${items.length ? items.map(club => clubCard(club, admin)).join('') : '<section class="card"><p class="empty">No activities available.</p></section>'}</div>`;
     }
@@ -118,7 +118,7 @@ const SchoolPlanning = (()=>{
       const admin = role === 'management';
       const event = events().find(item => item.id === record);
       const club = clubs().find(item => item.id === record);
-      if (role === 'parent' && club && isForGrade(club, pupil().grade)) {
+      if (role === 'student' && club && isForGrade(club, pupil().grade)) {
         const child = pupil().id;
         if (command === 'planning-club-join' && club.open && club.roster.length < club.capacity && !club.roster.includes(child)) {
           club.roster.push(child);

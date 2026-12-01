@@ -2,27 +2,17 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  AuthSession,
-  clearAuthSession,
-  readAuthSession,
-} from "../lib/auth";
+import { clearAuthSession, readAuthSession, type AuthSession } from "../lib/auth";
 import Portal from "./portal";
 
 export default function AuthGate() {
   const router = useRouter();
-  const [session, setSession] = useState<AuthSession | null | undefined>(
-    undefined
-  );
+  const [session, setSession] = useState<AuthSession | null>(null);
 
   useEffect(() => {
     const existing = readAuthSession();
-    if (!existing) {
-      setSession(null);
-      router.replace("/login");
-      return;
-    }
-    setSession(existing);
+    if (existing) setSession(existing);
+    else router.replace("/login");
   }, [router]);
 
   if (!session) {
@@ -34,7 +24,6 @@ export default function AuthGate() {
               <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
               <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
             </svg>
-            <span />
           </span>
           <span>
             classio<span className="classio-brand-period">.</span>
@@ -47,7 +36,7 @@ export default function AuthGate() {
 
   return (
     <Portal
-      initialRole={session.role}
+      session={session}
       onLogout={() => {
         clearAuthSession();
         setSession(null);

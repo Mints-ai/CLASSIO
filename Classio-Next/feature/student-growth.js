@@ -32,11 +32,11 @@ const StudentGrowth = (() => {
   }
 
   function create({state,pupil,author,staffName,teacherGrades,esc,dateText,button,dialog,save,render,announce,log,files}) {
-    let selected = '', tab = 'overview', months = 3, importDraft, teacherDetails = false, teacherTab = 'performance';
+    let selected = '', tab = 'overview', studentTab = 'overview', months = 3, importDraft, teacherDetails = false, teacherTab = 'performance';
     let teacherPupil = '', teacherGrade = teacherGrades[0], pupilSearch = '';
     const data = () => state().growth;
     const school = () => state().management;
-    const accessible = role => role === 'parent' ? [pupil()] : school().pupils.filter(item => role === 'management' || teacherGrades.includes(item.grade));
+    const accessible = role => role === 'student' ? [pupil()] : school().pupils.filter(item => role === 'management' || teacherGrades.includes(item.grade));
     const active = role => {
       const available = accessible(role);
       if (role === 'teacher') return available.find(item => item.id === teacherPupil);
@@ -132,7 +132,7 @@ const StudentGrowth = (() => {
     }
 
     function recordCard(record, role) {
-      const privateView = role !== 'parent';
+      const privateView = role !== 'student';
       const support = record.type === 'support';
       const score = !privateView && Number.isFinite(record.score);
       const metric = score ? record.score : record.type === 'goal' ? record.completion : undefined;
@@ -161,7 +161,7 @@ const StudentGrowth = (() => {
       const attendance = register.length ? Math.round(100 * register.filter(status => ['Present','Late'].includes(status)).length / register.length) + '%' : '—';
       const engagement = byDate(rows.filter(r => r.visibility !== 'draft' && r.category === categories[2] && r.progress))[0]?.progress || '—';
       const supportCount = rows.filter(r => r.type === 'support' && r.caseStatus !== 'Resolved').length;
-      return `<div class="growth-metrics">${[['Academic progress',mark,'Latest mark per subject'],['Attendance',attendance,register.length ? 'Marked school days' : 'Register data pending'],['Engagement',engagement,'Latest engagement observation'],['Support',supportCount,role === 'parent' ? 'Shared active updates' : 'Active support cases']].map(([label,value,help]) =>
+      return `<div class="growth-metrics">${[['Academic progress',mark,'Latest mark per subject'],['Attendance',attendance,register.length ? 'Marked school days' : 'Register data pending'],['Engagement',engagement,'Latest engagement observation'],['Support',supportCount,role === 'student' ? 'Shared active updates' : 'Active support cases']].map(([label,value,help]) =>
         `<section class="card"><h2>${label}</h2><strong>${esc(value)}</strong><small>${help}</small></section>`).join('')}</div>`;
     }
     function familyRing(value, label, tone) {
@@ -185,7 +185,7 @@ const StudentGrowth = (() => {
         ${metric('Engagement', null, '—', engagement?.progress || 'No engagement observation shared yet', 'quiet')}
         ${metric('Support', null, support, support === 1 ? 'Active shared update' : 'Active shared updates', 'quiet')}
         </div><h2 class="sample-growth-section-title">Recent updates</h2>
-        ${rows.length ? `<div class="growth-records sample-growth-updates">${rows.slice(0, 4).map(record => recordCard(record, 'parent')).join('')}</div>` : cards([], 'parent')}`;
+        ${rows.length ? `<div class="growth-records sample-growth-updates">${rows.slice(0, 4).map(record => recordCard(record, 'student')).join('')}</div>` : cards([], 'student')}`;
     }
 
     function performance(rows) {
@@ -212,13 +212,13 @@ const StudentGrowth = (() => {
       if (role === 'teacher' && !child) return teacherDirectory();
       if (!child) return title('Student growth','Review student progress.') + empty('No pupils are available.');
       const legacy = state().classio.grow.map(item => ({...item, type:'observation', description:item.body, category:categories[0], date:day, visibility:item.shared ? 'shared' : 'staff', legacy:true}));
-      const rows = byDate([...data().records,...legacy].filter(record => record.pupil === child.id && (role !== 'parent' || record.visibility === 'shared')));
+      const rows = byDate([...data().records,...legacy].filter(record => record.pupil === child.id && (role !== 'student' || record.visibility === 'shared')));
       const trendRows = rows.filter(record => record.visibility !== 'draft');
       const caseRows = rows.filter(record => record.type === 'support');
       const strengths = rows.filter(record => record.type === 'achievement' || record.type === 'observation' && record.progress === 'Improving');
       const needs = rows.filter(record => record.type === 'observation' && record.progress === 'Needs support');
       const content = {
-        overview: () => role === 'parent' ? familyOverview(rows,child) : metrics(rows,child,role) + `<h2 class="growth-section-title">Recent updates</h2>` + cards(rows.slice(0,4),role),
+        overview: () => role === 'student' ? familyOverview(rows,child) : metrics(rows,child,role) + `<h2 class="growth-section-title">Recent updates</h2>` + cards(rows.slice(0,4),role),
         performance: () => performance(trendRows),
         support: () => `<h2 class="growth-section-title">Strengths</h2>${cards(strengths,role)}<h2 class="growth-section-title">Areas for support</h2>${cards(needs,role)}<h2 class="growth-section-title">Support & follow-up</h2>${cards(caseRows,role)}`,
         goals: () => cards(rows.filter(record => record.type === 'goal'),role),
@@ -226,12 +226,13 @@ const StudentGrowth = (() => {
         history: () => `<div class="growth-export">${button('Download progress report','sg-report')}</div>` + cards(rows,role),
       };
       if (role === 'teacher') return teacherDashboard(child, rows, content);
-      const markup = title('Student growth', role === 'parent' ? `Progress and updates shared for ${esc(child.name)}.` : 'Review academic progress, strengths and follow-up for each pupil.')
-        + `<section class="card growth-profile"><div><h2>${esc(child.name)}</h2><p class="muted">Class ${esc(child.grade)}${role === 'teacher' ? ' · Pupil ID ' + esc(child.id) : ''}</p></div>${role !== 'parent' ? selectPupil(role,child.id,'profile') : ''}</section>
-        <nav class="growth-tabs" aria-label="Student growth sections">${tabs.map(([key,label]) => `<button type="button" class="btn secondary" aria-current="${tab === key ? 'page' : 'false'}" data-action="sg-tab:${key}">${esc(label)}</button>`).join('')}</nav>
+      const activeTab = role === 'student' ? studentTab : tab;
+      const markup = title(role === 'student' ? esc(child.name.split(' ')[0]) + '’s Progress' : 'Student growth', role === 'student' ? 'View subject progress, attendance and feedback shared by teachers.' : 'Review academic progress, strengths and follow-up for each pupil.')
+        + `<section class="card growth-profile"><div><h2>${esc(child.name)}</h2><p class="muted">Class ${esc(child.grade)}${role === 'teacher' ? ' · Pupil ID ' + esc(child.id) : ''}</p></div>${role !== 'student' ? selectPupil(role,child.id,'profile') : ''}</section>
+        <nav class="growth-tabs" aria-label="Student growth sections">${tabs.map(([key,label]) => `<button type="button" class="btn secondary" aria-current="${activeTab === key ? 'page' : 'false'}" data-action="sg-tab:${key}">${esc(label)}</button>`).join('')}</nav>
         ${canWrite(role) && ['goals','portfolio','support'].includes(tab) ? `<div class="growth-export">${button({goals:'Add learning goal',portfolio:'Add portfolio item',support:'Add support record'}[tab],'sg-new:' + {goals:'goal',portfolio:'portfolio',support:'support'}[tab])}</div>` : ''}
-        ${content[tab]()}`;
-      return role === 'parent' ? `<div class="parent-growth-page">${markup}</div>` : markup;
+        ${content[activeTab]()}`;
+      return role === 'student' ? `<div class="parent-growth-page">${markup}</div>` : markup;
     }
 
     function editor(role, type, record = {}, upload) {
@@ -430,7 +431,7 @@ const StudentGrowth = (() => {
     }
 
     async function download(record,role) {
-      if (!record?.file || (role === 'parent' && (record.visibility !== 'shared' || record.type === 'support'))) return;
+      if (!record?.file || (role === 'student' && (record.visibility !== 'shared' || record.type === 'support'))) return;
       try {
         const file = await files().load(record.file.id);
         if (!file) return announce('This attachment is unavailable in this browser.');
@@ -448,13 +449,13 @@ const StudentGrowth = (() => {
     async function report(role) {
       const child = active(role);
       if (!child) return;
-      const rows = byDate(data().records.filter(r => r.pupil === child.id && (role !== 'parent' || r.visibility === 'shared')));
+      const rows = byDate(data().records.filter(r => r.pupil === child.id && (role !== 'student' || r.visibility === 'shared')));
       const heading = `${child.name} · Class ${child.grade} progress report`;
       const lines = rows.flatMap(record => {
-        const summary = role === 'parent' && record.type === 'support' ? record.shareNote : record.description;
+        const summary = role === 'student' && record.type === 'support' ? record.shareNote : record.description;
         return [`${dateText(record.date)} · ${types[record.type][0]} · ${record.title || 'Untitled draft'}`,summary,
           record.score !== undefined ? `${record.subject} · ${record.score}%` : '', record.caseStatus || '',
-          record.next && (record.type !== 'support' || role !== 'parent') ? `Next step: ${record.next}` : '', ''];
+          record.next && (record.type !== 'support' || role !== 'student') ? `Next step: ${record.next}` : '', ''];
       });
       try { deliver(await MaterialFiles.pdf(heading,lines.join('\n') || 'No growth records.'),'classio-progress-report.pdf'); }
       catch { announce('The progress report could not be created.'); }
@@ -485,6 +486,7 @@ const StudentGrowth = (() => {
       }
       if (kind === 'sg-tab' && tabs.some(([key]) => key === value)) {
         if (role === 'teacher') teacherTab = value;
+        else if (role === 'student') studentTab = value;
         else tab = value;
         render();
         document.querySelector(`[data-action="${command}"]`)?.focus();
@@ -565,6 +567,7 @@ const StudentGrowth = (() => {
       }
     }
     function reset() {
+      studentTab = 'overview';
       openDirectory();
       teacherGrade = teacherGrades[0];
       pupilSearch = '';

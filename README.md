@@ -66,7 +66,7 @@ Primary-school communication often fractures across ad-hoc channels and manual w
 | **Student Progress Tracking** | Browse a class-filtered, searchable **Pupil directory** (`Student growth`) to open each pupil's workspace with quick actions (*Add observation*, *Upload file*, *Drafts*, and *Recent updates*). Create *Academic reports*, *Teacher observations*, *Learning goals*, *Support records*, *Achievements*, and *Portfolio items* (`Draft`, `Staff only`, or `Approved & shared`), import/validate `.csv` and `.xlsx` rows or preview `.pdf`/`.docx` files, and export PDF progress reports. |
 | **Parent Communication & Presence** | Toggle top-bar **Your status** (`Online` / `Offline`) with automatic check-ins stored locally per browser (`90s` expiry), switch between Class 4A class/subject teacher inboxes to read and reply to direct parent messages, and participate in approved class group threads. |
 
-### Parent Panel
+### Student Portal for Families
 
 | Capability | Implemented Behaviour |
 | :--- | :--- |
@@ -99,7 +99,7 @@ Classio includes a **Demo simulations** tab (`Classio-Next/feature/simulations.j
 
 ## Platform Architecture (WIP)
 
-The Next.js and React shell loads the role views in `Classio-Next/feature/`. The browser stores demo records in local storage and uploaded files in IndexedDB. Switching demo roles in the same browser lets reviewers follow a workflow from one role to another.
+The Next.js and React shell loads the role views in `Classio-Next/feature/`. The browser stores demo records in local storage and uploaded files in IndexedDB. Signing in with different demo roles in the same browser lets reviewers follow a workflow from one role to another.
 
 ## Technology Stack
 
@@ -121,7 +121,7 @@ npm ci
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) and choose a role from **Demo view**. See the [app README](Classio-Next/README.md) for build checks and optional PostgreSQL setup.
+Open [http://localhost:3000](http://localhost:3000) and choose a role on the sign-in page. See the [app README](Classio-Next/README.md) for build checks and optional PostgreSQL setup.
 
 ## Roadmap
 
@@ -144,7 +144,7 @@ Open [http://localhost:3000](http://localhost:3000) and choose a role from **Dem
 
 ## Security and Privacy
 
-Use sample records only. The role switcher is for demonstrations. Local changes stay in that browser on that site address. Keep the same address and browser to revisit saved demo records.
+Use sample records only. The pre-filled sign-in credentials are for demonstrations. Local changes stay in that browser on that site address. Keep the same address and browser to revisit saved demo records.
 
 ## Contributing
 

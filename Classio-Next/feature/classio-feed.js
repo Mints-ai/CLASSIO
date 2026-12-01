@@ -12,7 +12,7 @@ const ClassioFeed = (() => {
         { id: 'sample-work', grade: '4A', type: 'homework', title: 'Practise halves and quarters', body: 'Draw two equal rectangles. Shade one half in one and a quarter in the other.', subject: 'Maths', date: '2026-11-27', moodle: true, status: 'approved' },
         { id: 'sample-event', grade: '4A', type: 'event', title: 'Class reading morning', body: 'Join Class 4A for a short story and a shared reading activity.', date: '2026-11-30', permission: true, status: 'approved' },
         { id: 'sample-approved', grade: '4A', type: 'activity', title: 'Reading and vocabulary', body: 'Pupils read a short story and shared the meaning of unfamiliar words.', status: 'approved' },
-        { id: 'sample-group', grade: '4A', type: 'group', title: 'Class 4A reading group', body: 'Share a book your child enjoyed this week.', repliesOpen: true, status: 'approved' },
+        { id: 'sample-group', grade: '4A', type: 'group', title: 'Class 4A reading group', body: 'This week we’re reading and sharing ideas about our favourite books.', repliesOpen: true, status: 'approved' },
         { id: 'sample-pending', grade: '4A', type: 'activity', title: 'Comparing fractions in pictures', body: 'Pupils drew halves and quarters and explained how they compared.', subject: 'Maths', status: 'pending', moodle: true },
       ],
       done: {}, rsvp: {}, read: {}, grow: [], discussions: {},
@@ -151,7 +151,7 @@ const ClassioFeed = (() => {
     }
     function approvals() {
       const queue = queueItems();
-      return title('Pending approvals', 'Review teacher activities, homework, events and class announcements before they reach parents.', 'School management · Classes 1–4') +
+      return title('Pending approvals', 'Review teacher activities, homework, events and class announcements before they reach families.', 'School management · Classes 1–4') +
         `<section class="card"><div class="cio-filters">
         ${select('filter', 'Post type', [['all', 'All types'], ...Object.entries(types)], approvalsFilter)}
         ${select('review-grade', 'Class', [['all', 'All classes'], ...grades.map(grade => [grade, `Class ${grade}`])], reviewGrade)}
@@ -199,15 +199,20 @@ const ClassioFeed = (() => {
     function teacherGroups() {
       const posts = data().posts.filter(post => post.type === 'group' && post.status === 'approved').reverse();
       return title('Class group', 'Open an approved class announcement and read family replies.', 'Teacher') +
-        `<div class="stack">${posts.length ? posts.map(feedEntry).join('') : `<section class="card">${empty('No approved class groups yet.')}</section>`}</div>`;
+        `<div class="stack">${posts.length ? posts.map(post => feedEntry(post)).join('') : `<section class="card">${empty('No approved class groups yet.')}</section>`}</div>`;
     }
-    function familyPosts(type) {
-      const list = visiblePosts().filter(post => !type || post.type === type);
-      return list.length ? list.map(feedEntry).join('') : `<section class="card">${empty('No published updates yet.')}</section>`;
+    function studentPosts(section) {
+      const types = {
+        homework: ['homework'], event: ['event'], group: ['group'], announcements: ['activity', 'event', 'group'],
+      }[section];
+      const list = visiblePosts().filter(post => types.includes(post.type));
+      const fallback = section === 'homework' ? 'No homework has been shared yet.' : 'No class updates have been shared yet.';
+      return list.length ? list.map(feedEntry).join('') : `<section class="card">${empty(fallback)}</section>`;
     }
-    function familyPage(type) {
-      const heading = type === 'homework' ? 'Homework checklist' : type === 'event' ? 'Events' : 'Class group';
-      return title(heading, `Published updates for ${esc(pupil().name)}.`, `Class ${esc(pupil().grade)} · Parent`) + `<div class="stack">${familyPosts(type)}</div>`;
+    function familyPage(section) {
+      const heading = { homework: 'Homework checklist', event: 'Events', group: 'Class group' }[section];
+      return title(heading, `Published updates for ${esc(pupil().name)}.`, `Class ${esc(pupil().grade)} · Student`) +
+        `<div class="stack">${studentPosts(section)}</div>`;
     }
     function resourceSelect(post, mode) {
       const choices = mode === 'review' ? [] : [...moodleResources];
@@ -222,7 +227,7 @@ const ClassioFeed = (() => {
       const fields = `${field('title', 'Title', post.title)}${mode === 'review' || post.source ? '' : select('grade', 'Class', teacherGrades.map(grade => [grade, `Class ${grade}`]), post.grade)}
         ${['activity', 'homework'].includes(post.type) ? field('subject', 'Subject (optional)', post.subject, 'text', false) : ''}
         ${dated ? field('date', post.type === 'homework' ? 'Due date' : 'Event date', post.date || day, 'date') : ''}
-        ${area('body', 'Details for parents', post.body)}
+        ${area('body', 'Details for families', post.body)}
         ${post.type === 'group' ? `<label class="material-checkbox"><input type="checkbox" name="replies-open" ${post.repliesOpen ? 'checked' : ''}> Allow parent replies</label>` : ''}
         ${post.type === 'event' ? `<label class="material-checkbox"><input type="checkbox" name="permission" ${post.permission ? 'checked' : ''}> Require parent permission to attend</label>` : ''}
         ${['activity', 'homework'].includes(post.type) ? `<label class="material-checkbox"><input type="checkbox" name="moodle" ${post.moodle ? 'checked' : ''}> Attach the sample Moodle worksheet</label>${resourceSelect(post, mode)}` : ''}`;
@@ -234,8 +239,8 @@ const ClassioFeed = (() => {
       const [cmd, id] = key.split(':');
       const post = postById(id);
       if (cmd === 'cio-thread' && post?.type === 'group' && post.status === 'approved' &&
-          (role === 'teacher' || (role === 'parent' && forChild(post)))) return discussion(post, role);
-      if (role === 'parent') {
+          (role === 'teacher' || (role === 'student' && forChild(post)))) return discussion(post, role);
+      if (role === 'student') {
         if (cmd === 'cio-read') {
           const notice = state().management.notices.find((notice, i) => (notice.id || `old-${i}`) === id);
           if (!notice || !['all', pupil().grade].includes(notice.grade)) return;
@@ -268,7 +273,7 @@ const ClassioFeed = (() => {
       if (role !== 'management') return;
       if (cmd === 'cio-bulk') return modal('Approve filtered posts', form('bulk', `<p>${queueItems().length} posts will be published to their classes.</p>`, 'Confirm approval'));
       if (post?.status !== 'pending') return;
-      if (cmd === 'cio-approve') { approve(post); return finish('Approved. The post is visible to parents.'); }
+      if (cmd === 'cio-approve') { approve(post); return finish('Approved. The post is visible to families.'); }
       if (cmd === 'cio-review') return editForm(post, 'review');
       if (cmd === 'cio-reject') return modal('Request changes', form('reject', area('reason', 'Reason for requesting changes'), 'Return to teacher', post.id));
     }
@@ -285,16 +290,16 @@ const ClassioFeed = (() => {
       const post = postById(id);
       const values = new FormData(form);
       const read = name => String(values.get(name) || '').trim();
-      if (role === 'parent' && mode === 'permission' && post?.status === 'approved' && post.type === 'event' && !post.cancelled && forChild(post) && values.has('consent')) {
+      if (role === 'student' && mode === 'permission' && post?.status === 'approved' && post.type === 'event' && !post.cancelled && forChild(post) && values.has('consent')) {
         data().rsvp[pupilKey(id)] = 'yes';
         return finish('RSVP and permission saved.');
       }
       if (mode === 'reply' && post?.status === 'approved' && post.type === 'group' &&
-          (role === 'teacher' || (role === 'parent' && forChild(post) && post.repliesOpen))) {
+          (role === 'teacher' || (role === 'student' && forChild(post) && post.repliesOpen))) {
         const body = read('reply');
         if (!body) return announce('Write a reply before sending.');
         const discussions = data().discussions ??= {};
-        (discussions[id] ??= []).push({ author: role === 'teacher' ? author() : pupil().guardian, body });
+        (discussions[id] ??= []).push({ author: role === 'teacher' ? author() : `${pupil().name}’s family`, body });
         if (save()) announce('Group reply added.');
         return discussion(post, role);
       }
@@ -319,7 +324,7 @@ const ClassioFeed = (() => {
         if ((read('grade') || post?.grade) !== '4A') return announce('Live Moodle resources are available for Class 4A only.');
         input.moodleResource = { ...resource };
       } else input.moodleResource = null;
-      if (!input.title || !input.body) return announce('Enter a title and details for parents.');
+      if (!input.title || !input.body) return announce('Enter a title and details for families.');
       if (role === 'teacher' && mode === 'create' && Object.hasOwn(types, id)) {
         const grade = read('grade');
         if (!teacherGrades.includes(grade)) return;
@@ -338,7 +343,7 @@ const ClassioFeed = (() => {
       }
     }
     function reset() { approvalsFilter = reviewGrade = 'all'; moodleRequest++; moodleResources = []; moodleState = 'idle'; }
-    return { action, change, submit, enqueue, teacherHub, approvals, notices, familyPosts, familyPage, teacherGroups, reset };
+    return { action, change, submit, enqueue, teacherHub, approvals, notices, studentPosts, familyPage, teacherGroups, reset };
   }
   return { initial, create, teacherGrades };
 })();

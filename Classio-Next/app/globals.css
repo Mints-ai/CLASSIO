@@ -2595,7 +2595,7 @@ dialog.growth-drawer {
 }
 
 .attendance-choices button[aria-pressed="true"]::before {
-  content: "✓";
+  content: "âœ“";
   display: inline-block;
   margin-right: 4px
 }
@@ -2730,7 +2730,6 @@ dialog.growth-drawer {
 .app:has(.parent-growth-page) .sidebar {
   background: #0f2922
 }
-
 .parent-growth-page {
   --sample-ink: #1c1840;
   --sample-muted: #605b75;
@@ -3036,6 +3035,54 @@ dialog.growth-drawer {
 
 .teacher-pupil-back {
   margin-bottom: 12px
+}
+
+/* Portal nav groups & topbar location */
+.portal-nav-group {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  width: 100%
+}
+
+.portal-nav-heading {
+  display: none
+}
+
+.portal-location {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap
+}
+
+.portal-role {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.65);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  color: #0f2922;
+  font-size: 12.5px;
+  font-weight: 700
+}
+
+.portal-location strong {
+  color: var(--heading);
+  font-size: 15px
+}
+
+.portal-class {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.56);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  padding: 6px 13px;
+  border-radius: 999px
 }
 
 /* Login page & sidebar sign-out */

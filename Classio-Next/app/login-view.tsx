@@ -1,18 +1,13 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { useState, type FormEvent } from "react";
 import {
-  AuthSession,
-  ClassioRole,
-  DEMO_ACCOUNTS,
+  STAFF_DEMO_ACCOUNTS,
   writeAuthSession,
+  type StaffRole,
 } from "../lib/auth";
 
-interface LoginViewProps {
-  onLogin: (session: AuthSession) => void;
-}
-
-const ROLES: ClassioRole[] = ["management", "teacher"];
+const ROLES: StaffRole[] = ["management", "teacher"];
 
 function BookLogo() {
   return (
@@ -51,24 +46,25 @@ function HeartIcon() {
   );
 }
 
-export default function LoginView({ onLogin }: LoginViewProps) {
-  const [role, setRole] = useState<ClassioRole>("management");
-  const [email, setEmail] = useState(DEMO_ACCOUNTS.management.email);
-  const [password, setPassword] = useState(DEMO_ACCOUNTS.management.password);
+export default function LoginView({ onLogin }: { onLogin: () => void }) {
+  const [role, setRole] = useState<StaffRole>("management");
+  const [email, setEmail] = useState(STAFF_DEMO_ACCOUNTS.management.email);
+  const [password, setPassword] = useState(STAFF_DEMO_ACCOUNTS.management.password);
   const [showPassword, setShowPassword] = useState(false);
   const [remember, setRemember] = useState(false);
   const [error, setError] = useState("");
 
-  function selectRole(nextRole: ClassioRole) {
+  function selectRole(nextRole: StaffRole) {
     setRole(nextRole);
-    setEmail(DEMO_ACCOUNTS[nextRole].email);
-    setPassword(DEMO_ACCOUNTS[nextRole].password);
+    setEmail(STAFF_DEMO_ACCOUNTS[nextRole].email);
+    setPassword(STAFF_DEMO_ACCOUNTS[nextRole].password);
     setError("");
+    setShowPassword(false);
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const trimmedEmail = email.trim();
+    const trimmedEmail = email.trim().toLowerCase();
     if (!trimmedEmail || !trimmedEmail.includes("@")) {
       setError("Enter a valid school email address.");
       return;
@@ -77,14 +73,12 @@ export default function LoginView({ onLogin }: LoginViewProps) {
       setError("Password must be at least 4 characters.");
       return;
     }
+    if (!writeAuthSession({ role }, remember)) {
+      setError("Allow browser storage to sign in to the demo.");
+      return;
+    }
     setError("");
-    const session: AuthSession = {
-      role,
-      email: trimmedEmail,
-      name: DEMO_ACCOUNTS[role].name,
-    };
-    writeAuthSession(session, remember);
-    onLogin(session);
+    onLogin();
   }
 
   return (
@@ -93,7 +87,6 @@ export default function LoginView({ onLogin }: LoginViewProps) {
         <div className="classio-brand">
           <span className="classio-brand-mark">
             <BookLogo />
-            <span />
           </span>
           <span>
             classio<span className="classio-brand-period">.</span>
@@ -124,7 +117,7 @@ export default function LoginView({ onLogin }: LoginViewProps) {
                 className={role === item ? "active" : ""}
                 onClick={() => selectRole(item)}
               >
-                {DEMO_ACCOUNTS[item].label}
+                {STAFF_DEMO_ACCOUNTS[item].label}
               </button>
             ))}
           </div>
@@ -190,7 +183,7 @@ export default function LoginView({ onLogin }: LoginViewProps) {
             </label>
 
             <button type="submit" className="btn primary login-submit">
-              <span>Sign in as {DEMO_ACCOUNTS[role].label}</span>
+              <span>Sign in as {STAFF_DEMO_ACCOUNTS[role].label}</span>
               <span aria-hidden="true">→</span>
             </button>
           </form>
