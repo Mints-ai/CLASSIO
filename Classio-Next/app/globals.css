@@ -1,12 +1,10 @@
-@layer theme, base, legacy, components, utilities;
 @import "tailwindcss";
-@import "./legacy.css" layer(legacy);
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   body {
-    font-family: var(--font-jakarta), var(--font-dm-sans), "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+    font-family: var(--font-jakarta), "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
   }
 }
 
@@ -94,16 +92,6 @@
   }
 }
 
-@keyframes classioSoftFloat {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-2px);
-  }
-}
-
 .animate-fade-up {
   animation: classioFadeUp 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -128,10 +116,6 @@
   animation: classioBackdropIn 200ms ease-out both;
 }
 
-.animate-soft-float {
-  animation: classioSoftFloat 4.5s ease-in-out infinite;
-}
-
 .stagger-1 {
   animation-delay: 40ms;
 }
@@ -151,14 +135,44 @@
   animation-delay: 290ms;
 }
 
+/* Smooth animated dark/light theme color & surface morph */
+.theme-morphing,
+.theme-morphing * {
+  transition-property: background-color, border-color, color, fill, stroke, box-shadow, opacity !important;
+  transition-duration: 500ms !important;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+@keyframes classioBellRing {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  20% {
+    transform: rotate(14deg);
+  }
+  40% {
+    transform: rotate(-12deg);
+  }
+  60% {
+    transform: rotate(8deg);
+  }
+  80% {
+    transform: rotate(-5deg);
+  }
+}
+
+.group:hover .animate-bell-hover {
+  animation: classioBellRing 520ms ease-in-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-up,
   .animate-tab-enter,
   .animate-pop-in,
   .animate-drawer-in,
   .animate-toast-in,
-  .animate-backdrop-in,
-  .animate-soft-float {
+  .animate-backdrop-in {
     animation: none !important;
   }
 }

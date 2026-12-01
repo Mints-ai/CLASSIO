@@ -516,10 +516,10 @@ export default function StudentDashboard({
         onResetDemo={resetDemo}
         onLogout={onLogout}
         onOpenSearch={() => setSearchOpen(true)}
-        roleBadge={STUDENT_PROFILE.grade}
+        roleBadge={`Parents · ${STUDENT_PROFILE.grade}`}
         avatarInitials={STUDENT_PROFILE.initials}
         profileName={STUDENT_PROFILE.name}
-        profileSubtitle={`${STUDENT_PROFILE.school} · ${STUDENT_PROFILE.grade}`}
+        profileSubtitle={`${STUDENT_PROFILE.school} · Parent & Student Portal`}
         profileMeta={`Student ID: ${STUDENT_PROFILE.schoolId}`}
         notifications={notifications}
         currentRole="student"
@@ -529,7 +529,7 @@ export default function StudentDashboard({
         {activeView === "today" ? (
           <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 lg:grid-cols-12">
             {/* LEFT COLUMN (4 Columns): Today's Timetable */}
-            <section className="animate-fade-up stagger-1 flex min-h-0 flex-col overflow-hidden rounded-[24px] border border-white/95 bg-white p-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-4 dark:border-white/10 dark:bg-[#181A2A] dark:shadow-[0_16px_40px_-10px_rgba(0,0,0,0.45)]">
+            <section className="animate-fade-up stagger-1 flex min-h-0 flex-col overflow-hidden rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-4 dark:border-white/10 dark:bg-[#181A2A] dark:shadow-[0_16px_40px_-10px_rgba(0,0,0,0.45)]">
               <div className="flex shrink-0 items-start justify-between gap-3">
                 <div>
                   <h2 className="text-[18px] font-medium tracking-[-0.02em] text-[#0F172A] dark:text-white">

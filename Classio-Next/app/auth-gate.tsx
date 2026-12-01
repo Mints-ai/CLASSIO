@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { BookOpen } from "lucide-react";
 import { clearAuthSession, readAuthSession, writeAuthSession, type AuthSession } from "../lib/auth";
 import Portal from "./portal";
 
@@ -26,19 +27,22 @@ export default function AuthGate() {
 
   if (!session) {
     return (
-      <div className="login-loading" role="status">
-        <div className="classio-brand">
-          <span className="classio-brand-mark" aria-hidden="true">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
-              <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
-            </svg>
+      <div
+        className="flex min-h-screen flex-col items-center justify-center gap-3"
+        role="status"
+        style={{
+          background: "linear-gradient(135deg, #F4F1FF 0%, #ECE6FE 50%, #E3DCFE 100%)",
+        }}
+      >
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-[#18181B] text-white">
+            <BookOpen className="h-4.5 w-4.5 stroke-[2]" />
           </span>
-          <span>
-            classio<span className="classio-brand-period">.</span>
+          <span className="text-[20px] font-semibold tracking-[-0.02em] text-[#0F172A]">
+            classio<span className="text-indigo-500">.</span>
           </span>
         </div>
-        <p>Loading Classio…</p>
+        <p className="text-xs font-medium text-[#64748B]">Loading Classio…</p>
       </div>
     );
   }

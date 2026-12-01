@@ -79,13 +79,11 @@ const TOP_TABS: NavTabItem<ManagementView>[] = [
 ];
 
 const RAIL_ITEMS: RailNavItem<ManagementView>[] = [
-  { id: "today", label: "School Overview", icon: LayoutGrid },
   { id: "approvals", label: "Pending Approvals", icon: FileCheck2 },
   { id: "classes", label: "Classes & Staff", icon: Building2 },
   { id: "people", label: "Pupils & Guardians", icon: Users },
   { id: "attendance", label: "Attendance Audit", icon: CalendarCheck },
   { id: "fees", label: "Fee Ledger", icon: IndianRupee },
-  { id: "events", label: "Events & Clubs", icon: CalendarDays },
   { id: "notices", label: "School Notices", icon: Megaphone },
 ];
 
@@ -224,6 +222,13 @@ export default function ManagementDashboard({
       window.localStorage.setItem(MGMT_STORAGE_KEY, JSON.stringify(state));
     } catch {}
   }, [state, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      window.localStorage.setItem("classio-theme", darkMode ? "dark" : "light");
+    } catch {}
+  }, [darkMode, hydrated]);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -464,265 +469,281 @@ export default function ManagementDashboard({
         toast={toast}
       >
         {activeView === "today" ? (
-          <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 lg:grid-cols-12">
-            {/* LEFT COLUMN (4 Columns): Class Sections */}
-            <section className="animate-fade-up stagger-1 flex min-h-0 flex-col overflow-hidden rounded-[24px] border border-white/95 bg-white p-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-4 dark:border-white/10 dark:bg-[#181A2A]">
-              <div className="flex shrink-0 items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-[18px] font-medium tracking-[-0.02em] text-[#0F172A] dark:text-white">
-                    Class Sections
-                  </h2>
-                  <p className="mt-0.5 text-[12px] text-[#94A3B8]">
-                    Classes 1A–4A · {state.pupils.length} pupils
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveView("classes")}
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-100 bg-[#F8FAFC] text-[#475569] transition hover:scale-105 hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
-                  title="Manage classes & staff"
-                >
-                  <Maximize2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
+          <div className="flex min-h-0 flex-1 flex-col gap-5">
+            {/* TOP ROW: 4 Executive KPI Cards */}
+            <div className="grid shrink-0 grid-cols-2 gap-5 xl:grid-cols-4">
+              {[
+                {
+                  id: "kpi-attendance",
+                  label: "School Attendance",
+                  value: `${attendancePct}%`,
+                  sub: `${markedPupils} of ${state.pupils.length} pupils marked`,
+                  badge: `${state.pupils.length - markedPupils} pending`,
+                  badgeTone: "bg-[#D1F2DB] text-[#065F46]",
+                  iconBg: "bg-[#D1F2DB] text-[#065F46]",
+                  Icon: CalendarCheck,
+                  target: "attendance" as ManagementView,
+                },
+                {
+                  id: "kpi-approvals",
+                  label: "Pending Approvals",
+                  value: String(pendingApprovals.length),
+                  sub: "Teacher recaps awaiting sign-off",
+                  badge: pendingApprovals.length ? "Action needed" : "All clear",
+                  badgeTone: "bg-[#DFD9FC] text-[#312E81]",
+                  iconBg: "bg-[#DFD9FC] text-[#312E81]",
+                  Icon: FileCheck2,
+                  target: "approvals" as ManagementView,
+                },
+                {
+                  id: "kpi-fees",
+                  label: "Term Fee Revenue",
+                  value: formatINR(totalPaid),
+                  sub: `${feePct}% of ${formatINR(totalAnnual)}`,
+                  badge: `${state.pupils.filter((p) => p.annualFee > p.paidFee).length} due`,
+                  badgeTone: "bg-[#FCEFC7] text-[#92400E]",
+                  iconBg: "bg-[#FCEFC7] text-[#92400E]",
+                  Icon: IndianRupee,
+                  target: "fees" as ManagementView,
+                },
+                {
+                  id: "kpi-classes",
+                  label: "Active Sections",
+                  value: "4 Classes",
+                  sub: `1A–4A · ${state.staff.length} class teachers`,
+                  badge: `${state.pupils.length} pupils`,
+                  badgeTone: "bg-[#D5ECFA] text-[#0C4A6E]",
+                  iconBg: "bg-[#D5ECFA] text-[#0C4A6E]",
+                  Icon: Building2,
+                  target: "classes" as ManagementView,
+                },
+              ].map((kpi, idx) => {
+                const Icon = kpi.Icon;
+                return (
+                  <button
+                    key={kpi.id}
+                    type="button"
+                    onClick={() => setActiveView(kpi.target)}
+                    className={`animate-fade-up ${STAGGER[idx] || ""} group flex flex-col justify-between rounded-[22px] border border-white/95 bg-white p-4 text-left shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99] dark:border-white/10 dark:bg-[#181A2A]`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`flex h-9 w-9 items-center justify-center rounded-2xl transition-transform duration-200 group-hover:scale-105 ${kpi.iconBg}`}
+                      >
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <span className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-medium ${kpi.badgeTone}`}>
+                        {kpi.badge}
+                      </span>
+                    </div>
+                    <div className="mt-3">
+                      <p className="text-[11.5px] font-medium text-[#64748B] dark:text-slate-400">
+                        {kpi.label}
+                      </p>
+                      <p className="mt-0.5 text-[24px] font-normal tracking-[-0.03em] tabular-nums text-[#0F172A] dark:text-white">
+                        {kpi.value}
+                      </p>
+                      <p className="mt-0.5 truncate text-[11px] text-[#94A3B8]">{kpi.sub}</p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
 
-              <div className="mt-4 flex h-11 shrink-0 items-center gap-2 rounded-full bg-[#F5F6FA] pr-1.5 pl-4 dark:bg-white/5">
-                <input
-                  type="text"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search classes or teachers..."
-                  className="w-full bg-transparent text-[12.5px] text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none dark:text-white"
-                />
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#18181B] text-white dark:bg-white dark:text-[#18181B]">
-                  <Search className="h-3.5 w-3.5" />
-                </span>
-              </div>
-
-              <div className="classio-scroll mt-4 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-0.5">
-                {filteredClasses.map((cls, idx) => {
-                  const teacher =
-                    state.staff.find((s) => s.id === state.classTeachers[cls.grade])?.name ||
-                    "Unassigned";
-                  const pupilCount = state.pupils.filter((p) => p.grade === cls.grade).length;
-                  return (
-                    <button
-                      key={cls.grade}
-                      type="button"
-                      onClick={() => setActiveView("classes")}
-                      className={`animate-fade-up ${STAGGER[idx] || ""} group flex w-full shrink-0 flex-col justify-between rounded-[20px] p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99] ${cls.tone}`}
-                    >
-                      <div>
-                        <h3 className="text-[16px] font-medium tracking-[-0.02em]">
-                          Class {cls.grade} · {teacher}
-                        </h3>
-                        <p className="mt-1 text-[12px] text-[#475569] dark:text-slate-300">
-                          {cls.subject}
-                        </p>
-                      </div>
-                      <div className="mt-4 flex items-center justify-between">
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#18181B] px-3 py-1 text-[11px] font-medium text-white">
-                          <Users className="h-3 w-3" />
-                          {pupilCount} pupils
-                        </span>
-                        <span className="rounded-full bg-white/90 px-3 py-1 text-[11px] font-medium text-[#334155] dark:bg-black/30 dark:text-white">
-                          View section
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-
-            {/* RIGHT COLUMN (8 Columns) */}
-            <div className="flex min-h-0 flex-col gap-5 lg:col-span-8">
-              {/* Top Card: Circular Progress School Health */}
-              <section className="animate-fade-up stagger-2 shrink-0 rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] dark:border-white/10 dark:bg-[#181A2A]">
-                <div className="flex items-start justify-between gap-3">
+            {/* BOTTOM OPERATIONAL SPLIT: 5-Col Approval Deck + 7-Col Matrix & Activity */}
+            <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 lg:grid-cols-12">
+              {/* Left: Inline Executive Approval Review Deck */}
+              <section className="animate-fade-up stagger-2 flex min-h-0 flex-col overflow-hidden rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-5 dark:border-white/10 dark:bg-[#181A2A]">
+                <div className="flex shrink-0 items-center justify-between">
                   <div>
                     <h2 className="text-[18px] font-medium tracking-[-0.02em] text-[#0F172A] dark:text-white">
-                      School Health
+                      Approval Review Deck
                     </h2>
-                    <p className="mt-0.5 text-[12px] text-[#94A3B8]">
-                      Real-time attendance, approvals, fee collection & homework
+                    <p className="text-[12px] text-[#94A3B8]">
+                      Sign off teacher recaps before families see them
                     </p>
                   </div>
                   <button
                     type="button"
-                    onClick={() => setActiveView("fees")}
-                    className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-100 bg-[#F8FAFC] text-[#475569] transition hover:scale-105 hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
-                    title="Open fee ledger"
+                    onClick={() => setActiveView("approvals")}
+                    className="rounded-full border border-slate-100 bg-[#F8FAFC] px-3 py-1.5 text-[11.5px] font-medium text-[#334155] dark:border-white/10 dark:bg-white/5 dark:text-white"
                   >
-                    <Maximize2 className="h-3.5 w-3.5" />
+                    Queue ({state.approvals.length})
                   </button>
                 </div>
 
-                <div className="mt-4 grid grid-cols-2 gap-3.5 sm:grid-cols-4">
-                  {healthMetrics.map((metric, idx) => (
-                    <CircularRing
-                      key={metric.id}
-                      item={metric}
-                      selected={selectedMetricId === metric.id}
-                      onSelect={() => setSelectedMetricId(metric.id)}
-                      delayClass={STAGGER[idx] || ""}
-                    />
+                <div className="classio-scroll mt-4 min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
+                  {state.approvals.map((item) => (
+                    <div
+                      key={item.id}
+                      className="rounded-[20px] border border-slate-100 bg-[#FAFBFD] p-4 transition hover:border-amber-200/80 hover:bg-white dark:border-white/10 dark:bg-white/[0.03]"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="rounded-full bg-[#DFD9FC] px-2.5 py-0.5 text-[11px] font-medium text-[#312E81]">
+                          Class {item.grade} · {item.teacher}
+                        </span>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-medium ${
+                            item.status === "Approved"
+                              ? "bg-[#D1F2DB] text-[#065F46]"
+                              : item.status === "Changes requested"
+                              ? "bg-rose-100 text-rose-700"
+                              : "bg-[#FCEFC7] text-[#92400E]"
+                          }`}
+                        >
+                          {item.status}
+                        </span>
+                      </div>
+                      <h3 className="mt-2 text-[14px] font-medium text-[#0F172A] dark:text-white">
+                        {item.title}
+                      </h3>
+                      <p className="mt-1 line-clamp-2 text-[12px] text-[#64748B] dark:text-slate-400">
+                        {item.summary}
+                      </p>
+                      <div className="mt-3 flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleApproval(item.id, "Approved")}
+                          className={`flex-1 rounded-full py-1.5 text-[11.5px] font-medium transition active:scale-95 ${
+                            item.status === "Approved"
+                              ? "bg-[#D1F2DB] text-[#065F46]"
+                              : "bg-[#18181B] text-white hover:bg-slate-800 dark:bg-white dark:text-[#18181B]"
+                          }`}
+                        >
+                          {item.status === "Approved" ? "Approved" : "Approve & Publish"}
+                        </button>
+                        {item.status !== "Approved" && (
+                          <button
+                            type="button"
+                            onClick={() => handleApproval(item.id, "Changes requested")}
+                            className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11.5px] font-medium text-[#334155] hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-white"
+                          >
+                            Request edit
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   ))}
                 </div>
               </section>
 
-              {/* Bottom Row */}
-              <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 md:grid-cols-2">
-                {/* Approval Queue */}
-                <section className="animate-fade-up stagger-3 flex min-h-0 flex-col overflow-hidden rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] dark:border-white/10 dark:bg-[#181A2A]">
-                  <div className="flex shrink-0 items-start justify-between gap-2">
+              {/* Right: Class Sections Matrix + Fee Follow-ups & Audit Feed */}
+              <div className="flex min-h-0 flex-col gap-5 lg:col-span-7">
+                {/* 2x2 Class Sections Matrix */}
+                <section className="animate-fade-up stagger-3 shrink-0 rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] dark:border-white/10 dark:bg-[#181A2A]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h2 className="text-[18px] font-medium tracking-[-0.02em] text-[#0F172A] dark:text-white">
-                        Approval Queue
+                        Sections Matrix (1A–4A)
                       </h2>
-                      <p className="mt-0.5 text-[12px] text-[#94A3B8]">
-                        Review teacher posts & recaps
+                      <p className="text-[12px] text-[#94A3B8]">
+                        Teacher assignments & daily class readiness
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setActiveView("approvals")}
-                      className="rounded-full border border-slate-100 bg-[#F8FAFC] px-3 py-1.5 text-[12px] font-medium text-[#334155] transition hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-white"
-                    >
-                      View all
-                    </button>
+                    <div className="flex h-9 items-center gap-2 rounded-full bg-[#F5F6FA] pr-3 pl-3.5 dark:bg-white/5">
+                      <input
+                        type="text"
+                        value={query}
+                        onChange={(e) => setQuery(e.target.value)}
+                        placeholder="Filter classes..."
+                        className="w-28 bg-transparent text-[12px] text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none dark:text-white"
+                      />
+                      <Search className="h-3.5 w-3.5 text-[#64748B]" />
+                    </div>
                   </div>
 
-                  <div className="classio-scroll mt-4 min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
-                    {state.approvals.map((item) => (
-                      <div
-                        key={item.id}
-                        className="group flex items-center gap-3.5 rounded-2xl px-1 py-1 transition-all duration-200 hover:translate-x-0.5 hover:bg-slate-50/70 dark:hover:bg-white/[0.03]"
-                      >
+                  <div className="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {filteredClasses.map((cls) => {
+                      const teacher =
+                        state.staff.find((s) => s.id === state.classTeachers[cls.grade])?.name ||
+                        "Unassigned";
+                      const classPupils = state.pupils.filter((p) => p.grade === cls.grade);
+                      const classMarked = classPupils.filter((p) => p.attendance !== "Not marked").length;
+                      return (
                         <button
+                          key={cls.grade}
                           type="button"
-                          onClick={() =>
-                            handleApproval(
-                              item.id,
-                              item.status === "Approved" ? "Pending" : "Approved"
-                            )
-                          }
-                          title={item.status === "Approved" ? "Approved" : "Approve now"}
-                          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] transition-all duration-200 active:scale-90 ${
-                            item.status === "Approved"
-                              ? "bg-emerald-600 text-white"
-                              : "bg-[#18181B] text-white hover:bg-indigo-600 dark:bg-white dark:text-[#18181B]"
-                          }`}
+                          onClick={() => setActiveView("classes")}
+                          className={`flex items-center justify-between gap-3 rounded-2xl p-3.5 text-left transition hover:-translate-y-0.5 hover:shadow-xs ${cls.tone}`}
                         >
-                          {item.status === "Approved" ? (
-                            <Check className="h-4 w-4" />
-                          ) : (
-                            <ClipboardCheck className="h-4 w-4" />
-                          )}
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setActiveView("approvals")}
-                          className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                        >
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-[13px] font-medium text-[#1E293B] dark:text-white">
-                              Class {item.grade} · {item.title}
+                          <div className="min-w-0">
+                            <p className="text-[13.5px] font-medium">
+                              Class {cls.grade} · {teacher}
                             </p>
-                            <div className="mt-2 h-[5px] w-full overflow-hidden rounded-full bg-[#F1F5F9] dark:bg-white/10">
-                              <div
-                                className={`h-full rounded-full transition-all duration-500 ${
-                                  item.status === "Approved" ? "bg-emerald-500" : "bg-[#6366F1]"
-                                }`}
-                                style={{ width: `${item.progress}%` }}
-                              />
-                            </div>
+                            <p className="mt-0.5 truncate text-[11.5px] opacity-80">{cls.subject}</p>
                           </div>
-                          <span className="shrink-0 rounded-full bg-[#F8FAFC] px-2.5 py-1 text-[11px] font-medium text-[#334155]">
-                            {item.status}
+                          <span className="shrink-0 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-[#0F172A] dark:bg-black/30 dark:text-white">
+                            {classMarked}/{classPupils.length} marked
                           </span>
                         </button>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </section>
 
-                {/* Needs Attention & Recent Activity */}
-                <section className="animate-fade-up stagger-4 flex min-h-0 flex-col overflow-hidden rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] dark:border-white/10 dark:bg-[#181A2A]">
-                  <div className="flex shrink-0 items-start justify-between gap-2">
-                    <div>
-                      <h2 className="text-[18px] font-medium tracking-[-0.02em] text-[#0F172A] dark:text-white">
-                        Needs Attention
-                      </h2>
-                      <p className="mt-0.5 text-[12px] text-[#94A3B8]">
-                        School-wide action items
-                      </p>
+                {/* Fee Follow-ups & School Activity Split */}
+                <section className="animate-fade-up stagger-4 grid min-h-0 flex-1 grid-cols-1 gap-5 overflow-hidden rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] md:grid-cols-2 dark:border-white/10 dark:bg-[#181A2A]">
+                  {/* Outstanding Fees quick-collect */}
+                  <div className="flex min-h-0 flex-col">
+                    <div className="flex shrink-0 items-center justify-between">
+                      <h3 className="text-[15px] font-medium text-[#0F172A] dark:text-white">
+                        Fee Follow-Ups
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => setActiveView("fees")}
+                        className="text-xs font-medium text-amber-700 hover:underline dark:text-amber-300"
+                      >
+                        Full ledger
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setNoticeModalOpen(true)}
-                      className="rounded-full border border-slate-100 bg-[#F8FAFC] px-3 py-1.5 text-[12px] font-medium text-[#334155] transition hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-white"
-                    >
-                      Notice
-                    </button>
+                    <div className="classio-scroll mt-3 min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
+                      {state.pupils
+                        .filter((p) => p.annualFee > p.paidFee)
+                        .map((p) => (
+                          <div
+                            key={p.id}
+                            className="flex items-center justify-between gap-2 rounded-2xl bg-[#FAFBFD] px-3 py-2 dark:bg-white/[0.03]"
+                          >
+                            <div className="min-w-0">
+                              <p className="truncate text-[12.5px] font-medium text-[#0F172A] dark:text-white">
+                                {p.name} ({p.grade})
+                              </p>
+                              <p className="text-[11px] text-[#94A3B8]">
+                                Due {formatINR(p.annualFee - p.paidFee)}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => recordFeePayment(p.id)}
+                              className="shrink-0 rounded-full bg-[#18181B] px-2.5 py-1 text-[10.5px] font-medium text-white transition hover:bg-slate-800 active:scale-95 dark:bg-white dark:text-[#18181B]"
+                            >
+                              +₹6,000
+                            </button>
+                          </div>
+                        ))}
+                    </div>
                   </div>
 
-                  <div className="classio-scroll mt-4 min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
-                    {[
-                      {
-                        title: "Teacher Posts Awaiting Review",
-                        sub: `${pendingApprovals.length} recaps queued`,
-                        tag: "Review",
-                        iconBg: "bg-[#DFD9FC] text-[#312E81]",
-                        view: "approvals" as ManagementView,
-                      },
-                      {
-                        title: "Attendance Register Audit",
-                        sub: `${markedPupils}/${state.pupils.length} pupils marked today`,
-                        tag: "Inspect",
-                        iconBg: "bg-[#D1F2DB] text-[#065F46]",
-                        view: "attendance" as ManagementView,
-                      },
-                      {
-                        title: "Outstanding Family Fees",
-                        sub: `${state.pupils.filter((p) => p.annualFee > p.paidFee).length} balances pending`,
-                        tag: "Fees",
-                        iconBg: "bg-[#FCEFC7] text-[#92400E]",
-                        view: "fees" as ManagementView,
-                      },
-                      {
-                        title: "School Notices & Events",
-                        sub: `${state.notices.length} active notices published`,
-                        tag: "Manage",
-                        iconBg: "bg-[#D5ECFA] text-[#0369A1]",
-                        view: "notices" as ManagementView,
-                      },
-                    ].map((row) => (
-                      <button
-                        key={row.title}
-                        type="button"
-                        onClick={() => setActiveView(row.view)}
-                        className="group flex w-full items-center justify-between gap-3 rounded-2xl px-1 py-1 text-left transition-all duration-200 hover:translate-x-0.5 hover:bg-slate-50/70 dark:hover:bg-white/[0.03]"
-                      >
-                        <div className="flex min-w-0 items-center gap-3">
-                          <span
-                            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-transform duration-200 group-hover:scale-105 ${row.iconBg}`}
-                          >
-                            <Sparkles className="h-4 w-4" />
-                          </span>
-                          <div className="min-w-0">
-                            <p className="truncate text-[13.5px] font-medium text-[#0F172A] dark:text-white">
-                              {row.title}
-                            </p>
-                            <p className="truncate text-[11.5px] text-[#94A3B8]">{row.sub}</p>
-                          </div>
-                        </div>
-                        <span className="shrink-0 rounded-full border border-slate-100 bg-[#F8FAFC] px-3 py-1 text-[11.5px] font-medium text-[#334155] transition group-hover:bg-[#18181B] group-hover:text-white dark:border-white/10 dark:bg-white/10 dark:text-white">
-                          {row.tag}
-                        </span>
-                      </button>
-                    ))}
+                  {/* Live School Activity */}
+                  <div className="flex min-h-0 flex-col border-t border-slate-100 pt-4 md:border-t-0 md:border-l md:pt-0 md:pl-5 dark:border-white/10">
+                    <div className="flex shrink-0 items-center justify-between">
+                      <h3 className="text-[15px] font-medium text-[#0F172A] dark:text-white">
+                        Recent Activity
+                      </h3>
+                      <span className="text-[11px] text-[#94A3B8]">Live audit</span>
+                    </div>
+                    <ul className="classio-scroll mt-3 min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
+                      {state.activity.map((act, i) => (
+                        <li
+                          key={`${act}-${i}`}
+                          className="flex items-start gap-2 rounded-xl bg-[#FAFBFD] px-3 py-2 text-[12px] text-[#334155] dark:bg-white/[0.03] dark:text-slate-300"
+                        >
+                          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500" />
+                          <span>{act}</span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
                 </section>
               </div>

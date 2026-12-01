@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { ArrowRight, BookOpen, Eye, EyeOff, Heart } from "lucide-react";
 import {
   STAFF_DEMO_ACCOUNTS,
   STUDENT_DEMO_ACCOUNTS,
@@ -13,50 +14,13 @@ type Role = (typeof ROLES)[number];
 const ROLE_LABELS = {
   management: STAFF_DEMO_ACCOUNTS.management.label,
   teacher: STAFF_DEMO_ACCOUNTS.teacher.label,
-  student: "Student",
+  student: "Parents",
 };
 
-function BookLogo() {
-  return (
-    <svg
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.9"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
-      <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
-    </svg>
-  );
-}
-
-function HeartIcon() {
-  return (
-    <svg
-      width="19"
-      height="19"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.9"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
-    </svg>
-  );
-}
-
 export default function LoginView({ onLogin }: { onLogin: () => void }) {
-  const [role, setRole] = useState<Role>("management");
-  const [identifier, setIdentifier] = useState(STAFF_DEMO_ACCOUNTS.management.email);
-  const [password, setPassword] = useState(STAFF_DEMO_ACCOUNTS.management.password);
+  const [role, setRole] = useState<Role>("student");
+  const [identifier, setIdentifier] = useState<string>(STUDENT_DEMO_ACCOUNTS[0].id);
+  const [password, setPassword] = useState<string>(STUDENT_DEMO_ACCOUNTS[0].password);
   const [showPassword, setShowPassword] = useState(false);
   const [remember, setRemember] = useState(false);
   const [error, setError] = useState("");
@@ -97,7 +61,9 @@ export default function LoginView({ onLogin }: { onLogin: () => void }) {
     event.preventDefault();
     if (role === "student") {
       const id = identifier.trim().toUpperCase();
-      const student = STUDENT_DEMO_ACCOUNTS.find(account => account.id === id || account.label.toUpperCase() === id);
+      const student = STUDENT_DEMO_ACCOUNTS.find(
+        (account) => account.id === id || account.label.toUpperCase() === id
+      );
       if (!student || password !== student.password) {
         setError("Use a demo School ID and password, or choose a demo student.");
         return;
@@ -122,130 +88,186 @@ export default function LoginView({ onLogin }: { onLogin: () => void }) {
   const selectedStudentId = identifier.trim().toUpperCase();
 
   return (
-    <div className="login-page">
-      <header className="login-topbar">
-        <div className="classio-brand">
-          <span className="classio-brand-mark">
-            <BookLogo />
-          </span>
-          <span>
-            classio<span className="classio-brand-period">.</span>
-          </span>
-        </div>
-        <span className="login-space-pill">SCHOOL PORTAL</span>
-      </header>
-
-      <main className="login-container" id="main" tabIndex={-1}>
-        <section className="login-card" aria-labelledby="login-heading">
-          <div className="login-card-heading">
-            <span className="login-welcome-icon">
-              <HeartIcon />
+    <div
+      className="flex min-h-screen w-full flex-col"
+      style={{
+        background: "linear-gradient(135deg, #F4F1FF 0%, #ECE6FE 50%, #E3DCFE 100%)",
+      }}
+    >
+      <div className="flex w-full flex-1 flex-col bg-white/35 px-5 py-5 sm:px-8 sm:py-6 backdrop-blur-xl">
+        <header className="flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-[#18181B] text-white shadow-sm">
+              <BookOpen className="h-4.5 w-4.5 stroke-[2]" />
             </span>
-            <div>
-              <h2 id="login-heading">Welcome back.</h2>
-              <p>Sunrise Public School · Classes 1–4</p>
-            </div>
+            <span className="text-[19px] font-semibold tracking-[-0.02em] text-[#0F172A]">
+              classio<span className="text-indigo-500">.</span>
+            </span>
           </div>
+          <span className="rounded-full bg-white px-3.5 py-1.5 text-[11px] font-medium tracking-wider text-[#64748B] shadow-2xs">
+            SCHOOL PORTAL
+          </span>
+        </header>
 
-          <div className="login-roles" role="group" aria-label="Portal role">
-            {ROLES.map(item => (
-              <button
-                key={item}
-                type="button"
-                aria-pressed={role === item}
-                className={role === item ? "active" : ""}
-                onClick={() => selectRole(item)}
-              >
-                {ROLE_LABELS[item]}
-              </button>
-            ))}
-          </div>
-
-          {error && (
-            <div className="login-error" role="alert">
-              {error}
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} noValidate className="login-form">
-            {isStudent && (
-              <div className="form-row">
-                <label htmlFor="demo-student">Demo student</label>
-                <select
-                  id="demo-student"
-                  value={STUDENT_DEMO_ACCOUNTS.find(account => account.id === selectedStudentId || account.label.toUpperCase() === selectedStudentId)?.id ?? ""}
-                  onChange={event => {
-                    const student = STUDENT_DEMO_ACCOUNTS.find(account => account.id === event.target.value);
-                    if (student) selectStudent(student);
-                  }}
+        <main className="flex flex-1 items-center justify-center py-8" id="main" tabIndex={-1}>
+          <section
+            className="animate-fade-up w-full max-w-[440px] rounded-[28px] border border-white/95 bg-white p-6 sm:p-8 shadow-[0_20px_50px_-15px_rgba(30,27,75,0.1)]"
+            aria-labelledby="login-heading"
+          >
+            <div className="flex items-center gap-3.5">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#DFD9FC] text-[#4338CA]">
+                <Heart className="h-5 w-5" />
+              </span>
+              <div>
+                <h1
+                  id="login-heading"
+                  className="text-[24px] font-medium leading-tight tracking-[-0.03em] text-[#0F172A]"
                 >
-                  <option value="" disabled>Choose a demo student</option>
-                  {STUDENT_DEMO_ACCOUNTS.map(student => (
-                    <option key={student.id} value={student.id}>{student.label}</option>
-                  ))}
-                </select>
+                  Welcome back.
+                </h1>
+                <p className="mt-0.5 text-[12.5px] text-[#64748B]">
+                  Sunrise Public School · Classes 1–4
+                </p>
+              </div>
+            </div>
+
+            <div
+              className="mt-6 grid grid-cols-3 gap-1 rounded-full bg-[#F5F6FA] p-1"
+              role="group"
+              aria-label="Portal role"
+            >
+              {ROLES.map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  aria-pressed={role === item}
+                  onClick={() => selectRole(item)}
+                  className={`rounded-full py-2 text-[12.5px] font-medium transition-all duration-200 active:scale-95 ${
+                    role === item
+                      ? "bg-[#18181B] text-white shadow-xs"
+                      : "text-[#64748B] hover:text-[#0F172A]"
+                  }`}
+                >
+                  {ROLE_LABELS[item]}
+                </button>
+              ))}
+            </div>
+
+            {error && (
+              <div
+                className="animate-pop-in mt-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700"
+                role="alert"
+              >
+                {error}
               </div>
             )}
-            <div className="form-row">
-              <label htmlFor="login-identifier">{isStudent ? "School ID" : "Your email address"}</label>
-              <input
-                id="login-identifier"
-                name={isStudent ? "school-id" : "email"}
-                type={isStudent ? "text" : "email"}
-                autoComplete="username"
-                value={identifier}
-                onChange={event => {
-                  setIdentifier(event.target.value);
-                  setError("");
-                }}
-                placeholder={isStudent ? "CLASS-401" : "name@sunrisepublic.edu"}
-                required
-              />
-            </div>
 
-            <div className="form-row">
-              <label htmlFor="login-password">Password</label>
-              <div className="login-password-wrap">
+            <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
+              {isStudent && (
+                <div>
+                  <label htmlFor="demo-student" className="block text-xs font-medium text-[#64748B]">
+                    Demo student
+                  </label>
+                  <select
+                    id="demo-student"
+                    value={
+                      STUDENT_DEMO_ACCOUNTS.find(
+                        (account) =>
+                          account.id === selectedStudentId ||
+                          account.label.toUpperCase() === selectedStudentId
+                      )?.id ?? ""
+                    }
+                    onChange={(event) => {
+                      const student = STUDENT_DEMO_ACCOUNTS.find(
+                        (account) => account.id === event.target.value
+                      );
+                      if (student) selectStudent(student);
+                    }}
+                    className="mt-1.5 w-full rounded-2xl border border-slate-200/90 bg-[#FAFBFD] px-3.5 py-2.5 text-sm text-[#0F172A] focus:border-[#18181B] focus:outline-none"
+                  >
+                    <option value="" disabled>
+                      Choose a demo student
+                    </option>
+                    {STUDENT_DEMO_ACCOUNTS.map((student) => (
+                      <option key={student.id} value={student.id}>
+                        {student.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div>
+                <label htmlFor="login-identifier" className="block text-xs font-medium text-[#64748B]">
+                  {isStudent ? "School ID" : "Your email address"}
+                </label>
                 <input
-                  id="login-password"
-                  name="password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={event => {
-                    setPassword(event.target.value);
+                  id="login-identifier"
+                  name={isStudent ? "school-id" : "email"}
+                  type={isStudent ? "text" : "email"}
+                  autoComplete="username"
+                  value={identifier}
+                  onChange={(event) => {
+                    setIdentifier(event.target.value);
                     setError("");
                   }}
-                  placeholder="Enter your password"
+                  placeholder={isStudent ? "CLASS-401" : "name@sunrisepublic.edu"}
                   required
+                  className="mt-1.5 w-full rounded-2xl border border-slate-200/90 bg-[#FAFBFD] px-3.5 py-2.5 text-sm text-[#0F172A] focus:border-[#18181B] focus:outline-none"
                 />
-                <button
-                  type="button"
-                  className="btn secondary login-toggle-pw"
-                  onClick={() => setShowPassword(previous => !previous)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                >
-                  {showPassword ? "Hide" : "Show"}
-                </button>
               </div>
-            </div>
 
-            <label className="login-remember">
-              <input
-                type="checkbox"
-                checked={remember}
-                onChange={event => setRemember(event.target.checked)}
-              />
-              <span>Keep me signed in on this browser</span>
-            </label>
+              <div>
+                <label htmlFor="login-password" className="block text-xs font-medium text-[#64748B]">
+                  Password
+                </label>
+                <div className="mt-1.5 flex items-center gap-2">
+                  <input
+                    id="login-password"
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(event) => {
+                      setPassword(event.target.value);
+                      setError("");
+                    }}
+                    placeholder="Enter your password"
+                    required
+                    className="min-w-0 flex-1 rounded-2xl border border-slate-200/90 bg-[#FAFBFD] px-3.5 py-2.5 text-sm text-[#0F172A] focus:border-[#18181B] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((previous) => !previous)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-slate-200/90 bg-[#FAFBFD] text-[#64748B] transition hover:bg-slate-100 hover:text-[#0F172A]"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
 
-            <button type="submit" className="btn primary login-submit">
-              <span>Sign in as {ROLE_LABELS[role]}</span>
-              <span aria-hidden="true">→</span>
-            </button>
-          </form>
-        </section>
-      </main>
+              <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium text-[#64748B]">
+                <input
+                  type="checkbox"
+                  checked={remember}
+                  onChange={(event) => setRemember(event.target.checked)}
+                  className="h-4 w-4 rounded accent-[#18181B]"
+                />
+                <span>Keep me signed in on this browser</span>
+              </label>
+
+              <button
+                type="submit"
+                className="flex w-full items-center justify-between rounded-full bg-[#18181B] px-5 py-3 text-sm font-medium text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-slate-800 active:scale-[0.985]"
+              >
+                <span>Sign in as {ROLE_LABELS[role]}</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </form>
+          </section>
+        </main>
+      </div>
     </div>
   );
 }

@@ -86,12 +86,10 @@ const TOP_TABS: NavTabItem<TeacherView>[] = [
 ];
 
 const RAIL_ITEMS: RailNavItem<TeacherView>[] = [
-  { id: "today", label: "Class Overview", icon: LayoutGrid },
-  { id: "timetable", label: "Teaching Schedule", icon: CalendarDays },
-  { id: "posts", label: "Lesson & Recap", icon: Sparkles },
-  { id: "materials", label: "Teaching Materials", icon: FolderOpen },
   { id: "attendance", label: "Register & Absences", icon: CalendarCheck },
   { id: "messages", label: "Parent Messages", icon: MessageSquare },
+  { id: "posts", label: "Lesson & Recap", icon: Sparkles },
+  { id: "materials", label: "Teaching Materials", icon: FolderOpen },
   { id: "growth", label: "Student Growth", icon: Award },
 ];
 
@@ -380,6 +378,8 @@ export default function TeacherDashboard({
   const [selectedDay, setSelectedDay] = useState("wed");
   const [selectedThreadId, setSelectedThreadId] = useState("anaya");
   const [replyDraft, setReplyDraft] = useState("");
+  const [inlineReply, setInlineReply] = useState("");
+  const [spotlightId, setSpotlightId] = useState("t-wed-2");
   const [selectedMetricId, setSelectedMetricId] = useState("attendance");
   const [recapModalOpen, setRecapModalOpen] = useState(false);
   const [newMaterialTitle, setNewMaterialTitle] = useState("");
@@ -403,6 +403,13 @@ export default function TeacherDashboard({
       window.localStorage.setItem(TEACHER_STORAGE_KEY, JSON.stringify(state));
     } catch {}
   }, [state, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      window.localStorage.setItem("classio-theme", darkMode ? "dark" : "light");
+    } catch {}
+  }, [darkMode, hydrated]);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -657,100 +664,105 @@ export default function TeacherDashboard({
         toast={toast}
       >
         {activeView === "today" ? (
-          <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 lg:grid-cols-12">
-            {/* LEFT COLUMN: Today's Teaching */}
-            <section className="animate-fade-up stagger-1 flex min-h-0 flex-col overflow-hidden rounded-[24px] border border-white/95 bg-white p-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-4 dark:border-white/10 dark:bg-[#181A2A]">
-              <div className="flex shrink-0 items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-[18px] font-medium tracking-[-0.02em] text-[#0F172A] dark:text-white">
-                    Today’s Teaching
-                  </h2>
-                  <p className="mt-0.5 text-[12px] text-[#94A3B8] dark:text-slate-400">
-                    Wed, 25 Nov · {todayLessons.length} classes
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveView("timetable")}
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-100 bg-[#F8FAFC] text-[#475569] transition hover:scale-105 hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
-                  title="Expand teaching schedule"
-                >
-                  <Maximize2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
-
-              <div className="mt-4 flex h-11 shrink-0 items-center gap-2 rounded-full bg-[#F5F6FA] pr-1.5 pl-4 dark:bg-white/5">
-                <input
-                  type="text"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search classes or lessons..."
-                  className="w-full bg-transparent text-[12.5px] text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none dark:text-white"
-                />
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#18181B] text-white dark:bg-white dark:text-[#18181B]">
-                  <Search className="h-3.5 w-3.5" />
-                </span>
-              </div>
-
-              <div className="classio-scroll mt-4 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-0.5">
-                {todayLessons.map((slot, idx) => (
-                  <button
-                    key={slot.id}
-                    type="button"
-                    onClick={() => setActiveView("posts")}
-                    className={`animate-fade-up ${STAGGER[idx] || ""} group flex w-full shrink-0 flex-col justify-between rounded-[20px] p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99] ${TONE_CLASSES[slot.tone]}`}
-                  >
-                    <div>
-                      <h3 className="text-[16px] font-medium leading-snug tracking-[-0.02em]">
-                        {slot.title}
-                      </h3>
-                      <p className="mt-1 text-[12px] leading-relaxed text-[#475569] dark:text-slate-300">
-                        {slot.description}
-                      </p>
-                    </div>
-                    <div className="mt-4 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className="flex h-7 w-7 items-center justify-center rounded-[9px] bg-[#18181B] text-white">
-                          <Clock className="h-3.5 w-3.5" />
-                        </span>
-                        <span className="text-[12px] font-medium text-[#1E293B] dark:text-slate-100">
-                          {slot.time} – {slot.endTime}
-                        </span>
+          <div className="flex min-h-0 flex-1 flex-col gap-5">
+            {/* TOP ROW: Classroom Spotlight + Twin Gauges */}
+            <div className="grid shrink-0 grid-cols-1 items-stretch gap-5 lg:grid-cols-12">
+              {/* Active Lesson Spotlight + Horizontal Timeline */}
+              <section className="animate-fade-up stagger-1 flex h-full flex-col justify-between rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-7 dark:border-white/10 dark:bg-[#181A2A]">
+                {(() => {
+                  const activeSlot =
+                    todayLessons.find((l) => l.id === spotlightId) || todayLessons[0] || TEACHING_SLOTS[1];
+                  return (
+                    <>
+                      <div className="flex flex-wrap items-start justify-between gap-3 rounded-[20px] bg-gradient-to-r from-[#5B4CE6] via-[#6D5DF6] to-[#8B5CF6] p-4 text-white">
+                        <div>
+                          <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-indigo-100">
+                            <span className="h-2 w-2 rounded-full bg-violet-200 animate-pulse" />
+                            <span>
+                              Active Lesson · {activeSlot.time} – {activeSlot.endTime}
+                            </span>
+                          </div>
+                          <h2 className="mt-1.5 text-[20px] font-medium tracking-[-0.02em]">
+                            {activeSlot.title}
+                          </h2>
+                          <p className="mt-0.5 text-[12.5px] text-indigo-50/90">
+                            {activeSlot.description}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setRecapModalOpen(true)}
+                            className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-[12px] font-medium text-[#0F172A] shadow-xs transition hover:-translate-y-0.5 active:scale-95"
+                          >
+                            <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
+                            <span>Draft AI recap</span>
+                          </button>
+                          <a
+                            href="/worksheet.html"
+                            target="_blank"
+                            rel="noreferrer"
+                            className="rounded-full bg-white/15 px-3.5 py-2 text-[12px] font-medium text-white backdrop-blur-xs transition hover:bg-white/25"
+                          >
+                            Preview sheet
+                          </a>
+                        </div>
                       </div>
-                      <span className="rounded-full bg-white/90 px-3 py-1 text-[11px] font-medium text-[#334155] dark:bg-black/30 dark:text-white">
-                        Class {slot.grade}
-                      </span>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </section>
 
-            {/* RIGHT COLUMN (8 Columns) */}
-            <div className="flex min-h-0 flex-col gap-5 lg:col-span-8">
-              {/* Top: Circular Progress Rings */}
-              <section className="animate-fade-up stagger-2 shrink-0 rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] dark:border-white/10 dark:bg-[#181A2A]">
-                <div className="flex items-start justify-between gap-3">
+                      {/* Horizontal 4-slot classroom timeline */}
+                      <div className="mt-3.5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                        {TEACHING_SLOTS.filter((s) => s.dayKey === "wed").map((slot) => {
+                          const isCurrent = slot.id === activeSlot.id;
+                          return (
+                            <button
+                              key={slot.id}
+                              type="button"
+                              onClick={() => setSpotlightId(slot.id)}
+                              className={`rounded-2xl border p-2.5 text-left transition-all duration-200 hover:-translate-y-0.5 ${
+                                isCurrent
+                                  ? "border-indigo-400/50 bg-[#EDE9FE] shadow-xs dark:border-indigo-400/40 dark:bg-indigo-950/40"
+                                  : "border-slate-100 bg-[#FAFBFD] hover:bg-white dark:border-white/10 dark:bg-white/[0.03]"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between text-[11px] font-medium text-[#64748B] dark:text-slate-400">
+                                <span>{slot.time}</span>
+                                <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-[#0F172A] dark:bg-white/10 dark:text-white">
+                                  {slot.grade}
+                                </span>
+                              </div>
+                              <p className="mt-1 truncate text-[12.5px] font-medium text-[#0F172A] dark:text-white">
+                                {slot.subject}
+                              </p>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </>
+                  );
+                })()}
+              </section>
+
+              {/* Right: Twin Classroom Gauges + Quick Tasks */}
+              <section className="animate-fade-up stagger-2 flex h-full flex-col justify-between rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-5 dark:border-white/10 dark:bg-[#181A2A]">
+                <div className="flex items-center justify-between">
                   <div>
-                    <h2 className="text-[18px] font-medium tracking-[-0.02em] text-[#0F172A] dark:text-white">
-                      Class 4A Pulse
+                    <h2 className="text-[17px] font-medium tracking-[-0.02em] text-[#0F172A] dark:text-white">
+                      Teaching Pulse
                     </h2>
-                    <p className="mt-0.5 text-[12px] text-[#94A3B8] dark:text-slate-400">
-                      Live register, lesson recap & mastery snapshot
-                    </p>
+                    <p className="text-[11.5px] text-[#94A3B8]">Register & recap readiness</p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setActiveView("growth")}
-                    className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-100 bg-[#F8FAFC] text-[#475569] transition hover:scale-105 hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
-                    title="Expand student growth"
+                    className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-100 bg-[#F8FAFC] text-[#475569] transition hover:scale-105 dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
+                    title="View student growth"
                   >
                     <Maximize2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
 
-                <div className="mt-4 grid grid-cols-2 gap-3.5 sm:grid-cols-4">
-                  {pulseMetrics.map((metric, idx) => (
+                <div className="mt-3 grid grid-cols-2 gap-3">
+                  {pulseMetrics.slice(0, 2).map((metric, idx) => (
                     <CircularRing
                       key={metric.id}
                       item={metric}
@@ -761,185 +773,168 @@ export default function TeacherDashboard({
                   ))}
                 </div>
               </section>
+            </div>
 
-              {/* Bottom Row */}
-              <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 md:grid-cols-2">
-                {/* Lesson & Post Queue */}
-                <section className="animate-fade-up stagger-3 flex min-h-0 flex-col overflow-hidden rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] dark:border-white/10 dark:bg-[#181A2A]">
-                  <div className="flex shrink-0 items-start justify-between gap-2">
-                    <div>
-                      <h2 className="text-[18px] font-medium tracking-[-0.02em] text-[#0F172A] dark:text-white">
-                        Lesson & Post Queue
-                      </h2>
-                      <p className="mt-0.5 text-[12px] text-[#94A3B8] dark:text-slate-400">
-                        Prepare recaps and resources
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setRecapModalOpen(true)}
-                      className="rounded-full border border-slate-100 bg-[#F8FAFC] px-3 py-1.5 text-[12px] font-medium text-[#334155] transition hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-white"
-                    >
-                      Draft AI
-                    </button>
+            {/* BOTTOM ROW: 7-Col Quick Register Board + 5-Col Inline Parent Inbox */}
+            <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 lg:grid-cols-12">
+              {/* Interactive Class Register Board */}
+              <section className="animate-fade-up stagger-3 flex min-h-0 flex-col overflow-hidden rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-7 dark:border-white/10 dark:bg-[#181A2A]">
+                <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-[18px] font-medium tracking-[-0.02em] text-[#0F172A] dark:text-white">
+                      Quick Attendance Register
+                    </h2>
+                    <p className="text-[12px] text-[#94A3B8]">
+                      {markedCount} of {state.register.length} pupils marked today · Filter or tap to mark
+                    </p>
                   </div>
-
-                  <div className="classio-scroll mt-4 min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
-                    {state.tasks.map((task) => (
-                      <div
-                        key={task.id}
-                        className="group flex items-center gap-3.5 rounded-2xl px-1 py-1 transition-all duration-200 hover:translate-x-0.5 hover:bg-slate-50/70 dark:hover:bg-white/[0.03]"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => toggleTask(task.id)}
-                          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] transition-all duration-200 active:scale-90 ${
-                            task.done
-                              ? "bg-emerald-600 text-white"
-                              : "bg-[#18181B] text-white hover:bg-indigo-600 dark:bg-white dark:text-[#18181B]"
-                          }`}
-                        >
-                          {task.done ? <Check className="h-4 w-4" /> : <BookOpen className="h-4 w-4" />}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setActiveView("posts")}
-                          className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                        >
-                          <div className="min-w-0 flex-1">
-                            <p
-                              className={`truncate text-[13px] font-medium ${
-                                task.done ? "text-[#94A3B8] line-through" : "text-[#1E293B] dark:text-white"
-                              }`}
-                            >
-                              {task.title}
-                            </p>
-                            <div className="mt-2 h-[5px] w-full overflow-hidden rounded-full bg-[#F1F5F9] dark:bg-white/10">
-                              <div
-                                className={`h-full rounded-full transition-all duration-500 ${
-                                  task.done ? "bg-emerald-500" : "bg-[#6366F1]"
-                                }`}
-                                style={{ width: `${task.progress}%` }}
-                              />
-                            </div>
-                          </div>
-                          <span className="w-14 shrink-0 text-right text-[22px] font-normal tabular-nums text-[#1E293B] dark:text-slate-100">
-                            {task.progress}%
-                          </span>
-                        </button>
-                      </div>
-                    ))}
+                  <div className="flex h-9 items-center gap-2 rounded-full bg-[#F5F6FA] pr-1.5 pl-3.5 dark:bg-white/5">
+                    <input
+                      type="text"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      placeholder="Filter pupils..."
+                      className="w-32 bg-transparent text-[12px] text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none dark:text-white"
+                    />
+                    <Search className="h-3.5 w-3.5 text-[#64748B]" />
                   </div>
-                </section>
+                </div>
 
-                {/* Class Register & Parent Inbox */}
-                <section className="animate-fade-up stagger-4 flex min-h-0 flex-col overflow-hidden rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] dark:border-white/10 dark:bg-[#181A2A]">
-                  <div className="flex shrink-0 items-start justify-between gap-2">
-                    <div>
-                      <h2 className="text-[18px] font-medium tracking-[-0.02em] text-[#0F172A] dark:text-white">
-                        Register & Parent Inbox
-                      </h2>
-                      <p className="mt-0.5 text-[12px] text-[#94A3B8] dark:text-slate-400">
-                        Quick marks and family messages
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setActiveView("attendance")}
-                      className="rounded-full border border-slate-100 bg-[#F8FAFC] px-3 py-1.5 text-[12px] font-medium text-[#334155] transition hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-white"
-                    >
-                      Register
-                    </button>
-                  </div>
-
-                  <div className="classio-scroll mt-4 min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
-                    {state.register.slice(0, 2).map((pupil) => (
+                <div className="classio-scroll mt-4 grid min-h-0 flex-1 grid-cols-1 content-start gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2">
+                  {state.register
+                    .filter(
+                      (p) =>
+                        !query.trim() ||
+                        p.name.toLowerCase().includes(query.trim().toLowerCase()) ||
+                        p.grade.toLowerCase().includes(query.trim().toLowerCase())
+                    )
+                    .map((pupil) => (
                       <div
                         key={pupil.id}
-                        className="flex items-center justify-between gap-3 rounded-2xl px-1 py-1 transition hover:bg-slate-50/70 dark:hover:bg-white/[0.03]"
+                        className="flex items-center justify-between gap-2 rounded-2xl border border-slate-100 bg-[#FAFBFD] p-3 transition hover:border-teal-200 hover:bg-white dark:border-white/10 dark:bg-white/[0.03]"
                       >
-                        <div className="flex min-w-0 items-center gap-3">
-                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#DFD9FC] text-xs font-semibold text-[#312E81]">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#D1F2DB] text-[11px] font-semibold text-[#065F46]">
                             {pupil.name
                               .split(" ")
-                              .map((p) => p[0])
+                              .map((n) => n[0])
                               .join("")}
                           </span>
                           <div className="min-w-0">
-                            <p className="truncate text-[13.5px] font-medium text-[#0F172A] dark:text-white">
+                            <p className="truncate text-[13px] font-medium text-[#0F172A] dark:text-white">
                               {pupil.name}
                             </p>
-                            <p className="truncate text-[11.5px] text-[#94A3B8]">
-                              Class {pupil.grade} · {pupil.status}
-                            </p>
+                            <p className="text-[11px] text-[#94A3B8]">Class {pupil.grade}</p>
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            markPupil(pupil.id, pupil.status === "Present" ? "Not marked" : "Present")
-                          }
-                          className={`shrink-0 rounded-full px-3 py-1 text-[11.5px] font-medium transition active:scale-95 ${
-                            pupil.status === "Present"
-                              ? "bg-[#D1F2DB] text-[#065F46]"
-                              : "bg-[#18181B] text-white hover:bg-slate-800 dark:bg-white dark:text-[#18181B]"
-                          }`}
-                        >
-                          {pupil.status === "Present" ? "Present" : "Mark Present"}
-                        </button>
+
+                        <div className="flex shrink-0 gap-1">
+                          {(["Present", "Absent"] as PupilAttendance[]).map((st) => (
+                            <button
+                              key={st}
+                              type="button"
+                              onClick={() => markPupil(pupil.id, st)}
+                              className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition active:scale-95 ${
+                                pupil.status === st
+                                  ? st === "Present"
+                                    ? "bg-emerald-600 text-white"
+                                    : "bg-rose-600 text-white"
+                                  : "bg-white text-[#64748B] hover:bg-slate-100 dark:bg-white/10 dark:text-slate-300"
+                              }`}
+                            >
+                              {st}
+                            </button>
+                          ))}
+                        </div>
                       </div>
                     ))}
+                </div>
+              </section>
 
-                    <button
-                      type="button"
-                      onClick={() => setActiveView("messages")}
-                      className="flex w-full items-center justify-between gap-3 rounded-2xl px-1 py-1 text-left transition hover:bg-slate-50/70 dark:hover:bg-white/[0.03]"
-                    >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#D5ECFA] text-[#0369A1]">
-                          <MessageSquare className="h-4 w-4" />
-                        </span>
-                        <div className="min-w-0">
-                          <p className="truncate text-[13.5px] font-medium text-[#0F172A] dark:text-white">
-                            Priya Nair (Parent)
-                          </p>
-                          <p className="truncate text-[11.5px] text-[#94A3B8]">
-                            Question on Comparing Fractions Q3
-                          </p>
-                        </div>
-                      </div>
-                      <span className="shrink-0 rounded-full border border-slate-100 bg-[#F8FAFC] px-3 py-1 text-[11.5px] font-medium text-[#334155]">
-                        Reply
+              {/* Right: Parent Quick Reply + Absence Queue */}
+              <section className="animate-fade-up stagger-4 flex min-h-0 flex-col justify-between overflow-hidden rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-5 dark:border-white/10 dark:bg-[#181A2A]">
+                <div className="flex shrink-0 items-center justify-between">
+                  <div>
+                    <h2 className="text-[18px] font-medium tracking-[-0.02em] text-[#0F172A] dark:text-white">
+                      Parent Inbox & Alerts
+                    </h2>
+                    <p className="text-[12px] text-[#94A3B8]">Reply directly from overview</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveView("messages")}
+                    className="rounded-full border border-slate-100 bg-[#F8FAFC] px-3 py-1 text-[11.5px] font-medium text-[#334155] dark:border-white/10 dark:bg-white/5 dark:text-white"
+                  >
+                    Open inbox
+                  </button>
+                </div>
+
+                <div className="classio-scroll mt-3 min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
+                  <div className="rounded-2xl border border-slate-100 bg-[#F6F4FF] p-3.5 dark:border-white/10 dark:bg-white/[0.04]">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-[#0F172A] dark:text-white">
+                        {state.threads[0].family}
                       </span>
-                    </button>
+                      <span className="text-[#94A3B8]">
+                        {state.threads[0].messages.at(-1)?.time}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-[12.5px] text-[#334155] dark:text-slate-300">
+                      {state.threads[0].messages.at(-1)?.text}
+                    </p>
+                    <form
+                      onSubmit={(e: FormEvent) => {
+                        e.preventDefault();
+                        if (!inlineReply.trim()) return;
+                        sendParentReply(state.threads[0].id, inlineReply.trim());
+                        setInlineReply("");
+                      }}
+                      className="mt-2.5 flex gap-2"
+                    >
+                      <input
+                        type="text"
+                        value={inlineReply}
+                        onChange={(e) => setInlineReply(e.target.value)}
+                        placeholder="Write a quick reply..."
+                        className="flex-1 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs text-[#0F172A] focus:outline-none dark:border-white/10 dark:bg-white/5 dark:text-white"
+                      />
+                      <button
+                        type="submit"
+                        className="rounded-full bg-[#5B4CE6] px-3.5 py-1.5 text-xs font-medium text-white transition hover:bg-indigo-700 active:scale-95"
+                      >
+                        Send
+                      </button>
+                    </form>
+                  </div>
 
-                    {state.absenceReports[0] && (
+                  {state.absenceReports.map((rep) => (
+                    <div
+                      key={rep.id}
+                      className="flex items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-[#FFFBEB] p-3.5 dark:border-white/10 dark:bg-amber-950/20"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-[13px] font-medium text-[#0F172A] dark:text-white">
+                          {rep.pupil}
+                        </p>
+                        <p className="truncate text-[11.5px] text-[#78350F] dark:text-amber-200">
+                          {rep.date} · {rep.reason}
+                        </p>
+                      </div>
                       <button
                         type="button"
-                        onClick={() => ackAbsence(state.absenceReports[0].id)}
-                        className="flex w-full items-center justify-between gap-3 rounded-2xl px-1 py-1 text-left transition hover:bg-slate-50/70 dark:hover:bg-white/[0.03]"
+                        onClick={() => ackAbsence(rep.id)}
+                        className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-medium transition active:scale-95 ${
+                          rep.ack
+                            ? "bg-[#D1F2DB] text-[#065F46]"
+                            : "bg-[#18181B] text-white"
+                        }`}
                       >
-                        <div className="flex min-w-0 items-center gap-3">
-                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FCEFC7] text-[#92400E]">
-                            <CalendarCheck className="h-4 w-4" />
-                          </span>
-                          <div className="min-w-0">
-                            <p className="truncate text-[13.5px] font-medium text-[#0F172A] dark:text-white">
-                              {state.absenceReports[0].pupil}
-                            </p>
-                            <p className="truncate text-[11.5px] text-[#94A3B8]">
-                              {state.absenceReports[0].reason}
-                            </p>
-                          </div>
-                        </div>
-                        <span className="shrink-0 rounded-full border border-slate-100 bg-[#F8FAFC] px-3 py-1 text-[11.5px] font-medium text-[#334155]">
-                          {state.absenceReports[0].ack ? "Acknowledged" : "Acknowledge"}
-                        </span>
+                        {rep.ack ? "Acknowledged" : "Acknowledge"}
                       </button>
-                    )}
-                  </div>
-                </section>
-              </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
             </div>
           </div>
         ) : activeView === "timetable" ? (
