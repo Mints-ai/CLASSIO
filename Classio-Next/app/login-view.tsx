@@ -82,6 +82,9 @@ export default function LoginView({ onLogin }: { onLogin: () => void }) {
   }
 
   function signIn(session: AuthSession) {
+    try {
+      window.sessionStorage.removeItem("classio-signed-out");
+    } catch {}
     if (!writeAuthSession(session, remember)) {
       setError("Allow browser storage to sign in to the demo.");
       return;

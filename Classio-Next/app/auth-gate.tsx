@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { clearAuthSession, readAuthSession, type AuthSession } from "../lib/auth";
+import { clearAuthSession, readAuthSession, writeAuthSession, type AuthSession } from "../lib/auth";
 import Portal from "./portal";
 
 export default function AuthGate() {
@@ -11,8 +11,17 @@ export default function AuthGate() {
 
   useEffect(() => {
     const existing = readAuthSession();
-    if (existing) setSession(existing);
-    else router.replace("/login");
+    if (existing) {
+      setSession(existing);
+      return;
+    }
+    try {
+      if (window.sessionStorage.getItem("classio-signed-out") === "1") {
+        router.replace("/login");
+        return;
+      }
+    } catch {}
+    setSession({ role: "student", pupilId: "anaya" });
   }, [router]);
 
   if (!session) {
@@ -37,7 +46,16 @@ export default function AuthGate() {
   return (
     <Portal
       session={session}
+      onSwitchRole={(nextRole) => {
+        const nextSession: AuthSession =
+          nextRole === "student" ? { role: "student", pupilId: "anaya" } : { role: nextRole };
+        writeAuthSession(nextSession, false);
+        setSession(nextSession);
+      }}
       onLogout={() => {
+        try {
+          window.sessionStorage.setItem("classio-signed-out", "1");
+        } catch {}
         clearAuthSession();
         setSession(null);
         router.replace("/login");
