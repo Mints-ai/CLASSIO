@@ -1,9 +1,31 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import type { AuthSession } from "../lib/auth";
-import ManagementDashboard from "./components/management-dashboard/ManagementDashboard";
-import StudentDashboard from "./components/student-dashboard/StudentDashboard";
-import TeacherDashboard from "./components/teacher-dashboard/TeacherDashboard";
+
+const DashboardFallback = () => (
+  <div
+    className="flex min-h-screen items-center justify-center text-xs font-medium text-[#64748B]"
+    style={{
+      background: "linear-gradient(135deg, #F4F1FF 0%, #ECE6FE 50%, #E3DCFE 100%)",
+    }}
+  >
+    Loading workspace…
+  </div>
+);
+
+const StudentDashboard = dynamic(
+  () => import("./components/student-dashboard/StudentDashboard"),
+  { loading: DashboardFallback }
+);
+const TeacherDashboard = dynamic(
+  () => import("./components/teacher-dashboard/TeacherDashboard"),
+  { loading: DashboardFallback }
+);
+const ManagementDashboard = dynamic(
+  () => import("./components/management-dashboard/ManagementDashboard"),
+  { loading: DashboardFallback }
+);
 
 export default function Portal({
   session,

@@ -94,7 +94,7 @@ export default function LoginView({ onLogin }: { onLogin: () => void }) {
         background: "linear-gradient(135deg, #F4F1FF 0%, #ECE6FE 50%, #E3DCFE 100%)",
       }}
     >
-      <div className="flex w-full flex-1 flex-col bg-white/35 px-5 py-5 sm:px-8 sm:py-6 backdrop-blur-xl">
+      <div className="flex w-full flex-1 flex-col bg-white/35 px-5 py-5 sm:px-8 sm:py-6">
         <header className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <span className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-[#18181B] text-white shadow-sm">

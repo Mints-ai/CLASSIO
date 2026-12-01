@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import {
   Building2,
   CalendarCheck,
@@ -27,6 +27,7 @@ import {
   type RailNavItem,
 } from "../shared/BentoShell";
 import { CircularRing, type CircularRingItem } from "../shared/CircularRing";
+import { usePersistedDashboardState, useToastMessage } from "../shared/useDashboardMemory";
 
 type ManagementView =
   | "today"
@@ -96,8 +97,12 @@ const CLASS_CARDS = [
 
 const STAGGER = ["stagger-1", "stagger-2", "stagger-3", "stagger-4"];
 
-const formatINR = (amount: number) =>
-  new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(amount);
+const INR_FORMATTER = new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
+  maximumFractionDigits: 0,
+});
+const formatINR = (amount: number) => INR_FORMATTER.format(amount);
 
 function createInitialManagementState(): ManagementState {
   return {
@@ -188,9 +193,11 @@ export default function ManagementDashboard({
   onSwitchRole?: (role: "student" | "teacher" | "management") => void;
 }) {
   const [activeView, setActiveView] = useState<ManagementView>("today");
-  const [darkMode, setDarkMode] = useState(false);
-  const [state, setState] = useState<ManagementState>(createInitialManagementState);
-  const [hydrated, setHydrated] = useState(false);
+  const { state, setState, darkMode, setDarkMode } = usePersistedDashboardState<ManagementState>(
+    MGMT_STORAGE_KEY,
+    createInitialManagementState
+  );
+  const { toast, showToast } = useToastMessage();
   const [query, setQuery] = useState("");
   const [gradeFilter, setGradeFilter] = useState("all");
   const [feeFilter, setFeeFilter] = useState<"all" | "due" | "paid">("all");
@@ -202,95 +209,84 @@ export default function ManagementDashboard({
   const [newPupilName, setNewPupilName] = useState("");
   const [newPupilGrade, setNewPupilGrade] = useState("4A");
   const [newPupilGuardian, setNewPupilGuardian] = useState("");
-  const [toast, setToast] = useState<string | null>(null);
 
-  useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(MGMT_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Partial<ManagementState>;
-        setState((prev) => ({ ...prev, ...parsed }));
-      }
-      if (window.localStorage.getItem("classio-theme") === "dark") setDarkMode(true);
-    } catch {}
-    setHydrated(true);
-  }, []);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    try {
-      window.localStorage.setItem(MGMT_STORAGE_KEY, JSON.stringify(state));
-    } catch {}
-  }, [state, hydrated]);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    try {
-      window.localStorage.setItem("classio-theme", darkMode ? "dark" : "light");
-    } catch {}
-  }, [darkMode, hydrated]);
-
-  const showToast = (msg: string) => {
-    setToast(msg);
-    window.setTimeout(() => setToast((c) => (c === msg ? null : c)), 3200);
-  };
-
-  const pendingApprovals = state.approvals.filter((a) => a.status === "Pending");
-  const markedPupils = state.pupils.filter((p) => p.attendance !== "Not marked").length;
-  const attendancePct = Math.round((markedPupils / state.pupils.length) * 100);
-  const totalAnnual = state.pupils.reduce((s, p) => s + p.annualFee, 0);
-  const totalPaid = state.pupils.reduce((s, p) => s + p.paidFee, 0);
-  const feePct = Math.round((totalPaid / Math.max(1, totalAnnual)) * 100);
-  const approvedPct = Math.round(
-    (state.approvals.filter((a) => a.status === "Approved").length / state.approvals.length) * 100
-  );
-
-  const healthMetrics: CircularRingItem[] = [
-    {
-      id: "attendance",
-      label: "Attendance",
-      subtitle: `${markedPupils} of ${state.pupils.length} pupils`,
-      percent: attendancePct,
-      delta: `${state.pupils.length - markedPupils} unmarked`,
-      stroke: "#10B981",
-      track: "#E2F7EC",
-      badgeBg: "bg-[#D1F2DB]",
-      badgeText: "text-[#065F46]",
-    },
-    {
-      id: "approvals",
-      label: "Approvals",
-      subtitle: `${pendingApprovals.length} waiting review`,
-      percent: approvedPct,
-      delta: pendingApprovals.length ? `${pendingApprovals.length} pending` : "All cleared",
-      stroke: "#6366F1",
-      track: "#EAE8FE",
-      badgeBg: "bg-[#DCD6FC]",
-      badgeText: "text-[#312E81]",
-    },
-    {
-      id: "fees",
-      label: "Fee Collection",
-      subtitle: `${formatINR(totalPaid)} collected`,
-      percent: feePct,
-      delta: `${state.pupils.filter((p) => p.annualFee > p.paidFee).length} balances due`,
-      stroke: "#38BDF8",
-      track: "#E4F4FD",
-      badgeBg: "bg-[#D1EBFB]",
-      badgeText: "text-[#0C4A6E]",
-    },
-    {
-      id: "homework",
-      label: "Homework Rate",
-      subtitle: "Classes 1–4 active",
-      percent: 78,
-      delta: "+6% this week",
-      stroke: "#F472B6",
-      track: "#FDE7F3",
-      badgeBg: "bg-[#FCDCE9]",
-      badgeText: "text-[#831843]",
-    },
-  ];
+  const {
+    pendingApprovals,
+    markedPupils,
+    attendancePct,
+    totalAnnual,
+    totalPaid,
+    feePct,
+    approvedPct,
+    healthMetrics,
+  } = useMemo(() => {
+    const pending = state.approvals.filter((a) => a.status === "Pending");
+    const marked = state.pupils.filter((p) => p.attendance !== "Not marked").length;
+    const attPct = Math.round((marked / state.pupils.length) * 100);
+    const annual = state.pupils.reduce((s, p) => s + p.annualFee, 0);
+    const paid = state.pupils.reduce((s, p) => s + p.paidFee, 0);
+    const fPct = Math.round((paid / Math.max(1, annual)) * 100);
+    const appPct = Math.round(
+      (state.approvals.filter((a) => a.status === "Approved").length / state.approvals.length) * 100
+    );
+    const dueCount = state.pupils.filter((p) => p.annualFee > p.paidFee).length;
+    const metrics: CircularRingItem[] = [
+      {
+        id: "attendance",
+        label: "Attendance",
+        subtitle: `${marked} of ${state.pupils.length} pupils`,
+        percent: attPct,
+        delta: `${state.pupils.length - marked} unmarked`,
+        stroke: "#10B981",
+        track: "#E2F7EC",
+        badgeBg: "bg-[#D1F2DB]",
+        badgeText: "text-[#065F46]",
+      },
+      {
+        id: "approvals",
+        label: "Approvals",
+        subtitle: `${pending.length} waiting review`,
+        percent: appPct,
+        delta: pending.length ? `${pending.length} pending` : "All cleared",
+        stroke: "#6366F1",
+        track: "#EAE8FE",
+        badgeBg: "bg-[#DCD6FC]",
+        badgeText: "text-[#312E81]",
+      },
+      {
+        id: "fees",
+        label: "Fee Collection",
+        subtitle: `${formatINR(paid)} collected`,
+        percent: fPct,
+        delta: `${dueCount} balances due`,
+        stroke: "#38BDF8",
+        track: "#E4F4FD",
+        badgeBg: "bg-[#D1EBFB]",
+        badgeText: "text-[#0C4A6E]",
+      },
+      {
+        id: "homework",
+        label: "Homework Rate",
+        subtitle: "Classes 1–4 active",
+        percent: 78,
+        delta: "+6% this week",
+        stroke: "#F472B6",
+        track: "#FDE7F3",
+        badgeBg: "bg-[#FCDCE9]",
+        badgeText: "text-[#831843]",
+      },
+    ];
+    return {
+      pendingApprovals: pending,
+      markedPupils: marked,
+      attendancePct: attPct,
+      totalAnnual: annual,
+      totalPaid: paid,
+      feePct: fPct,
+      approvedPct: appPct,
+      healthMetrics: metrics,
+    };
+  }, [state.approvals, state.pupils]);
 
   const filteredClasses = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -420,14 +416,14 @@ export default function ManagementDashboard({
       id: "mn-1",
       title: `${pendingApprovals.length} teacher recaps awaiting review`,
       description: "Class 4A & 3A posts ready for Head Teacher approval.",
-      toneClass: "bg-[#DFD9FC]/80 text-[#312E81]",
+      toneClass: "bg-[#DFD9FC]/80 text-[#312E81] dark:bg-indigo-500/15 dark:text-indigo-200",
       onClick: () => setActiveView("approvals"),
     },
     {
       id: "mn-2",
       title: "Term 2 fee follow-up",
       description: `${state.pupils.filter((p) => p.annualFee > p.paidFee).length} families with balance due.`,
-      toneClass: "bg-[#FCEFC7]/80 text-[#78350F]",
+      toneClass: "bg-[#FCEFC7]/80 text-[#78350F] dark:bg-amber-500/15 dark:text-amber-200",
       onClick: () => setActiveView("fees"),
     },
   ];
@@ -479,8 +475,8 @@ export default function ManagementDashboard({
                   value: `${attendancePct}%`,
                   sub: `${markedPupils} of ${state.pupils.length} pupils marked`,
                   badge: `${state.pupils.length - markedPupils} pending`,
-                  badgeTone: "bg-[#D1F2DB] text-[#065F46]",
-                  iconBg: "bg-[#D1F2DB] text-[#065F46]",
+                  badgeTone: "bg-[#D1F2DB] text-[#065F46] dark:bg-emerald-500/20 dark:text-emerald-200",
+                  iconBg: "bg-[#D1F2DB] text-[#065F46] dark:bg-emerald-500/20 dark:text-emerald-200",
                   Icon: CalendarCheck,
                   target: "attendance" as ManagementView,
                 },
@@ -490,8 +486,8 @@ export default function ManagementDashboard({
                   value: String(pendingApprovals.length),
                   sub: "Teacher recaps awaiting sign-off",
                   badge: pendingApprovals.length ? "Action needed" : "All clear",
-                  badgeTone: "bg-[#DFD9FC] text-[#312E81]",
-                  iconBg: "bg-[#DFD9FC] text-[#312E81]",
+                  badgeTone: "bg-[#DFD9FC] text-[#312E81] dark:bg-indigo-500/20 dark:text-indigo-200",
+                  iconBg: "bg-[#DFD9FC] text-[#312E81] dark:bg-indigo-500/20 dark:text-indigo-200",
                   Icon: FileCheck2,
                   target: "approvals" as ManagementView,
                 },
@@ -501,8 +497,8 @@ export default function ManagementDashboard({
                   value: formatINR(totalPaid),
                   sub: `${feePct}% of ${formatINR(totalAnnual)}`,
                   badge: `${state.pupils.filter((p) => p.annualFee > p.paidFee).length} due`,
-                  badgeTone: "bg-[#FCEFC7] text-[#92400E]",
-                  iconBg: "bg-[#FCEFC7] text-[#92400E]",
+                  badgeTone: "bg-[#FCEFC7] text-[#92400E] dark:bg-amber-500/20 dark:text-amber-200",
+                  iconBg: "bg-[#FCEFC7] text-[#92400E] dark:bg-amber-500/20 dark:text-amber-200",
                   Icon: IndianRupee,
                   target: "fees" as ManagementView,
                 },
@@ -512,8 +508,8 @@ export default function ManagementDashboard({
                   value: "4 Classes",
                   sub: `1A–4A · ${state.staff.length} class teachers`,
                   badge: `${state.pupils.length} pupils`,
-                  badgeTone: "bg-[#D5ECFA] text-[#0C4A6E]",
-                  iconBg: "bg-[#D5ECFA] text-[#0C4A6E]",
+                  badgeTone: "bg-[#D5ECFA] text-[#0C4A6E] dark:bg-sky-500/20 dark:text-sky-200",
+                  iconBg: "bg-[#D5ECFA] text-[#0C4A6E] dark:bg-sky-500/20 dark:text-sky-200",
                   Icon: Building2,
                   target: "classes" as ManagementView,
                 },
@@ -524,7 +520,7 @@ export default function ManagementDashboard({
                     key={kpi.id}
                     type="button"
                     onClick={() => setActiveView(kpi.target)}
-                    className={`animate-fade-up ${STAGGER[idx] || ""} group flex flex-col justify-between rounded-[22px] border border-white/95 bg-white p-4 text-left shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99] dark:border-white/10 dark:bg-[#181A2A]`}
+                    className={`animate-fade-up ${STAGGER[idx] || ""} group flex flex-col justify-between rounded-[22px] border border-white/95 bg-white p-4 text-left shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99] dark:border-white/[0.08] dark:bg-[#161528]/95 dark:shadow-[0_18px_45px_-12px_rgba(0,0,0,0.6)]`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span
@@ -553,7 +549,7 @@ export default function ManagementDashboard({
             {/* BOTTOM OPERATIONAL SPLIT: 5-Col Approval Deck + 7-Col Matrix & Activity */}
             <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 lg:grid-cols-12">
               {/* Left: Inline Executive Approval Review Deck */}
-              <section className="animate-fade-up stagger-2 flex min-h-0 flex-col overflow-hidden rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-5 dark:border-white/10 dark:bg-[#181A2A]">
+              <section className="animate-fade-up stagger-2 flex min-h-0 flex-col overflow-hidden rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-5 dark:border-white/[0.08] dark:bg-[#161528]/95 dark:shadow-[0_18px_45px_-12px_rgba(0,0,0,0.6)]">
                 <div className="flex shrink-0 items-center justify-between">
                   <div>
                     <h2 className="text-[18px] font-medium tracking-[-0.02em] text-[#0F172A] dark:text-white">
@@ -576,19 +572,19 @@ export default function ManagementDashboard({
                   {state.approvals.map((item) => (
                     <div
                       key={item.id}
-                      className="rounded-[20px] border border-slate-100 bg-[#FAFBFD] p-4 transition hover:border-amber-200/80 hover:bg-white dark:border-white/10 dark:bg-white/[0.03]"
+                      className="rounded-[20px] border border-slate-100 bg-[#FAFBFD] p-4 transition hover:border-indigo-200/80 hover:bg-white dark:border-white/[0.07] dark:bg-white/[0.04] dark:hover:border-indigo-400/30 dark:hover:bg-white/[0.06]"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="rounded-full bg-[#DFD9FC] px-2.5 py-0.5 text-[11px] font-medium text-[#312E81]">
+                        <span className="rounded-full bg-[#DFD9FC] px-2.5 py-0.5 text-[11px] font-medium text-[#312E81] dark:bg-indigo-500/20 dark:text-indigo-200">
                           Class {item.grade} · {item.teacher}
                         </span>
                         <span
                           className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-medium ${
                             item.status === "Approved"
-                              ? "bg-[#D1F2DB] text-[#065F46]"
+                              ? "bg-[#D1F2DB] text-[#065F46] dark:bg-emerald-500/20 dark:text-emerald-200"
                               : item.status === "Changes requested"
-                              ? "bg-rose-100 text-rose-700"
-                              : "bg-[#FCEFC7] text-[#92400E]"
+                              ? "bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-200"
+                              : "bg-[#FCEFC7] text-[#92400E] dark:bg-amber-500/20 dark:text-amber-200"
                           }`}
                         >
                           {item.status}
@@ -630,7 +626,7 @@ export default function ManagementDashboard({
               {/* Right: Class Sections Matrix + Fee Follow-ups & Audit Feed */}
               <div className="flex min-h-0 flex-col gap-5 lg:col-span-7">
                 {/* 2x2 Class Sections Matrix */}
-                <section className="animate-fade-up stagger-3 shrink-0 rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] dark:border-white/10 dark:bg-[#181A2A]">
+                <section className="animate-fade-up stagger-3 shrink-0 rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] dark:border-white/[0.08] dark:bg-[#161528]/95 dark:shadow-[0_18px_45px_-12px_rgba(0,0,0,0.6)]">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h2 className="text-[18px] font-medium tracking-[-0.02em] text-[#0F172A] dark:text-white">
@@ -682,7 +678,7 @@ export default function ManagementDashboard({
                 </section>
 
                 {/* Fee Follow-ups & School Activity Split */}
-                <section className="animate-fade-up stagger-4 grid min-h-0 flex-1 grid-cols-1 gap-5 overflow-hidden rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] md:grid-cols-2 dark:border-white/10 dark:bg-[#181A2A]">
+                <section className="animate-fade-up stagger-4 grid min-h-0 flex-1 grid-cols-1 gap-5 overflow-hidden rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] md:grid-cols-2 dark:border-white/[0.08] dark:bg-[#161528]/95 dark:shadow-[0_18px_45px_-12px_rgba(0,0,0,0.6)]">
                   {/* Outstanding Fees quick-collect */}
                   <div className="flex min-h-0 flex-col">
                     <div className="flex shrink-0 items-center justify-between">

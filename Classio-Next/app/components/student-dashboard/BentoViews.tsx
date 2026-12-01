@@ -7,6 +7,8 @@ import {
   CalendarCheck,
   Check,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   ExternalLink,
   FileText,
@@ -32,7 +34,7 @@ import type {
 } from "./types";
 
 const CARD_SHELL =
-  "rounded-[24px] border border-white/95 bg-white p-5 sm:p-6 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] dark:border-white/10 dark:bg-[#181A2A] dark:shadow-[0_16px_40px_-10px_rgba(0,0,0,0.45)]";
+  "rounded-[24px] border border-white/95 bg-white p-5 sm:p-6 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] dark:border-white/[0.08] dark:bg-[#161528]/95 dark:shadow-[0_18px_45px_-12px_rgba(0,0,0,0.6)]";
 
 const PASTEL_TONE: Record<LessonItem["tone"], string> = {
   lavender: "bg-[#DCD6FC] text-[#1E1B4B] dark:bg-[#2E294E] dark:text-indigo-100",
@@ -462,6 +464,42 @@ export function ProgressFullView({
   );
 }
 
+const ATTENDANCE_MONTHS = [
+  {
+    key: "2026-10",
+    label: "October 2026",
+    year: 2026,
+    monthIndex: 9,
+    daysInMonth: 31,
+    startWeekday: 4, // Thu 1 Oct 2026
+    presentDays: [1, 2, 5, 6, 7, 8, 9, 12, 13, 15, 16, 19, 20, 21, 22, 23, 26, 27, 28, 29, 30],
+    absentDays: [14],
+    holidayDays: [2],
+  },
+  {
+    key: "2026-11",
+    label: "November 2026",
+    year: 2026,
+    monthIndex: 10,
+    daysInMonth: 30,
+    startWeekday: 0, // Sun 1 Nov 2026
+    presentDays: [2, 3, 4, 5, 6, 9, 10, 11, 12, 13, 16, 17, 19, 20, 23, 24],
+    absentDays: [18],
+    holidayDays: [] as number[],
+  },
+  {
+    key: "2026-12",
+    label: "December 2026",
+    year: 2026,
+    monthIndex: 11,
+    daysInMonth: 31,
+    startWeekday: 2, // Tue 1 Dec 2026
+    presentDays: [] as number[],
+    absentDays: [] as number[],
+    holidayDays: [25],
+  },
+];
+
 export function RailSectionView({
   section,
   state,
@@ -487,97 +525,249 @@ export function RailSectionView({
 }) {
   const [selectedTeacher, setSelectedTeacher] = useState("rohan");
   const [messageDraft, setMessageDraft] = useState("");
+  const [monthIdx, setMonthIdx] = useState(1); // November 2026
+  const [selectedCalDay, setSelectedCalDay] = useState(25);
 
   if (section === "attendance") {
-    const weekDays = [
-      { day: "Mon 23 Nov", status: "Present" },
-      { day: "Tue 24 Nov", status: "Present" },
-      {
-        day: "Wed 25 Nov",
-        status:
-          state.attendance === "present"
-            ? "Present"
-            : state.attendance === "absent"
-            ? "Absence reported"
-            : "Not marked",
-      },
-      { day: "Thu 26 Nov", status: "Upcoming" },
-      { day: "Fri 27 Nov", status: "Upcoming" },
-    ];
+    const activeMonth = ATTENDANCE_MONTHS[monthIdx];
+    const isNov = activeMonth.key === "2026-11";
+    const isDec = activeMonth.key === "2026-12";
+
+    const getDayStatus = (day: number): "present" | "absent" | "pending" | "weekend" | "upcoming" => {
+      const weekday = (activeMonth.startWeekday + day - 1) % 7;
+      if (weekday === 0 || weekday === 6) return "weekend";
+      if (isNov && day === 25) {
+        if (state.attendance === "present") return "present";
+        if (state.attendance === "absent") return "absent";
+        return "pending";
+      }
+      if (activeMonth.presentDays.includes(day)) return "present";
+      if (activeMonth.absentDays.includes(day)) return "absent";
+      if (isDec || (isNov && day > 25)) return "upcoming";
+      return "present";
+    };
+
+    const allDays = Array.from({ length: activeMonth.daysInMonth }, (_, i) => i + 1);
+    const presentCount = allDays.filter((d) => getDayStatus(d) === "present").length;
+    const absentCount = allDays.filter((d) => getDayStatus(d) === "absent").length;
+    const totalMarked = presentCount + absentCount;
+    const attendanceRate = totalMarked > 0 ? Math.round((presentCount / totalMarked) * 100) : 100;
+
+    const selectedStatus = getDayStatus(Math.min(selectedCalDay, activeMonth.daysInMonth));
+    const selectedDayNum = Math.min(selectedCalDay, activeMonth.daysInMonth);
+
     return (
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className={`${CARD_SHELL} classio-scroll min-h-0 overflow-y-auto lg:col-span-7`}>
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        {/* Left: Full Attendance History Calendar (Present = Green!) */}
+        <section className={`${CARD_SHELL} flex min-h-0 flex-col overflow-hidden lg:col-span-7`}>
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-[18px] font-medium text-[#0F172A] dark:text-white">
-                {STUDENT_PROFILE.firstName}&apos;s Weekly Register
+              <h2 className="text-[18px] font-medium tracking-[-0.02em] text-[#0F172A] dark:text-white">
+                Attendance Calendar
               </h2>
               <p className="text-xs text-[#94A3B8] dark:text-slate-400">
-                Week of 23–27 November · Class 4A
+                Green days show confirmed school attendance for {STUDENT_PROFILE.firstName}
               </p>
             </div>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={onMarkPresent}
-                className="rounded-full bg-emerald-600 px-4 py-2 text-xs font-medium text-white transition hover:bg-emerald-700"
-              >
-                Mark Present
-              </button>
-              <button
-                type="button"
-                onClick={onOpenAttendanceModal}
-                className="rounded-full bg-[#18181B] px-4 py-2 text-xs font-medium text-white transition hover:bg-slate-800 dark:bg-white dark:text-[#18181B]"
-              >
-                Report Absence
-              </button>
-            </div>
-          </div>
 
-          <div className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-5">
-            {weekDays.map((item) => (
-              <div
-                key={item.day}
-                className="rounded-2xl border border-slate-100 bg-[#F8FAFC] p-3.5 dark:border-white/10 dark:bg-white/5"
-              >
-                <p className="text-xs font-medium text-[#0F172A] dark:text-white">{item.day}</p>
-                <span
-                  className={`mt-2 inline-block rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
-                    item.status === "Present"
-                      ? "bg-[#D1F2DB] text-[#065F46]"
-                      : item.status === "Absence reported"
-                      ? "bg-rose-100 text-rose-700"
-                      : item.status === "Not marked"
-                      ? "bg-[#FCEFC7] text-[#92400E]"
-                      : "bg-slate-200/70 text-slate-600"
-                  }`}
+            <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1 rounded-full border border-slate-100 bg-[#F8FAFC] p-1 dark:border-white/10 dark:bg-white/5">
+                <button
+                  type="button"
+                  disabled={monthIdx === 0}
+                  onClick={() => {
+                    setMonthIdx((i) => Math.max(0, i - 1));
+                    setSelectedCalDay(1);
+                  }}
+                  aria-label="Previous month"
+                  className="flex h-7 w-7 items-center justify-center rounded-full text-[#475569] transition hover:bg-white disabled:opacity-35 dark:text-slate-300 dark:hover:bg-white/10"
                 >
-                  {item.status}
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                </button>
+                <span className="min-w-[112px] text-center text-xs font-medium text-[#0F172A] dark:text-white">
+                  {activeMonth.label}
                 </span>
+                <button
+                  type="button"
+                  disabled={monthIdx === ATTENDANCE_MONTHS.length - 1}
+                  onClick={() => {
+                    setMonthIdx((i) => Math.min(ATTENDANCE_MONTHS.length - 1, i + 1));
+                    setSelectedCalDay(1);
+                  }}
+                  aria-label="Next month"
+                  className="flex h-7 w-7 items-center justify-center rounded-full text-[#475569] transition hover:bg-white disabled:opacity-35 dark:text-slate-300 dark:hover:bg-white/10"
+                >
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
               </div>
-            ))}
+            </div>
           </div>
-        </div>
 
-        <div className={`${CARD_SHELL} classio-scroll min-h-0 overflow-y-auto lg:col-span-5`}>
-          <h3 className="text-[16px] font-medium text-[#0F172A] dark:text-white">Absence Reports</h3>
-          <p className="mt-0.5 text-xs text-[#94A3B8] dark:text-slate-400">
-            Submitted notes appear directly in Mr. Rohan Verma&apos;s register
-          </p>
-          <div className="mt-4 space-y-2.5">
-            {state.absenceReports.length === 0 ? (
-              <p className="rounded-2xl bg-slate-50 p-4 text-sm text-[#64748B] dark:bg-white/5 dark:text-slate-400">
-                No absences reported this week.
+          {/* Summary KPI chips & Legend */}
+          <div className="mt-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-medium text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200">
+                <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                {presentCount} Present
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-100 px-3 py-1 text-xs font-medium text-rose-800 dark:bg-rose-500/20 dark:text-rose-200">
+                <span className="h-2 w-2 rounded-full bg-rose-500" />
+                {absentCount} Absent
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#DFD9FC] px-3 py-1 text-xs font-medium text-[#312E81] dark:bg-indigo-500/20 dark:text-indigo-200">
+                {attendanceRate}% Rate
+              </span>
+            </div>
+
+            <div className="flex items-center gap-3 text-[11px] text-[#64748B] dark:text-slate-400">
+              <span className="flex items-center gap-1">
+                <span className="h-2.5 w-2.5 rounded-sm bg-emerald-500" /> Present
+              </span>
+              <span className="flex items-center gap-1">
+                <span className="h-2.5 w-2.5 rounded-sm bg-rose-400" /> Absent
+              </span>
+              <span className="flex items-center gap-1">
+                <span className="h-2.5 w-2.5 rounded-sm bg-amber-400" /> Pending
+              </span>
+            </div>
+          </div>
+
+          {/* 7-Column Calendar Grid */}
+          <div className="classio-scroll mt-4 min-h-0 flex-1 overflow-y-auto pr-1">
+            <div className="grid grid-cols-7 gap-2 text-center">
+              {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
+                <div
+                  key={d}
+                  className="pb-1 text-[11px] font-medium uppercase tracking-wider text-[#94A3B8] dark:text-slate-500"
+                >
+                  {d}
+                </div>
+              ))}
+
+              {Array.from({ length: activeMonth.startWeekday }).map((_, idx) => (
+                <div key={`empty-${idx}`} />
+              ))}
+
+              {allDays.map((day) => {
+                const status = getDayStatus(day);
+                const isToday = isNov && day === 25;
+                const isSelected = selectedDayNum === day;
+
+                const statusStyles =
+                  status === "present"
+                    ? "border-emerald-200 bg-[#DCFCE7] text-[#166534] hover:bg-[#BBF7D0] dark:border-emerald-500/35 dark:bg-emerald-500/20 dark:text-emerald-200 dark:hover:bg-emerald-500/30"
+                    : status === "absent"
+                    ? "border-rose-200 bg-rose-100 text-rose-800 hover:bg-rose-200/80 dark:border-rose-500/35 dark:bg-rose-500/20 dark:text-rose-200"
+                    : status === "pending"
+                    ? "border-amber-300 bg-[#FEF3C7] text-[#92400E] hover:bg-amber-200/70 dark:border-amber-400/40 dark:bg-amber-500/20 dark:text-amber-200"
+                    : status === "weekend"
+                    ? "border-transparent bg-slate-50/70 text-slate-400 dark:bg-white/[0.02] dark:text-slate-600"
+                    : "border-slate-100 bg-[#FAFBFD] text-slate-400 dark:border-white/5 dark:bg-white/[0.03] dark:text-slate-500";
+
+                return (
+                  <button
+                    key={day}
+                    type="button"
+                    onClick={() => setSelectedCalDay(day)}
+                    className={`relative flex h-12 flex-col items-center justify-center rounded-2xl border text-xs font-medium transition-all duration-200 hover:-translate-y-0.5 active:scale-95 ${statusStyles} ${
+                      isSelected ? "ring-2 ring-[#18181B] ring-offset-1 dark:ring-indigo-400 dark:ring-offset-[#161528]" : ""
+                    }`}
+                  >
+                    <span className="tabular-nums">{day}</span>
+                    {status === "present" && (
+                      <span className="mt-0.5 h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-300" />
+                    )}
+                    {status === "absent" && (
+                      <span className="mt-0.5 h-1.5 w-1.5 rounded-full bg-rose-500 dark:bg-rose-300" />
+                    )}
+                    {status === "pending" && (
+                      <span className="mt-0.5 h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />
+                    )}
+                    {isToday && (
+                      <span className="absolute top-1 right-1.5 text-[8.5px] font-bold uppercase opacity-75">
+                        Today
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Selected Day Details Bar */}
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-[#FAFBFD] px-4 py-3 dark:border-white/10 dark:bg-white/[0.04]">
+              <div>
+                <p className="text-xs font-medium text-[#0F172A] dark:text-white">
+                  {selectedDayNum} {activeMonth.label}
+                </p>
+                <p className="mt-0.5 text-[11.5px] text-[#64748B] dark:text-slate-400">
+                  {selectedStatus === "present"
+                    ? "Present · Marked in Class 4A morning register"
+                    : selectedStatus === "absent"
+                    ? "Absent · Excused family report submitted"
+                    : selectedStatus === "pending"
+                    ? "Today · Morning attendance not marked yet"
+                    : selectedStatus === "weekend"
+                    ? "Weekend · No classes scheduled"
+                    : "Upcoming school day"}
+                </p>
+              </div>
+              {isNov && selectedDayNum === 25 && selectedStatus === "pending" && (
+                <button
+                  type="button"
+                  onClick={onMarkPresent}
+                  className="rounded-full bg-emerald-600 px-3.5 py-1.5 text-xs font-medium text-white transition hover:bg-emerald-700"
+                >
+                  Mark Present
+                </button>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* Right: Quick Mark + Absence Reports */}
+        <section className={`${CARD_SHELL} flex min-h-0 flex-col overflow-hidden lg:col-span-5`}>
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-[18px] font-medium text-[#0F172A] dark:text-white">
+                Today & Absence Reports
+              </h3>
+              <p className="mt-0.5 text-xs text-[#94A3B8] dark:text-slate-400">
+                Updates appear in Mr. Rohan Verma&apos;s register
               </p>
+            </div>
+          </div>
+
+          <div className="mt-4 flex shrink-0 gap-2">
+            <button
+              type="button"
+              onClick={onMarkPresent}
+              className="flex-1 rounded-full bg-emerald-600 px-4 py-2.5 text-xs font-medium text-white transition hover:bg-emerald-700 active:scale-95"
+            >
+              Mark Today Present
+            </button>
+            <button
+              type="button"
+              onClick={onOpenAttendanceModal}
+              className="flex-1 rounded-full bg-[#18181B] px-4 py-2.5 text-xs font-medium text-white transition hover:bg-slate-800 active:scale-95 dark:bg-white dark:text-[#18181B]"
+            >
+              Report Absence
+            </button>
+          </div>
+
+          <div className="classio-scroll mt-4 min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1">
+            {state.absenceReports.length === 0 ? (
+              <div className="rounded-2xl border border-slate-100 bg-[#FAFBFD] p-4 text-sm text-[#64748B] dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-400">
+                No absences reported this week. Previous absence: 18 Nov 2026 (Medical appointment · Acknowledged).
+              </div>
             ) : (
               state.absenceReports.map((rep) => (
                 <div
                   key={rep.id}
-                  className="rounded-2xl border border-slate-100 bg-[#FFF7F7] p-3.5 dark:border-white/10 dark:bg-rose-950/20"
+                  className="rounded-2xl border border-rose-100 bg-[#FFF7F7] p-3.5 dark:border-rose-500/25 dark:bg-rose-500/10"
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-medium text-[#0F172A] dark:text-white">{rep.reason}</span>
-                    <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-medium text-amber-800">
+                    <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-500/20 dark:text-amber-200">
                       {rep.status}
                     </span>
                   </div>
@@ -587,7 +777,7 @@ export function RailSectionView({
               ))
             )}
           </div>
-        </div>
+        </section>
       </div>
     );
   }

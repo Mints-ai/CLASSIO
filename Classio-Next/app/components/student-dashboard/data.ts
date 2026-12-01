@@ -436,8 +436,8 @@ export const ANNOUNCEMENTS: AnnouncementItem[] = [
     tag: "Discussion",
     category: "discussion",
     iconKey: "book",
-    iconBg: "bg-[#E4DFFC]",
-    iconColor: "text-[#4338CA]",
+    iconBg: "bg-[#E4DFFC] dark:bg-indigo-500/20",
+    iconColor: "text-[#4338CA] dark:text-indigo-200",
     actionType: "reading_group",
   },
   {
@@ -447,8 +447,8 @@ export const ANNOUNCEMENTS: AnnouncementItem[] = [
     tag: "Mark now",
     category: "action",
     iconKey: "attendance",
-    iconBg: "bg-[#FEF3C7]",
-    iconColor: "text-[#B45309]",
+    iconBg: "bg-[#FEF3C7] dark:bg-amber-500/20",
+    iconColor: "text-[#B45309] dark:text-amber-200",
     actionType: "mark_attendance",
   },
   {
@@ -458,8 +458,8 @@ export const ANNOUNCEMENTS: AnnouncementItem[] = [
     tag: "Message",
     category: "action",
     iconKey: "message",
-    iconBg: "bg-[#DCF0FA]",
-    iconColor: "text-[#0369A1]",
+    iconBg: "bg-[#DCF0FA] dark:bg-sky-500/20",
+    iconColor: "text-[#0369A1] dark:text-sky-200",
     actionType: "message_teacher",
   },
   {
@@ -469,8 +469,8 @@ export const ANNOUNCEMENTS: AnnouncementItem[] = [
     tag: "Notice",
     category: "notice",
     iconKey: "notice",
-    iconBg: "bg-[#DCF4E6]",
-    iconColor: "text-[#047857]",
+    iconBg: "bg-[#DCF4E6] dark:bg-emerald-500/20",
+    iconColor: "text-[#047857] dark:text-emerald-200",
     actionType: "events_notice",
   },
 ];

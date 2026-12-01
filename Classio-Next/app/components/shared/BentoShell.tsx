@@ -1,6 +1,15 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
+import { flushSync } from "react-dom";
 import {
   Bell,
   BookOpen,
@@ -57,7 +66,7 @@ export function SharedModalBackdrop({
       }}
     >
       <div
-        className={`relative flex max-h-[90vh] flex-col overflow-hidden rounded-[28px] border border-white/80 bg-white shadow-[0_24px_64px_-12px_rgba(15,23,42,0.24)] dark:border-white/10 dark:bg-[#181A2A] ${
+        className={`relative flex max-h-[90vh] flex-col overflow-hidden rounded-[28px] border border-white/80 bg-white shadow-[0_24px_64px_-12px_rgba(15,23,42,0.24)] dark:border-white/[0.08] dark:bg-[#17162B] ${
           drawer
             ? "animate-drawer-in ml-auto h-full max-h-[92vh] w-full max-w-lg"
             : "animate-pop-in w-full max-w-lg"
@@ -83,22 +92,11 @@ export function SharedModalBackdrop({
   );
 }
 
-const THEME_GRADIENTS: Record<
-  "student" | "teacher" | "management",
-  { light: string; dark: string }
-> = {
-  student: {
-    light: "linear-gradient(135deg, #F4F1FF 0%, #ECE6FE 50%, #E3DCFE 100%)",
-    dark: "linear-gradient(135deg, #100E1B 0%, #19142C 55%, #141226 100%)",
-  },
-  teacher: {
-    light: "linear-gradient(135deg, #F4F1FF 0%, #ECE6FE 50%, #E3DCFE 100%)",
-    dark: "linear-gradient(135deg, #100E1B 0%, #19142C 55%, #141226 100%)",
-  },
-  management: {
-    light: "linear-gradient(135deg, #F4F1FF 0%, #ECE6FE 50%, #E3DCFE 100%)",
-    dark: "linear-gradient(135deg, #100E1B 0%, #19142C 55%, #141226 100%)",
-  },
+const LAVENDER_CANVAS = {
+  light:
+    "linear-gradient(135deg, rgba(255,255,255,0.35), rgba(255,255,255,0.35)), linear-gradient(135deg, #F4F1FF 0%, #ECE6FE 50%, #E3DCFE 100%)",
+  dark:
+    "linear-gradient(135deg, rgba(13,11,24,0.58), rgba(13,11,24,0.58)), radial-gradient(circle at 12% 14%, rgba(124, 92, 255, 0.18), transparent 44%), radial-gradient(circle at 86% 85%, rgba(99, 102, 241, 0.15), transparent 46%), linear-gradient(135deg, #090812 0%, #110E22 52%, #0B0C18 100%)",
 };
 
 export function BentoShell<TView extends string>({
@@ -153,6 +151,7 @@ export function BentoShell<TView extends string>({
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [isThemeMorphing, setIsThemeMorphing] = useState(false);
+  const [rippleWave, setRippleWave] = useState<{ x: number; y: number; size: number; dark: boolean; key: number } | null>(null);
 
   // Sliding pill measurement for center top navbar
   const navRef = useRef<HTMLElement | null>(null);
@@ -164,31 +163,100 @@ export function BentoShell<TView extends string>({
   });
 
   useLayoutEffect(() => {
+    let rafId = 0;
     const updatePill = () => {
       const btn = tabRefs.current[activeView];
-      const nav = navRef.current;
-      if (!btn || !nav) {
+      if (!btn || !navRef.current) {
         setPillStyle((prev) => (prev.visible ? { ...prev, visible: false } : prev));
         return;
       }
-      setPillStyle({
-        left: btn.offsetLeft,
-        width: btn.offsetWidth,
-        visible: true,
-      });
+      const nextLeft = btn.offsetLeft;
+      const nextWidth = btn.offsetWidth;
+      setPillStyle((prev) =>
+        prev.left === nextLeft && prev.width === nextWidth && prev.visible
+          ? prev
+          : { left: nextLeft, width: nextWidth, visible: true }
+      );
+    };
+
+    const scheduleUpdate = () => {
+      window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(updatePill);
     };
 
     updatePill();
-    window.addEventListener("resize", updatePill);
-    return () => window.removeEventListener("resize", updatePill);
+    const observer =
+      typeof ResizeObserver !== "undefined" && navRef.current
+        ? new ResizeObserver(scheduleUpdate)
+        : null;
+    if (observer && navRef.current) observer.observe(navRef.current);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      observer?.disconnect();
+    };
   }, [activeView, topTabs]);
 
-  // Trigger smooth 550ms color/surface morph on Light <-> Dark switch
-  const triggerThemeChange = (nextDark: boolean) => {
+  // Circular ripple reveal from clicked Sun/Moon button on Light <-> Dark switch
+  const triggerThemeChange = (nextDark: boolean, event: MouseEvent<HTMLButtonElement>) => {
     if (nextDark === darkMode) return;
+
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    const maxRadius = Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y)
+    );
+
+    setRippleWave({ x, y, size: (maxRadius * 2) / 120, dark: nextDark, key: Date.now() });
+
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const startViewTransition = (
+      document as Document & {
+        startViewTransition?: (cb: () => void) => { ready: Promise<void> };
+      }
+    ).startViewTransition?.bind(document);
+
+    if (startViewTransition && !prefersReduced) {
+      const transition = startViewTransition(() => {
+        flushSync(() => {
+          onToggleDarkMode(nextDark);
+        });
+      });
+
+      transition.ready
+        .then(() => {
+          document.documentElement.animate(
+            {
+              clipPath: [
+                `circle(0px at ${x}px ${y}px)`,
+                `circle(${maxRadius}px at ${x}px ${y}px)`,
+              ],
+            },
+            {
+              duration: 620,
+              easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+              pseudoElement: "::view-transition-new(root)",
+            }
+          );
+        })
+        .catch(() => {});
+      return;
+    }
+
     setIsThemeMorphing(true);
     onToggleDarkMode(nextDark);
   };
+
+  useEffect(() => {
+    if (!rippleWave) return;
+    const timer = window.setTimeout(() => setRippleWave(null), 700);
+    return () => window.clearTimeout(timer);
+  }, [rippleWave]);
 
   useEffect(() => {
     if (!isThemeMorphing) return;
@@ -197,45 +265,27 @@ export function BentoShell<TView extends string>({
   }, [isThemeMorphing]);
 
   const activeRailIndex = railItems.findIndex((item) => item.id === activeView);
-  const rolePalette = THEME_GRADIENTS[currentRole];
 
   return (
     <div className={`${darkMode ? "dark" : ""} ${isThemeMorphing ? "theme-morphing" : ""}`}>
-      <div className="relative flex min-h-screen w-full lg:h-screen lg:overflow-hidden">
-        {/* Dual cross-fading Lavender gradient canvas layers */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-0 transition-opacity duration-500 ease-in-out"
-          style={{
-            background: rolePalette.light,
-            opacity: darkMode ? 0 : 1,
-          }}
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-0 transition-opacity duration-500 ease-in-out"
-          style={{
-            background: rolePalette.dark,
-            opacity: darkMode ? 1 : 0,
-          }}
-        />
-
-        {/* Full-bleed edge-to-edge workspace with zero outer gap */}
-        <div className="relative z-10 flex w-full flex-1 flex-col bg-white/35 px-4 py-4 sm:px-7 sm:py-5 backdrop-blur-xl transition-colors duration-500 lg:h-full lg:overflow-hidden dark:bg-white/[0.02]">
+      <div
+        className="relative flex min-h-screen w-full transition-[background] duration-500 lg:h-screen lg:overflow-hidden"
+        style={{ background: darkMode ? LAVENDER_CANVAS.dark : LAVENDER_CANVAS.light }}
+      >
+        {/* Full-bleed edge-to-edge workspace with zero outer gap and zero full-screen blur texture overhead */}
+        <div className="relative z-10 flex w-full flex-1 flex-col px-4 py-4 sm:px-7 sm:py-5 lg:h-full lg:overflow-hidden">
           {/* TOP NAVIGATION BAR */}
           <header className="animate-fade-up relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-3">
             <button
               type="button"
               onClick={() => onSelectView(topTabs[0].id)}
-              className="group flex items-center gap-5 text-left"
+              className="group flex items-center gap-3 text-left"
               title="classio. · Sunrise Public School"
             >
-              <span className="flex w-11 shrink-0 items-center justify-center">
-                <span className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-[#18181B] text-white shadow-sm transition-all duration-300 group-hover:scale-105 group-hover:-rotate-3 group-active:scale-95 dark:bg-white dark:text-[#18181B]">
-                  <BookOpen className="h-4.5 w-4.5 stroke-[2]" />
-                </span>
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-[#18181B] text-white shadow-sm transition-all duration-300 group-hover:scale-105 group-hover:-rotate-3 group-active:scale-95 dark:bg-white dark:text-[#18181B]">
+                <BookOpen className="h-5 w-5 stroke-[2]" />
               </span>
-              <span className="-ml-2.5 text-[19px] font-semibold tracking-[-0.02em] text-[#0F172A] transition-colors duration-500 dark:text-white">
+              <span className="text-[19px] font-semibold tracking-[-0.02em] text-[#0F172A] transition-colors duration-500 dark:text-white">
                 classio<span className="text-indigo-500">.</span>
               </span>
             </button>
@@ -244,7 +294,7 @@ export function BentoShell<TView extends string>({
             <nav
               ref={navRef}
               aria-label="Primary navigation"
-              className="relative order-3 flex w-full items-center justify-start gap-1 overflow-x-auto rounded-full bg-white p-1.5 shadow-[0_6px_20px_rgba(30,27,75,0.04)] transition-colors duration-500 md:order-2 md:w-auto dark:border dark:border-white/10 dark:bg-[#181A2A]"
+              className="relative order-3 flex w-full items-center justify-start gap-1 overflow-x-auto rounded-full bg-white p-1.5 shadow-[0_6px_20px_rgba(30,27,75,0.04)] transition-colors duration-500 md:order-2 md:w-auto dark:border dark:border-white/[0.08] dark:bg-[#161528]"
             >
               {/* Sliding active background pill */}
               <span
@@ -280,7 +330,7 @@ export function BentoShell<TView extends string>({
             </nav>
 
             {/* Right unified white capsule pill */}
-            <div className="order-2 relative flex items-center gap-2 rounded-full bg-white py-1.5 pr-1.5 pl-3 shadow-[0_6px_20px_rgba(30,27,75,0.04)] transition-colors duration-500 md:order-3 dark:border dark:border-white/10 dark:bg-[#181A2A]">
+            <div className="order-2 relative flex items-center gap-2 rounded-full bg-white py-1.5 pr-1.5 pl-3 shadow-[0_6px_20px_rgba(30,27,75,0.04)] transition-colors duration-500 md:order-3 dark:border dark:border-white/[0.08] dark:bg-[#161528]">
               {onOpenSearch && (
                 <button
                   type="button"
@@ -327,7 +377,7 @@ export function BentoShell<TView extends string>({
               </button>
 
               {notificationsOpen && (
-                <div className="animate-pop-in absolute top-13 right-0 z-50 w-72 rounded-[22px] border border-slate-100 bg-white p-3.5 shadow-xl dark:border-white/10 dark:bg-[#1F2235]">
+                <div className="animate-pop-in absolute top-13 right-0 z-50 w-72 rounded-[22px] border border-slate-100 bg-white p-3.5 shadow-xl dark:border-white/[0.08] dark:bg-[#1C1A32]">
                   <div className="flex items-center justify-between">
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
                       Notifications
@@ -360,7 +410,7 @@ export function BentoShell<TView extends string>({
               )}
 
               {profileOpen && (
-                <div className="animate-pop-in absolute top-13 right-0 z-50 w-64 rounded-[22px] border border-slate-100 bg-white p-3.5 shadow-xl dark:border-white/10 dark:bg-[#1F2235]">
+                <div className="animate-pop-in absolute top-13 right-0 z-50 w-64 rounded-[22px] border border-slate-100 bg-white p-3.5 shadow-xl dark:border-white/[0.08] dark:bg-[#1C1A32]">
                   <p className="text-sm font-semibold text-[#0F172A] dark:text-white">{profileName}</p>
                   <p className="text-xs text-[#64748B] dark:text-slate-400">{profileSubtitle}</p>
                   <p className="mt-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-300">
@@ -407,16 +457,18 @@ export function BentoShell<TView extends string>({
                         setProfileOpen(false);
                         onResetDemo();
                       }}
-                      className="flex-1 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-[#0F172A] transition hover:bg-slate-200 dark:bg-white/10 dark:text-white"
+                      className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-[#0F172A] transition hover:bg-slate-200 dark:bg-white/10 dark:text-white"
                     >
+                      <RotateCcw className="h-3.5 w-3.5" />
                       Reset demo
                     </button>
                     {onLogout && (
                       <button
                         type="button"
                         onClick={onLogout}
-                        className="flex-1 rounded-full bg-[#18181B] px-3 py-1.5 text-xs font-medium text-white transition hover:bg-slate-800 dark:bg-white dark:text-[#18181B]"
+                        className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#18181B] px-3 py-1.5 text-xs font-medium text-white transition hover:bg-slate-800 dark:bg-white dark:text-[#18181B]"
                       >
+                        <LogOut className="h-3.5 w-3.5" />
                         Sign out
                       </button>
                     )}
@@ -426,33 +478,37 @@ export function BentoShell<TView extends string>({
             </div>
           </header>
 
-          {/* PAGE HEADER */}
-          <div className="mt-4 flex shrink-0 flex-wrap items-end justify-between gap-4 md:pl-[64px]">
-            <div key={activeView} className="animate-fade-up">
-              <h1 className="text-[32px] sm:text-[36px] font-medium leading-[1.12] tracking-[-0.03em] text-[#0F172A] transition-colors duration-500 dark:text-white">
-                {pageTitle}
-              </h1>
-              <p className="mt-1 text-[12.5px] font-normal text-[#64748B] transition-colors duration-500 dark:text-slate-400">
-                {pageSubtitle}
-              </p>
+          {/* WORKSPACE GRID: Full-height 44px Left Rail + Right Content Column (Page Header + Main) */}
+          <div className="mt-4 flex min-h-0 flex-1 flex-col gap-4 md:grid md:grid-cols-[44px_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)] md:gap-x-5 md:gap-y-4">
+            {/* PAGE HEADER */}
+            <div className="flex shrink-0 flex-wrap items-end justify-between gap-4 md:col-start-2 md:row-start-1">
+              <div key={activeView} className="animate-fade-up">
+                <h1 className="text-[32px] sm:text-[36px] font-medium leading-[1.12] tracking-[-0.03em] text-[#0F172A] transition-colors duration-500 dark:text-white">
+                  {pageTitle}
+                </h1>
+                <p className="mt-1 text-[12.5px] font-normal text-[#64748B] transition-colors duration-500 dark:text-slate-400">
+                  {pageSubtitle}
+                </p>
+              </div>
+              {headerActions && <div className="flex flex-wrap items-center gap-2">{headerActions}</div>}
             </div>
-            {headerActions && <div className="flex flex-wrap items-center gap-2">{headerActions}</div>}
-          </div>
 
-          {/* BODY: Left Floating Rail (z-40 so tooltips float cleanly above main cards!) + Main Workspace */}
-          <div className="mt-4 flex min-h-0 flex-1 flex-col gap-5 md:flex-row md:items-stretch">
+            {/* LEFT FLOATING RAIL: brand above -> centered tool pill -> bottom utility pill */}
             <aside
               aria-label="Secondary portal tools"
-              className="relative z-40 flex shrink-0 flex-row items-center justify-between gap-3 md:w-11 md:flex-col md:pb-10"
+              className="relative z-40 flex shrink-0 flex-row items-center justify-between gap-3 md:col-start-1 md:row-span-2 md:row-start-1 md:w-11 md:flex-col md:items-center md:justify-between md:pb-10"
             >
-              {/* Top rail pill with sliding active indicator on desktop */}
-              <div className="relative flex flex-row items-center gap-1.5 overflow-x-auto rounded-full bg-white p-1.5 shadow-[0_8px_24px_rgba(30,27,75,0.05)] transition-colors duration-500 md:w-11 md:flex-col md:overflow-visible dark:border dark:border-white/10 dark:bg-[#181A2A]">
+              {/* Invisible top anchor so justify-between centers the middle pill evenly between top brand and bottom toggle */}
+              <span aria-hidden="true" className="hidden md:block md:h-0" />
+
+              {/* Center tool pill: 1px border + 4px padding + 34px circle = 44px exact */}
+              <div className="relative flex flex-row items-center gap-1.5 overflow-x-auto rounded-full border border-white/95 bg-white p-[4px] shadow-[0_8px_24px_rgba(30,27,75,0.05)] transition-colors duration-500 md:w-11 md:flex-col md:gap-2.5 md:overflow-visible dark:border-white/[0.08] dark:bg-[#161528]">
                 {activeRailIndex >= 0 && (
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute top-1.5 left-1.5 hidden h-8 w-8 rounded-full bg-[#18181B] shadow-xs transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] md:block dark:bg-white"
+                    className="pointer-events-none absolute top-[4px] left-[4px] hidden h-[34px] w-[34px] rounded-full bg-[#18181B] shadow-[0_6px_14px_rgba(15,23,42,0.22)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] md:block dark:bg-white dark:shadow-[0_6px_14px_rgba(0,0,0,0.45)]"
                     style={{
-                      transform: `translateY(${activeRailIndex * 38}px)`,
+                      transform: `translateY(${activeRailIndex * 44}px)`,
                     }}
                   />
                 )}
@@ -466,14 +522,14 @@ export function BentoShell<TView extends string>({
                       type="button"
                       onClick={() => onSelectView(item.id)}
                       aria-label={item.label}
-                      className={`group relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-all duration-200 active:scale-90 ${
+                      className={`group relative z-10 flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full transition-all duration-200 active:scale-90 ${
                         active
                           ? "bg-[#18181B] text-white md:bg-transparent dark:bg-white dark:text-[#18181B] md:dark:bg-transparent"
                           : "text-[#64748B] hover:scale-105 hover:bg-slate-100 hover:text-[#0F172A] dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white"
                       }`}
                     >
-                      <Icon className="h-4 w-4 stroke-[1.8]" />
-                      <span className="pointer-events-none absolute left-13 z-50 hidden whitespace-nowrap rounded-full bg-[#18181B] px-3 py-1.5 text-[11px] font-medium text-white opacity-0 shadow-lg transition-all duration-200 group-hover:translate-x-0.5 group-hover:opacity-100 md:block dark:bg-white dark:text-[#18181B]">
+                      <Icon className="h-[17px] w-[17px] stroke-[1.75]" />
+                      <span className="pointer-events-none absolute left-12 z-50 hidden whitespace-nowrap rounded-full bg-[#18181B] px-3 py-1.5 text-[11px] font-medium text-white opacity-0 shadow-lg transition-all duration-200 group-hover:translate-x-0.5 group-hover:opacity-100 md:block dark:bg-white dark:text-[#18181B]">
                         {item.label}
                       </span>
                     </button>
@@ -481,44 +537,43 @@ export function BentoShell<TView extends string>({
                 })}
               </div>
 
-              {/* Bottom utility pill with animated sliding Sun/Moon indicator */}
-              <div className="relative flex flex-row items-center gap-1.5 rounded-full bg-white p-1.5 shadow-[0_8px_24px_rgba(30,27,75,0.05)] transition-colors duration-500 md:mt-auto md:w-11 md:flex-col dark:border dark:border-white/10 dark:bg-[#181A2A]">
-                {/* Sliding Sun/Moon highlight circle on desktop */}
+              {/* Bottom utility pill (Sun, Moon, Reset demo, Sign out): 1px border + 4px padding + 34px circle = 44px exact */}
+              <div className="relative flex shrink-0 flex-row items-center gap-1.5 rounded-full border border-white/95 bg-white p-[4px] shadow-[0_8px_24px_rgba(30,27,75,0.05)] transition-colors duration-500 md:w-11 md:flex-col md:gap-2 dark:border-white/[0.08] dark:bg-[#161528]">
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute top-1.5 left-1.5 hidden h-8 w-8 rounded-full bg-[#18181B] shadow-xs transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] md:block dark:bg-white"
+                  className="pointer-events-none absolute top-[4px] left-[4px] hidden h-[34px] w-[34px] rounded-full bg-[#18181B] shadow-[0_6px_14px_rgba(15,23,42,0.22)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] md:block dark:bg-white dark:shadow-[0_6px_14px_rgba(0,0,0,0.45)]"
                   style={{
-                    transform: `translateY(${darkMode ? 38 : 0}px)`,
+                    transform: `translateY(${darkMode ? 42 : 0}px)`,
                   }}
                 />
 
                 <button
                   type="button"
-                  onClick={() => triggerThemeChange(false)}
+                  onClick={(e) => triggerThemeChange(false, e)}
                   aria-label="Light mode"
-                  className={`group relative z-10 flex h-8 w-8 items-center justify-center rounded-full transition-all duration-300 active:scale-90 ${
+                  className={`group relative z-10 flex h-[34px] w-[34px] items-center justify-center rounded-full transition-all duration-300 active:scale-90 ${
                     !darkMode
                       ? "bg-[#18181B] text-white md:bg-transparent rotate-0"
                       : "text-[#64748B] hover:bg-white/10 hover:text-white -rotate-45"
                   }`}
                 >
-                  <Sun className="h-4 w-4 stroke-[1.8]" />
-                  <span className="pointer-events-none absolute left-13 z-50 hidden whitespace-nowrap rounded-full bg-[#18181B] px-3 py-1.5 text-[11px] font-medium text-white opacity-0 shadow-lg transition-all duration-200 group-hover:translate-x-0.5 group-hover:opacity-100 md:block dark:bg-white dark:text-[#18181B]">
+                  <Sun className="h-[17px] w-[17px] stroke-[1.75]" />
+                  <span className="pointer-events-none absolute left-12 z-50 hidden whitespace-nowrap rounded-full bg-[#18181B] px-3 py-1.5 text-[11px] font-medium text-white opacity-0 shadow-lg transition-all duration-200 group-hover:translate-x-0.5 group-hover:opacity-100 md:block dark:bg-white dark:text-[#18181B]">
                     Light theme
                   </span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => triggerThemeChange(true)}
+                  onClick={(e) => triggerThemeChange(true, e)}
                   aria-label="Dark mode"
-                  className={`group relative z-10 flex h-8 w-8 items-center justify-center rounded-full transition-all duration-300 active:scale-90 ${
+                  className={`group relative z-10 flex h-[34px] w-[34px] items-center justify-center rounded-full transition-all duration-300 active:scale-90 ${
                     darkMode
                       ? "bg-white text-[#18181B] md:bg-transparent rotate-0"
                       : "text-[#64748B] hover:bg-slate-100 hover:text-[#0F172A] rotate-12"
                   }`}
                 >
-                  <Moon className="h-4 w-4 stroke-[1.8]" />
-                  <span className="pointer-events-none absolute left-13 z-50 hidden whitespace-nowrap rounded-full bg-[#18181B] px-3 py-1.5 text-[11px] font-medium text-white opacity-0 shadow-lg transition-all duration-200 group-hover:translate-x-0.5 group-hover:opacity-100 md:block dark:bg-white dark:text-[#18181B]">
+                  <Moon className="h-[17px] w-[17px] stroke-[1.75]" />
+                  <span className="pointer-events-none absolute left-12 z-50 hidden whitespace-nowrap rounded-full bg-[#18181B] px-3 py-1.5 text-[11px] font-medium text-white opacity-0 shadow-lg transition-all duration-200 group-hover:translate-x-0.5 group-hover:opacity-100 md:block dark:bg-white dark:text-[#18181B]">
                     Dark theme
                   </span>
                 </button>
@@ -529,10 +584,10 @@ export function BentoShell<TView extends string>({
                   type="button"
                   onClick={onResetDemo}
                   aria-label="Reset demo"
-                  className="group relative flex h-8 w-8 items-center justify-center rounded-full text-[#64748B] transition-all duration-200 hover:rotate-[-35deg] hover:bg-slate-100 hover:text-[#0F172A] active:scale-90 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white"
+                  className="group relative flex h-[34px] w-[34px] items-center justify-center rounded-full text-[#64748B] transition-all duration-200 hover:rotate-[-35deg] hover:bg-slate-100 hover:text-[#0F172A] active:scale-90 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white"
                 >
-                  <RotateCcw className="h-3.5 w-3.5 stroke-[1.8]" />
-                  <span className="pointer-events-none absolute left-13 z-50 hidden whitespace-nowrap rounded-full bg-[#18181B] px-3 py-1.5 text-[11px] font-medium text-white opacity-0 shadow-lg transition-all duration-200 group-hover:translate-x-0.5 group-hover:opacity-100 md:block dark:bg-white dark:text-[#18181B]">
+                  <RotateCcw className="h-[16px] w-[16px] stroke-[1.75]" />
+                  <span className="pointer-events-none absolute left-12 z-50 hidden whitespace-nowrap rounded-full bg-[#18181B] px-3 py-1.5 text-[11px] font-medium text-white opacity-0 shadow-lg transition-all duration-200 group-hover:translate-x-0.5 group-hover:opacity-100 md:block dark:bg-white dark:text-[#18181B]">
                     Reset demo
                   </span>
                 </button>
@@ -541,10 +596,10 @@ export function BentoShell<TView extends string>({
                     type="button"
                     onClick={onLogout}
                     aria-label="Sign out"
-                    className="group relative flex h-8 w-8 items-center justify-center rounded-full text-[#64748B] transition-all duration-200 hover:bg-rose-50 hover:text-rose-600 active:scale-90 dark:text-slate-400 dark:hover:bg-rose-500/15 dark:hover:text-rose-300"
+                    className="group relative flex h-[34px] w-[34px] items-center justify-center rounded-full text-[#64748B] transition-all duration-200 hover:bg-rose-50 hover:text-rose-600 active:scale-90 dark:text-slate-400 dark:hover:bg-rose-500/15 dark:hover:text-rose-300"
                   >
-                    <LogOut className="h-3.5 w-3.5 stroke-[1.8]" />
-                    <span className="pointer-events-none absolute left-13 z-50 hidden whitespace-nowrap rounded-full bg-[#18181B] px-3 py-1.5 text-[11px] font-medium text-white opacity-0 shadow-lg transition-all duration-200 group-hover:translate-x-0.5 group-hover:opacity-100 md:block dark:bg-white dark:text-[#18181B]">
+                    <LogOut className="h-[16px] w-[16px] stroke-[1.75]" />
+                    <span className="pointer-events-none absolute left-12 z-50 hidden whitespace-nowrap rounded-full bg-[#18181B] px-3 py-1.5 text-[11px] font-medium text-white opacity-0 shadow-lg transition-all duration-200 group-hover:translate-x-0.5 group-hover:opacity-100 md:block dark:bg-white dark:text-[#18181B]">
                       Sign out
                     </span>
                   </button>
@@ -553,13 +608,32 @@ export function BentoShell<TView extends string>({
             </aside>
 
             {/* MAIN WORKSPACE */}
-            <main className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+            <main className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden md:col-start-2 md:row-start-2">
               <div key={activeView} className="animate-tab-enter flex min-h-0 flex-1 flex-col">
                 {children}
               </div>
             </main>
           </div>
         </div>
+
+        {/* Compact GPU-scaled radial ripple ring accent */}
+        {rippleWave && (
+          <div
+            key={rippleWave.key}
+            aria-hidden="true"
+            className="animate-ripple-ring pointer-events-none fixed z-[9998] h-[120px] w-[120px] rounded-full border"
+            style={
+              {
+                left: rippleWave.x,
+                top: rippleWave.y,
+                "--ripple-scale": rippleWave.size,
+                borderColor: rippleWave.dark
+                  ? "rgba(139, 92, 246, 0.45)"
+                  : "rgba(167, 139, 250, 0.55)",
+              } as CSSProperties
+            }
+          />
+        )}
 
         {/* Toast confirmation */}
         {toast && (

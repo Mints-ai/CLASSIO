@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import {
   Award,
   BookOpen,
@@ -29,6 +29,12 @@ import {
   type RailNavItem,
 } from "../shared/BentoShell";
 import { CircularRing, type CircularRingItem } from "../shared/CircularRing";
+import { usePersistedDashboardState, useToastMessage } from "../shared/useDashboardMemory";
+
+const TIME_FORMATTER = new Intl.DateTimeFormat("en-IN", {
+  hour: "2-digit",
+  minute: "2-digit",
+});
 
 type TeacherView =
   | "today"
@@ -371,9 +377,11 @@ export default function TeacherDashboard({
   onSwitchRole?: (role: "student" | "teacher" | "management") => void;
 }) {
   const [activeView, setActiveView] = useState<TeacherView>("today");
-  const [darkMode, setDarkMode] = useState(false);
-  const [state, setState] = useState<TeacherState>(createInitialTeacherState);
-  const [hydrated, setHydrated] = useState(false);
+  const { state, setState, darkMode, setDarkMode } = usePersistedDashboardState<TeacherState>(
+    TEACHER_STORAGE_KEY,
+    createInitialTeacherState
+  );
+  const { toast, showToast } = useToastMessage();
   const [query, setQuery] = useState("");
   const [selectedDay, setSelectedDay] = useState("wed");
   const [selectedThreadId, setSelectedThreadId] = useState("anaya");
@@ -383,38 +391,6 @@ export default function TeacherDashboard({
   const [selectedMetricId, setSelectedMetricId] = useState("attendance");
   const [recapModalOpen, setRecapModalOpen] = useState(false);
   const [newMaterialTitle, setNewMaterialTitle] = useState("");
-  const [toast, setToast] = useState<string | null>(null);
-
-  useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(TEACHER_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Partial<TeacherState>;
-        setState((prev) => ({ ...prev, ...parsed }));
-      }
-      if (window.localStorage.getItem("classio-theme") === "dark") setDarkMode(true);
-    } catch {}
-    setHydrated(true);
-  }, []);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    try {
-      window.localStorage.setItem(TEACHER_STORAGE_KEY, JSON.stringify(state));
-    } catch {}
-  }, [state, hydrated]);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    try {
-      window.localStorage.setItem("classio-theme", darkMode ? "dark" : "light");
-    } catch {}
-  }, [darkMode, hydrated]);
-
-  const showToast = (msg: string) => {
-    setToast(msg);
-    window.setTimeout(() => setToast((c) => (c === msg ? null : c)), 3200);
-  };
 
   const todayLessons = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -425,61 +401,63 @@ export default function TeacherDashboard({
     );
   }, [query]);
 
-  const markedCount = state.register.filter((r) => r.status !== "Not marked").length;
-  const attendancePct = Math.round((markedCount / state.register.length) * 100);
-  const recapPct = state.recapStatus === "submitted" ? 100 : state.recapStatus === "draft" ? 75 : 40;
-
-  const pulseMetrics: CircularRingItem[] = [
-    {
-      id: "attendance",
-      label: "Register Marked",
-      subtitle: `${markedCount} of ${state.register.length} pupils`,
-      percent: attendancePct,
-      delta: markedCount === state.register.length ? "All marked" : "1 pending",
-      stroke: "#10B981",
-      track: "#E2F7EC",
-      badgeBg: "bg-[#D1F2DB]",
-      badgeText: "text-[#065F46]",
-    },
-    {
-      id: "recap",
-      label: "Lesson Recap",
-      subtitle: "Class 4A · Fractions",
-      percent: recapPct,
-      delta:
-        state.recapStatus === "submitted"
-          ? "Sent for approval"
-          : state.recapStatus === "draft"
-          ? "Draft ready"
-          : "Ready to draft",
-      stroke: "#6366F1",
-      track: "#EAE8FE",
-      badgeBg: "bg-[#DCD6FC]",
-      badgeText: "text-[#312E81]",
-    },
-    {
-      id: "homework",
-      label: "Homework Rate",
-      subtitle: "Class 4A submissions",
-      percent: 78,
-      delta: "Worksheet active",
-      stroke: "#38BDF8",
-      track: "#E4F4FD",
-      badgeBg: "bg-[#D1EBFB]",
-      badgeText: "text-[#0C4A6E]",
-    },
-    {
-      id: "mastery",
-      label: "Class Mastery",
-      subtitle: "Term 2 average",
-      percent: 86,
-      delta: "+5% this week",
-      stroke: "#F472B6",
-      track: "#FDE7F3",
-      badgeBg: "bg-[#FCDCE9]",
-      badgeText: "text-[#831843]",
-    },
-  ];
+  const { markedCount, attendancePct, recapPct, pulseMetrics } = useMemo(() => {
+    const marked = state.register.filter((r) => r.status !== "Not marked").length;
+    const attPct = Math.round((marked / state.register.length) * 100);
+    const recPct = state.recapStatus === "submitted" ? 100 : state.recapStatus === "draft" ? 75 : 40;
+    const metrics: CircularRingItem[] = [
+      {
+        id: "attendance",
+        label: "Register Marked",
+        subtitle: `${marked} of ${state.register.length} pupils`,
+        percent: attPct,
+        delta: marked === state.register.length ? "All marked" : "1 pending",
+        stroke: "#10B981",
+        track: "#E2F7EC",
+        badgeBg: "bg-[#D1F2DB]",
+        badgeText: "text-[#065F46]",
+      },
+      {
+        id: "recap",
+        label: "Lesson Recap",
+        subtitle: "Class 4A · Fractions",
+        percent: recPct,
+        delta:
+          state.recapStatus === "submitted"
+            ? "Sent for approval"
+            : state.recapStatus === "draft"
+            ? "Draft ready"
+            : "Ready to draft",
+        stroke: "#6366F1",
+        track: "#EAE8FE",
+        badgeBg: "bg-[#DCD6FC]",
+        badgeText: "text-[#312E81]",
+      },
+      {
+        id: "homework",
+        label: "Homework Rate",
+        subtitle: "Class 4A submissions",
+        percent: 78,
+        delta: "Worksheet active",
+        stroke: "#38BDF8",
+        track: "#E4F4FD",
+        badgeBg: "bg-[#D1EBFB]",
+        badgeText: "text-[#0C4A6E]",
+      },
+      {
+        id: "mastery",
+        label: "Class Mastery",
+        subtitle: "Term 2 average",
+        percent: 86,
+        delta: "+5% this week",
+        stroke: "#F472B6",
+        track: "#FDE7F3",
+        badgeBg: "bg-[#FCDCE9]",
+        badgeText: "text-[#831843]",
+      },
+    ];
+    return { markedCount: marked, attendancePct: attPct, recapPct: recPct, pulseMetrics: metrics };
+  }, [state.register, state.recapStatus]);
 
   const markPupil = (id: string, status: PupilAttendance) => {
     setState((prev) => ({
@@ -525,9 +503,7 @@ export default function TeacherDashboard({
   };
 
   const sendParentReply = (threadId: string, text: string) => {
-    const now = new Intl.DateTimeFormat("en-IN", { hour: "2-digit", minute: "2-digit" }).format(
-      new Date()
-    );
+    const now = TIME_FORMATTER.format(new Date());
     setState((prev) => ({
       ...prev,
       threads: prev.threads.map((th) =>
@@ -624,14 +600,14 @@ export default function TeacherDashboard({
       id: "tn-1",
       title: "Anaya Nair register pending",
       description: "Wed, 25 Nov morning mark is not recorded yet.",
-      toneClass: "bg-[#FCEFC7]/80 text-[#78350F]",
+      toneClass: "bg-[#FCEFC7]/80 text-[#78350F] dark:bg-amber-500/15 dark:text-amber-200",
       onClick: () => setActiveView("attendance"),
     },
     {
       id: "tn-2",
       title: "New message from Priya Nair",
       description: "Question about Comparing Fractions Q3.",
-      toneClass: "bg-[#D5ECFA]/80 text-[#0C4A6E]",
+      toneClass: "bg-[#D5ECFA]/80 text-[#0C4A6E] dark:bg-sky-500/15 dark:text-sky-200",
       onClick: () => setActiveView("messages"),
     },
   ];
@@ -668,7 +644,7 @@ export default function TeacherDashboard({
             {/* TOP ROW: Classroom Spotlight + Twin Gauges */}
             <div className="grid shrink-0 grid-cols-1 items-stretch gap-5 lg:grid-cols-12">
               {/* Active Lesson Spotlight + Horizontal Timeline */}
-              <section className="animate-fade-up stagger-1 flex h-full flex-col justify-between rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-7 dark:border-white/10 dark:bg-[#181A2A]">
+              <section className="animate-fade-up stagger-1 flex h-full flex-col justify-between rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-7 dark:border-white/[0.08] dark:bg-[#161528]/95 dark:shadow-[0_18px_45px_-12px_rgba(0,0,0,0.6)]">
                 {(() => {
                   const activeSlot =
                     todayLessons.find((l) => l.id === spotlightId) || todayLessons[0] || TEACHING_SLOTS[1];
@@ -743,7 +719,7 @@ export default function TeacherDashboard({
               </section>
 
               {/* Right: Twin Classroom Gauges + Quick Tasks */}
-              <section className="animate-fade-up stagger-2 flex h-full flex-col justify-between rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-5 dark:border-white/10 dark:bg-[#181A2A]">
+              <section className="animate-fade-up stagger-2 flex h-full flex-col justify-between rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-5 dark:border-white/[0.08] dark:bg-[#161528]/95 dark:shadow-[0_18px_45px_-12px_rgba(0,0,0,0.6)]">
                 <div className="flex items-center justify-between">
                   <div>
                     <h2 className="text-[17px] font-medium tracking-[-0.02em] text-[#0F172A] dark:text-white">
@@ -778,7 +754,7 @@ export default function TeacherDashboard({
             {/* BOTTOM ROW: 7-Col Quick Register Board + 5-Col Inline Parent Inbox */}
             <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 lg:grid-cols-12">
               {/* Interactive Class Register Board */}
-              <section className="animate-fade-up stagger-3 flex min-h-0 flex-col overflow-hidden rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-7 dark:border-white/10 dark:bg-[#181A2A]">
+              <section className="animate-fade-up stagger-3 flex min-h-0 flex-col overflow-hidden rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-7 dark:border-white/[0.08] dark:bg-[#161528]/95 dark:shadow-[0_18px_45px_-12px_rgba(0,0,0,0.6)]">
                 <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 className="text-[18px] font-medium tracking-[-0.02em] text-[#0F172A] dark:text-white">
@@ -811,10 +787,10 @@ export default function TeacherDashboard({
                     .map((pupil) => (
                       <div
                         key={pupil.id}
-                        className="flex items-center justify-between gap-2 rounded-2xl border border-slate-100 bg-[#FAFBFD] p-3 transition hover:border-teal-200 hover:bg-white dark:border-white/10 dark:bg-white/[0.03]"
+                        className="flex items-center justify-between gap-2 rounded-2xl border border-slate-100 bg-[#FAFBFD] p-3 transition hover:border-indigo-200 hover:bg-white dark:border-white/[0.07] dark:bg-white/[0.04] dark:hover:border-indigo-400/30 dark:hover:bg-white/[0.06]"
                       >
                         <div className="flex min-w-0 items-center gap-2.5">
-                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#D1F2DB] text-[11px] font-semibold text-[#065F46]">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#D1F2DB] text-[11px] font-semibold text-[#065F46] dark:bg-emerald-500/20 dark:text-emerald-200">
                             {pupil.name
                               .split(" ")
                               .map((n) => n[0])
@@ -852,7 +828,7 @@ export default function TeacherDashboard({
               </section>
 
               {/* Right: Parent Quick Reply + Absence Queue */}
-              <section className="animate-fade-up stagger-4 flex min-h-0 flex-col justify-between overflow-hidden rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-5 dark:border-white/10 dark:bg-[#181A2A]">
+              <section className="animate-fade-up stagger-4 flex min-h-0 flex-col justify-between overflow-hidden rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-5 dark:border-white/[0.08] dark:bg-[#161528]/95 dark:shadow-[0_18px_45px_-12px_rgba(0,0,0,0.6)]">
                 <div className="flex shrink-0 items-center justify-between">
                   <div>
                     <h2 className="text-[18px] font-medium tracking-[-0.02em] text-[#0F172A] dark:text-white">
@@ -910,7 +886,7 @@ export default function TeacherDashboard({
                   {state.absenceReports.map((rep) => (
                     <div
                       key={rep.id}
-                      className="flex items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-[#FFFBEB] p-3.5 dark:border-white/10 dark:bg-amber-950/20"
+                      className="flex items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-[#FFFBEB] p-3.5 dark:border-amber-400/25 dark:bg-amber-500/12"
                     >
                       <div className="min-w-0">
                         <p className="truncate text-[13px] font-medium text-[#0F172A] dark:text-white">
@@ -925,8 +901,8 @@ export default function TeacherDashboard({
                         onClick={() => ackAbsence(rep.id)}
                         className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-medium transition active:scale-95 ${
                           rep.ack
-                            ? "bg-[#D1F2DB] text-[#065F46]"
-                            : "bg-[#18181B] text-white"
+                            ? "bg-[#D1F2DB] text-[#065F46] dark:bg-emerald-500/20 dark:text-emerald-200"
+                            : "bg-[#18181B] text-white dark:bg-white dark:text-[#18181B]"
                         }`}
                       >
                         {rep.ack ? "Acknowledged" : "Acknowledge"}

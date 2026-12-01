@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import {
   BookOpen,
   Calculator,
@@ -21,21 +22,7 @@ import {
   Trophy,
 } from "lucide-react";
 import { BentoShell, type NotificationItem, type RailNavItem, type NavTabItem } from "../shared/BentoShell";
-import {
-  HomeworkFullView,
-  LearningView,
-  ProgressFullView,
-  RailSectionView,
-  TimetableView,
-} from "./BentoViews";
-import {
-  AddStudyBlockModal,
-  AttendanceModal,
-  LearningMaterialDrawer,
-  MessageTeacherDrawer,
-  QuickSearchModal,
-  ReadingGroupModal,
-} from "./DrawersAndModals";
+import { usePersistedDashboardState, useToastMessage } from "../shared/useDashboardMemory";
 import { LearningProgressChart } from "./LearningProgressChart";
 import {
   ANNOUNCEMENTS,
@@ -54,7 +41,32 @@ import type {
   StudentDashboardState,
 } from "./types";
 
+const TimetableView = dynamic(() => import("./BentoViews").then((m) => m.TimetableView));
+const LearningView = dynamic(() => import("./BentoViews").then((m) => m.LearningView));
+const HomeworkFullView = dynamic(() => import("./BentoViews").then((m) => m.HomeworkFullView));
+const ProgressFullView = dynamic(() => import("./BentoViews").then((m) => m.ProgressFullView));
+const RailSectionView = dynamic(() => import("./BentoViews").then((m) => m.RailSectionView));
+
+const LearningMaterialDrawer = dynamic(() =>
+  import("./DrawersAndModals").then((m) => m.LearningMaterialDrawer)
+);
+const MessageTeacherDrawer = dynamic(() =>
+  import("./DrawersAndModals").then((m) => m.MessageTeacherDrawer)
+);
+const AttendanceModal = dynamic(() => import("./DrawersAndModals").then((m) => m.AttendanceModal));
+const ReadingGroupModal = dynamic(() =>
+  import("./DrawersAndModals").then((m) => m.ReadingGroupModal)
+);
+const QuickSearchModal = dynamic(() => import("./DrawersAndModals").then((m) => m.QuickSearchModal));
+const AddStudyBlockModal = dynamic(() =>
+  import("./DrawersAndModals").then((m) => m.AddStudyBlockModal)
+);
+
 const STORAGE_KEY = "classio-student-bento-v1";
+const TIME_FORMATTER = new Intl.DateTimeFormat("en-IN", {
+  hour: "2-digit",
+  minute: "2-digit",
+});
 
 const TOP_TABS: NavTabItem<ActiveView>[] = [
   { id: "today", label: "Today" },
@@ -122,9 +134,11 @@ export default function StudentDashboard({
   onSwitchRole?: (role: "student" | "teacher" | "management") => void;
 }) {
   const [activeView, setActiveView] = useState<ActiveView>("today");
-  const [darkMode, setDarkMode] = useState(false);
-  const [state, setState] = useState<StudentDashboardState>(createInitialDashboardState);
-  const [hydrated, setHydrated] = useState(false);
+  const { state, setState, darkMode, setDarkMode } = usePersistedDashboardState<StudentDashboardState>(
+    STORAGE_KEY,
+    createInitialDashboardState
+  );
+  const { toast, showToast } = useToastMessage();
 
   const [timetableQuery, setTimetableQuery] = useState("");
   const [progressRange, setProgressRange] = useState<ProgressRange>("weekly");
@@ -144,41 +158,6 @@ export default function StudentDashboard({
     open: false,
     teacherId: "rohan",
   });
-  const [toast, setToast] = useState<string | null>(null);
-
-  useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Partial<StudentDashboardState>;
-        setState((prev) => ({ ...prev, ...parsed }));
-      }
-      const savedTheme = window.localStorage.getItem("classio-theme");
-      if (savedTheme === "dark") setDarkMode(true);
-    } catch {}
-    setHydrated(true);
-  }, []);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {}
-  }, [state, hydrated]);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    try {
-      window.localStorage.setItem("classio-theme", darkMode ? "dark" : "light");
-    } catch {}
-  }, [darkMode, hydrated]);
-
-  const showToast = (msg: string) => {
-    setToast(msg);
-    window.setTimeout(() => {
-      setToast((current) => (current === msg ? null : current));
-    }, 3200);
-  };
 
   const filteredLessons = useMemo(() => {
     const q = timetableQuery.trim().toLowerCase();
@@ -259,10 +238,7 @@ export default function StudentDashboard({
 
   const sendMessage = (teacherId: string, text: string) => {
     const teacher = TEACHERS[teacherId] || TEACHERS.rohan;
-    const nowLabel = new Intl.DateTimeFormat("en-IN", {
-      hour: "2-digit",
-      minute: "2-digit",
-    }).format(new Date());
+    const nowLabel = TIME_FORMATTER.format(new Date());
 
     setState((prev) => ({
       ...prev,
@@ -489,14 +465,14 @@ export default function StudentDashboard({
       id: "n-att",
       title: "Attendance reminder",
       description: "Mark Wed, 25 Nov status for Class 4A.",
-      toneClass: "bg-[#FEF3C7]/75 text-[#78350F]",
+      toneClass: "bg-[#FEF3C7]/75 text-[#78350F] dark:bg-amber-500/15 dark:text-amber-200",
       onClick: () => setAttendanceOpen(true),
     },
     {
       id: "n-math",
       title: "Maths worksheet uploaded",
       description: "Comparing fractions practice ready.",
-      toneClass: "bg-[#DCF0FA]/85 text-[#0C4A6E]",
+      toneClass: "bg-[#DCF0FA]/85 text-[#0C4A6E] dark:bg-sky-500/15 dark:text-sky-200",
       onClick: () => setActiveLesson(TODAY_LESSONS[1]),
     },
   ];
@@ -529,7 +505,7 @@ export default function StudentDashboard({
         {activeView === "today" ? (
           <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 lg:grid-cols-12">
             {/* LEFT COLUMN (4 Columns): Today's Timetable */}
-            <section className="animate-fade-up stagger-1 flex min-h-0 flex-col overflow-hidden rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-4 dark:border-white/10 dark:bg-[#181A2A] dark:shadow-[0_16px_40px_-10px_rgba(0,0,0,0.45)]">
+            <section className="animate-fade-up stagger-1 flex min-h-0 flex-col overflow-hidden rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-4 dark:border-white/[0.08] dark:bg-[#161528]/95 dark:shadow-[0_18px_45px_-12px_rgba(0,0,0,0.6)]">
               <div className="flex shrink-0 items-start justify-between gap-3">
                 <div>
                   <h2 className="text-[18px] font-medium tracking-[-0.02em] text-[#0F172A] dark:text-white">
@@ -638,7 +614,7 @@ export default function StudentDashboard({
 
               <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 md:grid-cols-2">
                 {/* Homework */}
-                <section className="animate-fade-up stagger-3 flex min-h-0 flex-col overflow-hidden rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] dark:border-white/10 dark:bg-[#181A2A] dark:shadow-[0_16px_40px_-10px_rgba(0,0,0,0.45)]">
+                <section className="animate-fade-up stagger-3 flex min-h-0 flex-col overflow-hidden rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] dark:border-white/[0.08] dark:bg-[#161528]/95 dark:shadow-[0_18px_45px_-12px_rgba(0,0,0,0.6)]">
                   <div className="flex shrink-0 items-start justify-between gap-2">
                     <div>
                       <h2 className="text-[18px] font-medium tracking-[-0.02em] text-[#0F172A] dark:text-white">
@@ -744,7 +720,7 @@ export default function StudentDashboard({
                 </section>
 
                 {/* School Announcements */}
-                <section className="animate-fade-up stagger-4 flex min-h-0 flex-col overflow-hidden rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] dark:border-white/10 dark:bg-[#181A2A] dark:shadow-[0_16px_40px_-10px_rgba(0,0,0,0.45)]">
+                <section className="animate-fade-up stagger-4 flex min-h-0 flex-col overflow-hidden rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] dark:border-white/[0.08] dark:bg-[#161528]/95 dark:shadow-[0_18px_45px_-12px_rgba(0,0,0,0.6)]">
                   <div className="flex shrink-0 items-start justify-between gap-2">
                     <div>
                       <h2 className="text-[18px] font-medium tracking-[-0.02em] text-[#0F172A] dark:text-white">
@@ -880,16 +856,18 @@ export default function StudentDashboard({
         )}
       </BentoShell>
 
-      <LearningMaterialDrawer
-        lesson={activeLesson}
-        homework={activeHomework}
-        onClose={() => {
-          setActiveLesson(null);
-          setActiveHomework(null);
-        }}
-        onToggleHomework={toggleHomework}
-        onMessageTeacher={(teacherId) => setMessageDrawer({ open: true, teacherId })}
-      />
+      {(activeLesson || activeHomework) && (
+        <LearningMaterialDrawer
+          lesson={activeLesson}
+          homework={activeHomework}
+          onClose={() => {
+            setActiveLesson(null);
+            setActiveHomework(null);
+          }}
+          onToggleHomework={toggleHomework}
+          onMessageTeacher={(teacherId) => setMessageDrawer({ open: true, teacherId })}
+        />
+      )}
 
       {messageDrawer.open && (
         <MessageTeacherDrawer

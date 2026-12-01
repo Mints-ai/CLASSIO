@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import type { CSSProperties } from "react";
 
 export interface CircularRingItem {
   id: string;
@@ -28,18 +28,11 @@ export function CircularRing({
   large?: boolean;
   delayClass?: string;
 }) {
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    const id = window.requestAnimationFrame(() => setMounted(true));
-    return () => window.cancelAnimationFrame(id);
-  }, []);
-
   const size = large ? 124 : 104;
   const strokeWidth = large ? 10 : 9;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
-  const targetPercent = mounted ? Math.min(100, Math.max(0, item.percent)) : 0;
+  const targetPercent = Math.min(100, Math.max(0, item.percent));
   const offset = circumference - (targetPercent / 100) * circumference;
 
   return (
@@ -48,8 +41,8 @@ export function CircularRing({
       onClick={onSelect}
       className={`animate-fade-up ${delayClass} group flex flex-col items-center justify-between rounded-[20px] border p-3.5 text-center transition-all duration-300 hover:-translate-y-0.5 hover:shadow-sm active:scale-[0.985] ${
         selected
-          ? "border-indigo-200/90 bg-[#FAF9FF] shadow-xs dark:border-indigo-500/40 dark:bg-white/[0.06]"
-          : "border-slate-100/90 bg-[#FAFBFD] hover:border-slate-200 hover:bg-white dark:border-white/10 dark:bg-white/[0.03] dark:hover:bg-white/[0.05]"
+          ? "border-indigo-200/90 bg-[#FAF9FF] shadow-xs dark:border-indigo-400/40 dark:bg-indigo-500/12 dark:shadow-[0_0_24px_rgba(99,102,241,0.18)]"
+          : "border-slate-100/90 bg-[#FAFBFD] hover:border-slate-200 hover:bg-white dark:border-white/[0.07] dark:bg-white/[0.03] dark:hover:border-white/15 dark:hover:bg-white/[0.06]"
       }`}
     >
       <div className="relative flex items-center justify-center" style={{ width: size, height: size }}>
@@ -61,7 +54,7 @@ export function CircularRing({
             fill="none"
             stroke={item.track}
             strokeWidth={strokeWidth}
-            className="dark:opacity-25"
+            className="dark:stroke-white/10"
           />
           <circle
             cx={size / 2}
@@ -73,7 +66,13 @@ export function CircularRing({
             strokeLinecap="round"
             strokeDasharray={circumference}
             strokeDashoffset={offset}
-            className="transition-[stroke-dashoffset] duration-700 ease-out"
+            style={
+              {
+                "--ring-circ": `${circumference}`,
+                "--ring-offset": `${offset}`,
+              } as CSSProperties
+            }
+            className="animate-ring-sweep transition-[stroke-dashoffset] duration-700 ease-out"
           />
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">

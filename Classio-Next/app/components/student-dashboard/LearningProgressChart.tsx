@@ -14,8 +14,8 @@ const WEEKLY_METRICS: CircularRingItem[] = [
     delta: "+2 Lessons completed",
     stroke: "#10B981",
     track: "#E2F7EC",
-    badgeBg: "bg-[#D1F2DB]",
-    badgeText: "text-[#065F46]",
+    badgeBg: "bg-[#D1F2DB] dark:bg-emerald-500/20",
+    badgeText: "text-[#065F46] dark:text-emerald-200",
   },
   {
     id: "maths",
@@ -25,8 +25,8 @@ const WEEKLY_METRICS: CircularRingItem[] = [
     delta: "+6% vs last week",
     stroke: "#38BDF8",
     track: "#E4F4FD",
-    badgeBg: "bg-[#D1EBFB]",
-    badgeText: "text-[#0C4A6E]",
+    badgeBg: "bg-[#D1EBFB] dark:bg-sky-500/20",
+    badgeText: "text-[#0C4A6E] dark:text-sky-200",
   },
   {
     id: "english",
@@ -36,8 +36,8 @@ const WEEKLY_METRICS: CircularRingItem[] = [
     delta: "+4% vs last week",
     stroke: "#6366F1",
     track: "#EAE8FE",
-    badgeBg: "bg-[#DCD6FC]",
-    badgeText: "text-[#312E81]",
+    badgeBg: "bg-[#DCD6FC] dark:bg-indigo-500/20",
+    badgeText: "text-[#312E81] dark:text-indigo-200",
   },
   {
     id: "evs",
@@ -47,8 +47,8 @@ const WEEKLY_METRICS: CircularRingItem[] = [
     delta: "+5% vs last week",
     stroke: "#F472B6",
     track: "#FDE7F3",
-    badgeBg: "bg-[#FCDCE9]",
-    badgeText: "text-[#831843]",
+    badgeBg: "bg-[#FCDCE9] dark:bg-pink-500/20",
+    badgeText: "text-[#831843] dark:text-pink-200",
   },
 ];
 
@@ -61,8 +61,8 @@ const DAILY_METRICS: CircularRingItem[] = [
     delta: "+3 Checkpoints done",
     stroke: "#10B981",
     track: "#E2F7EC",
-    badgeBg: "bg-[#D1F2DB]",
-    badgeText: "text-[#065F46]",
+    badgeBg: "bg-[#D1F2DB] dark:bg-emerald-500/20",
+    badgeText: "text-[#065F46] dark:text-emerald-200",
   },
   {
     id: "maths",
@@ -72,8 +72,8 @@ const DAILY_METRICS: CircularRingItem[] = [
     delta: "Worksheet 60% done",
     stroke: "#38BDF8",
     track: "#E4F4FD",
-    badgeBg: "bg-[#D1EBFB]",
-    badgeText: "text-[#0C4A6E]",
+    badgeBg: "bg-[#D1EBFB] dark:bg-sky-500/20",
+    badgeText: "text-[#0C4A6E] dark:text-sky-200",
   },
   {
     id: "english",
@@ -83,8 +83,8 @@ const DAILY_METRICS: CircularRingItem[] = [
     delta: "Book club 85% done",
     stroke: "#6366F1",
     track: "#EAE8FE",
-    badgeBg: "bg-[#DCD6FC]",
-    badgeText: "text-[#312E81]",
+    badgeBg: "bg-[#DCD6FC] dark:bg-indigo-500/20",
+    badgeText: "text-[#312E81] dark:text-indigo-200",
   },
   {
     id: "evs",
@@ -94,8 +94,8 @@ const DAILY_METRICS: CircularRingItem[] = [
     delta: "Diagram 40% done",
     stroke: "#F472B6",
     track: "#FDE7F3",
-    badgeBg: "bg-[#FCDCE9]",
-    badgeText: "text-[#831843]",
+    badgeBg: "bg-[#FCDCE9] dark:bg-pink-500/20",
+    badgeText: "text-[#831843] dark:text-pink-200",
   },
 ];
 
@@ -119,7 +119,7 @@ export function LearningProgressChart({
   const activeMetric = metrics.find((m) => m.id === selectedId) || metrics[0];
 
   return (
-    <section className="animate-fade-up stagger-2 relative flex flex-col justify-between rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] dark:border-white/10 dark:bg-[#181A2A] dark:shadow-[0_16px_40px_-10px_rgba(0,0,0,0.45)]">
+    <section className="animate-fade-up stagger-2 relative flex flex-col justify-between rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] dark:border-white/[0.08] dark:bg-[#161528]/95 dark:shadow-[0_18px_45px_-12px_rgba(0,0,0,0.6)]">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-[18px] font-medium tracking-[-0.02em] text-[#0F172A] dark:text-white">
