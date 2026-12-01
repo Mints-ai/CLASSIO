@@ -31,13 +31,29 @@ export default function Portal({ initialRole = "management", onLogout }: PortalP
     <a className="skip" href="#main">Skip to content</a>
     <div className="app">
       <aside className="sidebar">
-        <a className="brand" href="#today"><span className="brand-mark" aria-hidden="true">◒</span><span>Classio</span></a>
+        <a className="brand" href="#today" title="Classio · Sunrise Public School">
+          <span className="brand-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+              <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+            </svg>
+          </span>
+          <span className="brand-text">classio<span className="brand-period">.</span></span>
+        </a>
         <p className="school-name">Sunrise Public School</p>
         <nav id="navigation" aria-label="Dashboard sections" />
         <div className="sidebar-bottom">
           <div className="sidebar-actions">
-            <button type="button" id="reset" className="reset" hidden>Reset demo</button>
-            {onLogout && <button type="button" className="reset sign-out" onClick={onLogout}>Sign out</button>}
+            <button type="button" id="reset" className="reset" title="Reset demo" hidden>
+              <span aria-hidden="true">↺</span>
+              <span className="nav-label">Reset demo</span>
+            </button>
+            {onLogout && (
+              <button type="button" className="reset sign-out" title="Sign out" onClick={onLogout}>
+                <span aria-hidden="true">↪</span>
+                <span className="nav-label">Sign out</span>
+              </button>
+            )}
           </div>
           <div id="profile" className="profile" />
         </div>

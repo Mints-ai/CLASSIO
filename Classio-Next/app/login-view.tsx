@@ -14,6 +14,43 @@ interface LoginViewProps {
 
 const ROLES: ClassioRole[] = ["management", "teacher"];
 
+function BookLogo() {
+  return (
+    <svg
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+      <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+    </svg>
+  );
+}
+
+function HeartIcon() {
+  return (
+    <svg
+      width="19"
+      height="19"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+    </svg>
+  );
+}
+
 export default function LoginView({ onLogin }: LoginViewProps) {
   const [role, setRole] = useState<ClassioRole>("management");
   const [email, setEmail] = useState(DEMO_ACCOUNTS.management.email);
@@ -29,16 +66,6 @@ export default function LoginView({ onLogin }: LoginViewProps) {
     setError("");
   }
 
-  function completeLogin(targetRole: ClassioRole, targetEmail: string) {
-    const session: AuthSession = {
-      role: targetRole,
-      email: targetEmail,
-      name: DEMO_ACCOUNTS[targetRole].name,
-    };
-    writeAuthSession(session, remember);
-    onLogin(session);
-  }
-
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmedEmail = email.trim();
@@ -51,36 +78,40 @@ export default function LoginView({ onLogin }: LoginViewProps) {
       return;
     }
     setError("");
-    completeLogin(role, trimmedEmail);
+    const session: AuthSession = {
+      role,
+      email: trimmedEmail,
+      name: DEMO_ACCOUNTS[role].name,
+    };
+    writeAuthSession(session, remember);
+    onLogin(session);
   }
 
   return (
-    <div className="login-shell">
-      <aside className="login-aside">
-        <div className="login-brand">
-          <span className="brand-mark" aria-hidden="true">
-            ◒
+    <div className="login-page">
+      <header className="login-topbar">
+        <div className="classio-brand">
+          <span className="classio-brand-mark">
+            <BookLogo />
+            <span />
           </span>
-          <div>
-            <strong>Classio</strong>
-            <small>Sunrise Public School · Classes 1–4</small>
-          </div>
+          <span>
+            classio<span className="classio-brand-period">.</span>
+          </span>
         </div>
+        <span className="login-space-pill">SCHOOL PORTAL</span>
+      </header>
 
-        <div className="login-aside-copy">
-          <p className="login-eyebrow">One School. One Connected Community.</p>
-          <h1>Sign in to your school portal</h1>
-        </div>
-      </aside>
-
-      <main className="login-main" id="main" tabIndex={-1}>
-        <section className="card login-card" aria-labelledby="login-heading">
-          <div className="login-card-head">
-            <p className="eyebrow">Sunrise Public School</p>
-            <h2 id="login-heading">Welcome back</h2>
-            <p className="muted small">
-              Choose your role and sign in with your account or demo credentials.
-            </p>
+      <main className="login-container" id="main" tabIndex={-1}>
+        <section className="login-card" aria-labelledby="login-heading">
+          <div className="login-card-heading">
+            <span className="login-welcome-icon">
+              <HeartIcon />
+            </span>
+            <div>
+              <h2 id="login-heading">Welcome back.</h2>
+              <p>Sunrise Public School · Classes 1–4</p>
+            </div>
           </div>
 
           <div className="login-roles" role="tablist" aria-label="Portal role">
@@ -104,16 +135,19 @@ export default function LoginView({ onLogin }: LoginViewProps) {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} noValidate>
+          <form onSubmit={handleSubmit} noValidate className="login-form">
             <div className="form-row">
-              <label htmlFor="login-email">Email address</label>
+              <label htmlFor="login-email">Your email address</label>
               <input
                 id="login-email"
                 name="email"
                 type="email"
                 autoComplete="username"
                 value={email}
-                onChange={(event) => setEmail(event.target.value)}
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  setError("");
+                }}
                 placeholder="name@sunrisepublic.edu"
                 required
               />
@@ -128,7 +162,10 @@ export default function LoginView({ onLogin }: LoginViewProps) {
                   type={showPassword ? "text" : "password"}
                   autoComplete="current-password"
                   value={password}
-                  onChange={(event) => setPassword(event.target.value)}
+                  onChange={(event) => {
+                    setPassword(event.target.value);
+                    setError("");
+                  }}
                   placeholder="Enter your password"
                   required
                 />
@@ -141,10 +178,6 @@ export default function LoginView({ onLogin }: LoginViewProps) {
                   {showPassword ? "Hide" : "Show"}
                 </button>
               </div>
-              <small>
-                Demo credentials are pre-filled for{" "}
-                {DEMO_ACCOUNTS[role].label.toLowerCase()}.
-              </small>
             </div>
 
             <label className="login-remember">
@@ -156,11 +189,10 @@ export default function LoginView({ onLogin }: LoginViewProps) {
               <span>Keep me signed in on this browser</span>
             </label>
 
-            <div className="login-actions">
-              <button type="submit" className="btn primary login-submit">
-                Sign in as {DEMO_ACCOUNTS[role].label}
-              </button>
-            </div>
+            <button type="submit" className="btn primary login-submit">
+              <span>Sign in as {DEMO_ACCOUNTS[role].label}</span>
+              <span aria-hidden="true">→</span>
+            </button>
           </form>
         </section>
       </main>

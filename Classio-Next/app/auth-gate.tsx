@@ -28,9 +28,18 @@ export default function AuthGate() {
   if (!session) {
     return (
       <div className="login-loading" role="status">
-        <span className="brand-mark" aria-hidden="true">
-          ◒
-        </span>
+        <div className="classio-brand">
+          <span className="classio-brand-mark" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+              <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+            </svg>
+            <span />
+          </span>
+          <span>
+            classio<span className="classio-brand-period">.</span>
+          </span>
+        </div>
         <p>Loading Classio…</p>
       </div>
     );

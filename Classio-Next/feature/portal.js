@@ -304,7 +304,7 @@ export async function mount(root, signal, options = {}) {
     document.querySelector('#roles').innerHTML = Object.entries(roles).map(([key, [label]]) => `<button type="button" data-role="${key}" aria-pressed="${key === role}">${label}</button>`).join('');
     document.querySelector('#navigation').innerHTML = [...nav[role], ['simulations', 'Demo simulations', '◈']].map(([key, label, icon]) => {
       const queued = role === 'management' && key === 'approvals' ? state.classio.posts.filter(post => post.status === 'pending').length : role === 'teacher' && key === 'attendance' ? state.absences.filter(item => !item.ack).length : 0;
-      return `<button type="button" data-action="${key}" ${key === page ? 'aria-current="page"' : ''}><span class="nav-icon" aria-hidden="true">${icon}</span>${label}${queued ? `<span class="nav-count">${queued}</span>` : ''}</button>`;
+      return `<button type="button" data-action="${key}" title="${label}" ${key === page ? 'aria-current="page"' : ''}><span class="nav-icon" aria-hidden="true">${icon}</span><span class="nav-label">${label}</span>${queued ? `<span class="nav-count">${queued}</span>` : ''}</button>`;
     }).join('');
     const [label, name, initials] = roles[role];
     document.querySelector('#profile').innerHTML = `<span class="avatar" aria-hidden="true">${initials}</span><div><b>${escape(name)}</b><small>${role === 'management' ? 'Classes 1–4' : label + ' · Class 4A'}</small></div>`;
