@@ -67,8 +67,8 @@ export function SharedModalBackdrop({
     >
       <div
         className={`relative flex max-h-[90vh] flex-col overflow-hidden rounded-[28px] border border-white/80 bg-white shadow-[0_24px_64px_-12px_rgba(15,23,42,0.24)] dark:border-white/[0.08] dark:bg-[#17162B] ${drawer
-            ? "animate-drawer-in ml-auto h-full max-h-[92vh] w-full max-w-lg"
-            : "animate-pop-in w-full max-w-lg"
+          ? "animate-drawer-in ml-auto h-full max-h-[92vh] w-full max-w-lg"
+          : "animate-pop-in w-full max-w-lg"
           }`}
       >
         <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-5 dark:border-white/10">
@@ -93,9 +93,8 @@ export function SharedModalBackdrop({
 
 const LAVENDER_CANVAS = {
   light:
-    "linear-gradient(135deg, rgba(255,255,255,0.35), rgba(255,255,255,0.35)), linear-gradient(135deg, #F4F1FF 0%, #ECE6FE 50%, #E3DCFE 100%)",
-  dark:
-    "linear-gradient(135deg, rgba(13,11,24,0.58), rgba(13,11,24,0.58)), radial-gradient(circle at 12% 14%, rgba(124, 92, 255, 0.18), transparent 44%), radial-gradient(circle at 86% 85%, rgba(99, 102, 241, 0.15), transparent 46%), linear-gradient(135deg, #090812 0%, #110E22 52%, #0B0C18 100%)",
+    "radial-gradient(circle at 92% 20%, rgba(255,255,255,0.68) 0%, transparent 48%), radial-gradient(circle at 6% 82%, rgba(255,255,255,0.45) 0%, transparent 42%), linear-gradient(110deg, rgba(255,255,255,0.36) 0%, rgba(255,255,255,0.46) 72%, rgba(255,255,255,0.72) 100%), #DB9DE3",
+  dark: "linear-gradient(rgba(13,11,24,0.72), rgba(13,11,24,0.72)), #241628",
 };
 
 export function BentoShell<TView extends string>({
@@ -317,8 +316,8 @@ export function BentoShell<TView extends string>({
                     type="button"
                     onClick={() => onSelectView(tab.id)}
                     className={`relative z-10 whitespace-nowrap rounded-full px-4 sm:px-5 py-2 text-[13px] font-medium transition-colors duration-200 active:scale-[0.97] ${isActive
-                        ? "text-white dark:text-[#18181B]"
-                        : "text-[#64748B] hover:text-[#0F172A] dark:text-slate-400 dark:hover:text-white"
+                      ? "text-white dark:text-[#18181B]"
+                      : "text-[#64748B] hover:text-[#0F172A] dark:text-slate-400 dark:hover:text-white"
                       }`}
                   >
                     {tab.label}
@@ -436,8 +435,8 @@ export function BentoShell<TView extends string>({
                               onSwitchRole(roleOption.id);
                             }}
                             className={`rounded-full py-1 text-[11px] font-medium transition ${currentRole === roleOption.id
-                                ? "bg-[#18181B] text-white dark:bg-white dark:text-[#18181B]"
-                                : "text-[#64748B] hover:text-[#0F172A] dark:text-slate-300"
+                              ? "bg-[#18181B] text-white dark:bg-white dark:text-[#18181B]"
+                              : "text-[#64748B] hover:text-[#0F172A] dark:text-slate-300"
                               }`}
                           >
                             {roleOption.label}
@@ -520,8 +519,8 @@ export function BentoShell<TView extends string>({
                       onClick={() => onSelectView(item.id)}
                       aria-label={item.label}
                       className={`group relative z-10 flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full transition-all duration-200 active:scale-90 ${active
-                          ? "bg-[#18181B] text-white md:bg-transparent dark:bg-white dark:text-[#18181B] md:dark:bg-transparent"
-                          : "text-[#64748B] hover:scale-105 hover:bg-slate-100 hover:text-[#0F172A] dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white"
+                        ? "bg-[#18181B] text-white md:bg-transparent dark:bg-white dark:text-[#18181B] md:dark:bg-transparent"
+                        : "text-[#64748B] hover:scale-105 hover:bg-slate-100 hover:text-[#0F172A] dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white"
                         }`}
                     >
                       <Icon className="h-[17px] w-[17px] stroke-[1.75]" />
@@ -548,8 +547,8 @@ export function BentoShell<TView extends string>({
                   onClick={(e) => triggerThemeChange(false, e)}
                   aria-label="Light mode"
                   className={`group relative z-10 flex h-[34px] w-[34px] items-center justify-center rounded-full transition-all duration-300 active:scale-90 ${!darkMode
-                      ? "bg-[#18181B] text-white md:bg-transparent rotate-0"
-                      : "text-[#64748B] hover:bg-white/10 hover:text-white -rotate-45"
+                    ? "bg-[#18181B] text-white md:bg-transparent rotate-0"
+                    : "text-[#64748B] hover:bg-white/10 hover:text-white -rotate-45"
                     }`}
                 >
                   <Sun className="h-[17px] w-[17px] stroke-[1.75]" />
@@ -562,8 +561,8 @@ export function BentoShell<TView extends string>({
                   onClick={(e) => triggerThemeChange(true, e)}
                   aria-label="Dark mode"
                   className={`group relative z-10 flex h-[34px] w-[34px] items-center justify-center rounded-full transition-all duration-300 active:scale-90 ${darkMode
-                      ? "bg-white text-[#18181B] md:bg-transparent rotate-0"
-                      : "text-[#64748B] hover:bg-slate-100 hover:text-[#0F172A] rotate-12"
+                    ? "bg-white text-[#18181B] md:bg-transparent rotate-0"
+                    : "text-[#64748B] hover:bg-slate-100 hover:text-[#0F172A] rotate-12"
                     }`}
                 >
                   <Moon className="h-[17px] w-[17px] stroke-[1.75]" />

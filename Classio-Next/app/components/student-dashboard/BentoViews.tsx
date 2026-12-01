@@ -17,6 +17,7 @@ import {
   MapPin,
   MessageSquare,
   Palette,
+  Phone,
   RotateCcw,
   Send,
   Sparkles,
@@ -511,6 +512,7 @@ export function RailSectionView({
   onToggleClub,
   onRunSimulation,
   onResetDemo,
+  onCallTeacher,
 }: {
   section: Exclude<ActiveView, "today" | "timetable" | "learning" | "homework" | "progress">;
   state: StudentDashboardState;
@@ -522,6 +524,7 @@ export function RailSectionView({
   onToggleClub: (id: string) => void;
   onRunSimulation: (preset: "normal" | "absent" | "completed" | "announcement") => void;
   onResetDemo: () => void;
+  onCallTeacher?: (teacherName: string, subject: string) => void;
 }) {
   const [selectedTeacher, setSelectedTeacher] = useState("rohan");
   const [messageDraft, setMessageDraft] = useState("");
@@ -840,9 +843,20 @@ export function RailSectionView({
               <h3 className="text-base font-medium text-[#0F172A] dark:text-white">{teacher.name}</h3>
               <p className="text-xs text-[#64748B] dark:text-slate-400">{teacher.role}</p>
             </div>
-            <span className="rounded-full bg-[#D1F2DB] px-3 py-1 text-xs font-medium text-[#065F46]">
-              {teacher.online ? "Online" : "Offline"}
-            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onCallTeacher?.(teacher.name, teacher.subject)}
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-[#0F172A] shadow-2xs transition hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-700 dark:border-white/15 dark:bg-white/10 dark:text-white dark:hover:bg-emerald-500/20"
+                title={`Call ${teacher.name}`}
+                aria-label={`Call ${teacher.name}`}
+              >
+                <Phone className="h-3.5 w-3.5" />
+              </button>
+              <span className="rounded-full bg-[#D1F2DB] px-3 py-1 text-xs font-medium text-[#065F46]">
+                {teacher.online ? "Online" : "Offline"}
+              </span>
+            </div>
           </div>
 
           <div className="classio-scroll my-4 min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">

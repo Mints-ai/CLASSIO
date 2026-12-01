@@ -14,6 +14,7 @@ import {
   LayoutGrid,
   Maximize2,
   MessageSquare,
+  Phone,
   Plus,
   Search,
   Send,
@@ -255,6 +256,14 @@ interface TeacherState {
   materials: { id: string; title: string; grade: string; type: string; href?: string }[];
 }
 
+const CLASS_1A_MOCK_PUPILS: TeacherState["register"] = [
+  { id: "p1", name: "Aarav Menon", grade: "1A", status: "Present" },
+  { id: "p2", name: "Diya Verma", grade: "1A", status: "Not marked" },
+  { id: "p1a-3", name: "Rohan Kulkarni", grade: "1A", status: "Present" },
+  { id: "p1a-4", name: "Sana Sheikh", grade: "1A", status: "Not marked" },
+  { id: "p1a-5", name: "Vivaan Joshi", grade: "1A", status: "Absent" },
+];
+
 function createInitialTeacherState(): TeacherState {
   return {
     online: true,
@@ -270,6 +279,7 @@ function createInitialTeacherState(): TeacherState {
       { id: "p6", name: "Mira Patel", grade: "3A", status: "Present" },
       { id: "p3", name: "Tara Singh", grade: "2A", status: "Present" },
       { id: "p4", name: "Dev Sharma", grade: "2A", status: "Absent" },
+      ...CLASS_1A_MOCK_PUPILS,
     ],
     absenceReports: [
       {
@@ -391,6 +401,7 @@ export default function TeacherDashboard({
   const [selectedMetricId, setSelectedMetricId] = useState("attendance");
   const [recapModalOpen, setRecapModalOpen] = useState(false);
   const [newMaterialTitle, setNewMaterialTitle] = useState("");
+  const [attendanceClass, setAttendanceClass] = useState<string>("4A");
 
   const todayLessons = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -460,11 +471,19 @@ export default function TeacherDashboard({
   }, [state.register, state.recapStatus]);
 
   const markPupil = (id: string, status: PupilAttendance) => {
-    setState((prev) => ({
-      ...prev,
-      register: prev.register.map((p) => (p.id === id ? { ...p, status } : p)),
-    }));
-    const pupil = state.register.find((p) => p.id === id);
+    const baseRegister = state.register.some((p) => p.grade === "1A")
+      ? state.register
+      : [...state.register, ...CLASS_1A_MOCK_PUPILS];
+    setState((prev) => {
+      const prevBase = prev.register.some((p) => p.grade === "1A")
+        ? prev.register
+        : [...prev.register, ...CLASS_1A_MOCK_PUPILS];
+      return {
+        ...prev,
+        register: prevBase.map((p) => (p.id === id ? { ...p, status } : p)),
+      };
+    });
+    const pupil = baseRegister.find((p) => p.id === id);
     if (pupil) showToast(`${pupil.name} marked ${status}.`);
   };
 
@@ -1194,46 +1213,101 @@ export default function TeacherDashboard({
             </div>
           </div>
         ) : activeView === "attendance" ? (
-          <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 lg:grid-cols-12">
-            <section className="classio-scroll min-h-0 overflow-y-auto rounded-[24px] border border-white/95 bg-white p-6 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-7 dark:border-white/10 dark:bg-[#181A2A]">
-              <h2 className="text-[18px] font-medium text-[#0F172A] dark:text-white">
-                Class Register · Wed, 25 Nov
-              </h2>
-              <p className="mt-0.5 text-xs text-[#94A3B8]">Tap Present or Absent for each pupil</p>
-              <div className="mt-4 space-y-2.5">
-                {state.register.map((pupil) => (
-                  <div
-                    key={pupil.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#FAFBFD] p-3.5 dark:bg-white/5"
-                  >
+          (() => {
+            const HOME_CLASS = "4A";
+            const classOptions = [HOME_CLASS, "3A", "2A", "1A"];
+            const registerWith1A = state.register.some((p) => p.grade === "1A")
+              ? state.register
+              : [...state.register, ...CLASS_1A_MOCK_PUPILS];
+            const visibleRegister = registerWith1A.filter((p) => p.grade === attendanceClass);
+            const visibleMarked = visibleRegister.filter((p) => p.status !== "Not marked").length;
+
+            return (
+              <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 lg:grid-cols-12">
+                <section className="classio-scroll min-h-0 overflow-y-auto rounded-[24px] border border-white/95 bg-white p-6 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-7 dark:border-white/10 dark:bg-[#181A2A]">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <p className="text-sm font-medium text-[#0F172A] dark:text-white">{pupil.name}</p>
-                      <p className="text-xs text-[#94A3B8]">Class {pupil.grade}</p>
-                    </div>
-                    <div className="flex gap-1.5">
-                      {(["Present", "Not marked", "Absent"] as PupilAttendance[]).map((st) => (
-                        <button
-                          key={st}
-                          type="button"
-                          onClick={() => markPupil(pupil.id, st)}
-                          className={`rounded-full px-3 py-1 text-xs font-medium transition ${
-                            pupil.status === st
-                              ? st === "Present"
-                                ? "bg-emerald-600 text-white"
-                                : st === "Absent"
-                                ? "bg-rose-600 text-white"
-                                : "bg-[#18181B] text-white"
-                              : "bg-white text-[#64748B] hover:bg-slate-100 dark:bg-white/10 dark:text-slate-300"
-                          }`}
-                        >
-                          {st}
-                        </button>
-                      ))}
+                      <h2 className="text-[18px] font-medium text-[#0F172A] dark:text-white">
+                        Class Register · Wed, 25 Nov
+                      </h2>
+                      <p className="mt-0.5 text-xs text-[#94A3B8]">
+                        Choose a class to mark attendance · {visibleMarked}/{visibleRegister.length} marked
+                      </p>
                     </div>
                   </div>
-                ))}
-              </div>
-            </section>
+
+                  <div
+                    className="mt-4 flex flex-wrap items-center gap-2"
+                    role="tablist"
+                    aria-label="Choose class for attendance"
+                  >
+                    {classOptions.map((grade) => {
+                      const active = attendanceClass === grade;
+                      const isOwn = grade === HOME_CLASS;
+                      return (
+                        <button
+                          key={grade}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          onClick={() => setAttendanceClass(grade)}
+                          className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                            active
+                              ? "bg-[#18181B] text-white shadow-xs dark:bg-white dark:text-[#18181B]"
+                              : "border border-slate-200 bg-[#FAFBFD] text-[#475569] hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
+                          }`}
+                        >
+                          <span>Class {grade}</span>
+                          {isOwn && (
+                            <span
+                              className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+                                active
+                                  ? "bg-emerald-400/20 text-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-700"
+                                  : "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300"
+                              }`}
+                            >
+                              My class
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="mt-4 space-y-2.5">
+                    {visibleRegister.map((pupil) => (
+                      <div
+                        key={pupil.id}
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#FAFBFD] p-3.5 dark:bg-white/5"
+                      >
+                        <div>
+                          <p className="text-sm font-medium text-[#0F172A] dark:text-white">{pupil.name}</p>
+                          <p className="text-xs text-[#94A3B8]">Class {pupil.grade}</p>
+                        </div>
+                        <div className="flex gap-1.5">
+                          {(["Present", "Not marked", "Absent"] as PupilAttendance[]).map((st) => (
+                            <button
+                              key={st}
+                              type="button"
+                              onClick={() => markPupil(pupil.id, st)}
+                              className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+                                pupil.status === st
+                                  ? st === "Present"
+                                    ? "bg-emerald-600 text-white"
+                                    : st === "Absent"
+                                    ? "bg-rose-600 text-white"
+                                    : "bg-[#18181B] text-white"
+                                  : "bg-white text-[#64748B] hover:bg-slate-100 dark:bg-white/10 dark:text-slate-300"
+                              }`}
+                            >
+                              {st}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
 
             <section className="classio-scroll min-h-0 overflow-y-auto rounded-[24px] border border-white/95 bg-white p-6 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-5 dark:border-white/10 dark:bg-[#181A2A]">
               <h2 className="text-[18px] font-medium text-[#0F172A] dark:text-white">
@@ -1271,6 +1345,8 @@ export default function TeacherDashboard({
               </div>
             </section>
           </div>
+            );
+          })()
         ) : activeView === "messages" ? (
           <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 lg:grid-cols-12">
             <section className="classio-scroll min-h-0 overflow-y-auto rounded-[24px] border border-white/95 bg-white p-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-4 dark:border-white/10 dark:bg-[#181A2A]">
@@ -1302,11 +1378,27 @@ export default function TeacherDashboard({
             </section>
 
             <section className="flex min-h-0 flex-col justify-between overflow-hidden rounded-[24px] border border-white/95 bg-white p-6 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-8 dark:border-white/10 dark:bg-[#181A2A]">
-              <div className="shrink-0 border-b border-slate-100 pb-3 dark:border-white/10">
-                <h3 className="text-base font-medium text-[#0F172A] dark:text-white">
-                  {activeThread.family}
-                </h3>
-                <p className="text-xs text-[#94A3B8]">Pupil: {activeThread.pupil}</p>
+              <div className="flex shrink-0 items-center justify-between border-b border-slate-100 pb-3 dark:border-white/10">
+                <div>
+                  <h3 className="text-base font-medium text-[#0F172A] dark:text-white">
+                    {activeThread.family}
+                  </h3>
+                  <p className="text-xs text-[#94A3B8]">Pupil: {activeThread.pupil}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => showToast(`Calling ${activeThread.family}…`)}
+                    className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-[#0F172A] shadow-2xs transition hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-700 dark:border-white/15 dark:bg-white/10 dark:text-white dark:hover:bg-emerald-500/20"
+                    title={`Call ${activeThread.family}`}
+                    aria-label={`Call ${activeThread.family}`}
+                  >
+                    <Phone className="h-3.5 w-3.5" />
+                  </button>
+                  <span className="rounded-full bg-[#D1F2DB] px-3 py-1 text-xs font-medium text-[#065F46]">
+                    {state.online ? "Online" : "Offline"}
+                  </span>
+                </div>
               </div>
               <div className="classio-scroll my-4 min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
                 {activeThread.messages.map((m) => (

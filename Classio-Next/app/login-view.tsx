@@ -48,7 +48,7 @@ export default function LoginView({ onLogin }: { onLogin: () => void }) {
   function signIn(session: AuthSession) {
     try {
       window.sessionStorage.removeItem("classio-signed-out");
-    } catch {}
+    } catch { }
     if (!writeAuthSession(session, remember)) {
       setError("Allow browser storage to sign in to the demo.");
       return;
@@ -91,10 +91,11 @@ export default function LoginView({ onLogin }: { onLogin: () => void }) {
     <div
       className="flex min-h-screen w-full flex-col"
       style={{
-        background: "linear-gradient(135deg, #F4F1FF 0%, #ECE6FE 50%, #E3DCFE 100%)",
+        background:
+          "radial-gradient(circle at 92% 20%, rgba(255,255,255,0.68) 0%, transparent 48%), radial-gradient(circle at 6% 82%, rgba(255,255,255,0.45) 0%, transparent 42%), linear-gradient(110deg, rgba(255,255,255,0.36) 0%, rgba(255,255,255,0.46) 72%, rgba(255,255,255,0.72) 100%), #DB9DE3",
       }}
     >
-      <div className="flex w-full flex-1 flex-col bg-white/35 px-5 py-5 sm:px-8 sm:py-6">
+      <div className="flex w-full flex-1 flex-col px-5 py-5 sm:px-8 sm:py-6">
         <header className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <span className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-[#18181B] text-white shadow-sm">
@@ -142,11 +143,10 @@ export default function LoginView({ onLogin }: { onLogin: () => void }) {
                   type="button"
                   aria-pressed={role === item}
                   onClick={() => selectRole(item)}
-                  className={`rounded-full py-2 text-[12.5px] font-medium transition-all duration-200 active:scale-95 ${
-                    role === item
-                      ? "bg-[#18181B] text-white shadow-xs"
-                      : "text-[#64748B] hover:text-[#0F172A]"
-                  }`}
+                  className={`rounded-full py-2 text-[12.5px] font-medium transition-all duration-200 active:scale-95 ${role === item
+                    ? "bg-[#18181B] text-white shadow-xs"
+                    : "text-[#64748B] hover:text-[#0F172A]"
+                    }`}
                 >
                   {ROLE_LABELS[item]}
                 </button>

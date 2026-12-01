@@ -852,6 +852,7 @@ export default function StudentDashboard({
             onToggleClub={toggleClub}
             onRunSimulation={runSimulation}
             onResetDemo={resetDemo}
+            onCallTeacher={(name, subject) => showToast(`Calling ${name} (${subject})…`)}
           />
         )}
       </BentoShell>

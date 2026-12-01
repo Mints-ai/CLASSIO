@@ -21,7 +21,7 @@ export default function AuthGate() {
         router.replace("/login");
         return;
       }
-    } catch {}
+    } catch { }
     setSession({ role: "student", pupilId: "anaya" });
   }, [router]);
 
@@ -31,7 +31,8 @@ export default function AuthGate() {
         className="flex min-h-screen flex-col items-center justify-center gap-3"
         role="status"
         style={{
-          background: "linear-gradient(135deg, #F4F1FF 0%, #ECE6FE 50%, #E3DCFE 100%)",
+          background:
+            "radial-gradient(circle at 92% 20%, rgba(255,255,255,0.68) 0%, transparent 48%), radial-gradient(circle at 6% 82%, rgba(255,255,255,0.45) 0%, transparent 42%), linear-gradient(110deg, rgba(255,255,255,0.36) 0%, rgba(255,255,255,0.46) 72%, rgba(255,255,255,0.72) 100%), #DB9DE3",
         }}
       >
         <div className="flex items-center gap-2.5">
@@ -59,7 +60,7 @@ export default function AuthGate() {
       onLogout={() => {
         try {
           window.sessionStorage.setItem("classio-signed-out", "1");
-        } catch {}
+        } catch { }
         clearAuthSession();
         setSession(null);
         router.replace("/login");
