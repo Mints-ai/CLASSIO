@@ -385,16 +385,14 @@ export default function ManagementDashboard({
   const headerActions = (
     <>
       <span
-        className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[12px] font-medium ${
-          pendingApprovals.length > 0
-            ? "border-amber-200/80 bg-[#FCEFC7] text-[#92400E]"
-            : "border-emerald-200/80 bg-[#D1F2DB] text-[#065F46]"
-        }`}
+        className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[12px] font-medium ${pendingApprovals.length > 0
+          ? "border-amber-200/80 bg-[#FCEFC7] text-[#92400E]"
+          : "border-emerald-200/80 bg-[#D1F2DB] text-[#065F46]"
+          }`}
       >
         <span
-          className={`h-2 w-2 rounded-full ${
-            pendingApprovals.length > 0 ? "bg-amber-500 animate-pulse" : "bg-emerald-500"
-          }`}
+          className={`h-2 w-2 rounded-full ${pendingApprovals.length > 0 ? "bg-amber-500 animate-pulse" : "bg-emerald-500"
+            }`}
         />
         <span>
           {pendingApprovals.length} approval{pendingApprovals.length === 1 ? "" : "s"} pending
@@ -465,7 +463,7 @@ export default function ManagementDashboard({
         toast={toast}
       >
         {activeView === "today" ? (
-          <div className="flex min-h-0 flex-1 flex-col gap-5">
+          <div className="classio-scroll flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto pr-1 pb-2">
             {/* TOP ROW: 4 Executive KPI Cards */}
             <div className="grid shrink-0 grid-cols-2 gap-5 xl:grid-cols-4">
               {[
@@ -546,10 +544,10 @@ export default function ManagementDashboard({
               })}
             </div>
 
-            {/* BOTTOM OPERATIONAL SPLIT: 5-Col Approval Deck + 7-Col Matrix & Activity */}
-            <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 lg:grid-cols-12">
+            {/* MIDDLE OPERATIONAL SPLIT: 5-Col Approval Deck + 7-Col Sections Matrix */}
+            <div className="grid shrink-0 grid-cols-1 gap-5 lg:grid-cols-12">
               {/* Left: Inline Executive Approval Review Deck */}
-              <section className="animate-fade-up stagger-2 flex min-h-0 flex-col overflow-hidden rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-5 dark:border-white/[0.08] dark:bg-[#161528]/95 dark:shadow-[0_18px_45px_-12px_rgba(0,0,0,0.6)]">
+              <section className="animate-fade-up stagger-2 flex max-h-[360px] min-h-0 flex-col overflow-hidden rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-5 dark:border-white/[0.08] dark:bg-[#161528]/95 dark:shadow-[0_18px_45px_-12px_rgba(0,0,0,0.6)]">
                 <div className="flex shrink-0 items-center justify-between">
                   <div>
                     <h2 className="text-[18px] font-medium tracking-[-0.02em] text-[#0F172A] dark:text-white">
@@ -579,13 +577,12 @@ export default function ManagementDashboard({
                           Class {item.grade} · {item.teacher}
                         </span>
                         <span
-                          className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-medium ${
-                            item.status === "Approved"
-                              ? "bg-[#D1F2DB] text-[#065F46] dark:bg-emerald-500/20 dark:text-emerald-200"
-                              : item.status === "Changes requested"
+                          className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-medium ${item.status === "Approved"
+                            ? "bg-[#D1F2DB] text-[#065F46] dark:bg-emerald-500/20 dark:text-emerald-200"
+                            : item.status === "Changes requested"
                               ? "bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-200"
                               : "bg-[#FCEFC7] text-[#92400E] dark:bg-amber-500/20 dark:text-amber-200"
-                          }`}
+                            }`}
                         >
                           {item.status}
                         </span>
@@ -600,11 +597,10 @@ export default function ManagementDashboard({
                         <button
                           type="button"
                           onClick={() => handleApproval(item.id, "Approved")}
-                          className={`flex-1 rounded-full py-1.5 text-[11.5px] font-medium transition active:scale-95 ${
-                            item.status === "Approved"
-                              ? "bg-[#D1F2DB] text-[#065F46]"
-                              : "bg-[#18181B] text-white hover:bg-slate-800 dark:bg-white dark:text-[#18181B]"
-                          }`}
+                          className={`flex-1 rounded-full py-1.5 text-[11.5px] font-medium transition active:scale-95 ${item.status === "Approved"
+                            ? "bg-[#D1F2DB] text-[#065F46]"
+                            : "bg-[#18181B] text-white hover:bg-slate-800 dark:bg-white dark:text-[#18181B]"
+                            }`}
                         >
                           {item.status === "Approved" ? "Approved" : "Approve & Publish"}
                         </button>
@@ -623,10 +619,8 @@ export default function ManagementDashboard({
                 </div>
               </section>
 
-              {/* Right: Class Sections Matrix + Fee Follow-ups & Audit Feed */}
-              <div className="flex min-h-0 flex-col gap-5 lg:col-span-7">
-                {/* 2x2 Class Sections Matrix */}
-                <section className="animate-fade-up stagger-3 shrink-0 rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] dark:border-white/[0.08] dark:bg-[#161528]/95 dark:shadow-[0_18px_45px_-12px_rgba(0,0,0,0.6)]">
+              {/* Right: 2x2 Class Sections Matrix */}
+              <section className="animate-fade-up stagger-3 flex flex-col justify-between rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-7 dark:border-white/[0.08] dark:bg-[#161528]/95 dark:shadow-[0_18px_45px_-12px_rgba(0,0,0,0.6)]">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h2 className="text-[18px] font-medium tracking-[-0.02em] text-[#0F172A] dark:text-white">
@@ -676,73 +670,76 @@ export default function ManagementDashboard({
                     })}
                   </div>
                 </section>
+            </div>
 
-                {/* Fee Follow-ups & School Activity Split */}
-                <section className="animate-fade-up stagger-4 grid min-h-0 flex-1 grid-cols-1 gap-5 overflow-hidden rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] md:grid-cols-2 dark:border-white/[0.08] dark:bg-[#161528]/95 dark:shadow-[0_18px_45px_-12px_rgba(0,0,0,0.6)]">
-                  {/* Outstanding Fees quick-collect */}
-                  <div className="flex min-h-0 flex-col">
-                    <div className="flex shrink-0 items-center justify-between">
-                      <h3 className="text-[15px] font-medium text-[#0F172A] dark:text-white">
-                        Fee Follow-Ups
-                      </h3>
-                      <button
-                        type="button"
-                        onClick={() => setActiveView("fees")}
-                        className="text-xs font-medium text-amber-700 hover:underline dark:text-amber-300"
+            {/* BOTTOM ROW: Separate Fee Follow-Ups & Recent Activity Cards */}
+            <div className="grid shrink-0 grid-cols-1 gap-5 lg:grid-cols-12">
+              <section className="animate-fade-up stagger-4 flex flex-col rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-6 dark:border-white/[0.08] dark:bg-[#161528]/95 dark:shadow-[0_18px_45px_-12px_rgba(0,0,0,0.6)]">
+                <div className="flex shrink-0 items-center justify-between">
+                  <div>
+                    <h3 className="text-[16px] font-medium text-[#0F172A] dark:text-white">
+                      Fee Follow-Ups
+                    </h3>
+                    <p className="text-[11.5px] text-[#94A3B8]">Outstanding term fee balances</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveView("fees")}
+                    className="text-xs font-medium text-amber-700 hover:underline dark:text-amber-300"
+                  >
+                    Full ledger
+                  </button>
+                </div>
+                <div className="mt-4 space-y-2.5">
+                  {state.pupils
+                    .filter((p) => p.annualFee > p.paidFee)
+                    .map((p) => (
+                      <div
+                        key={p.id}
+                        className="flex items-center justify-between gap-3 rounded-2xl bg-[#FAFBFD] px-3.5 py-2.5 dark:bg-white/[0.03]"
                       >
-                        Full ledger
-                      </button>
-                    </div>
-                    <div className="classio-scroll mt-3 min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
-                      {state.pupils
-                        .filter((p) => p.annualFee > p.paidFee)
-                        .map((p) => (
-                          <div
-                            key={p.id}
-                            className="flex items-center justify-between gap-2 rounded-2xl bg-[#FAFBFD] px-3 py-2 dark:bg-white/[0.03]"
-                          >
-                            <div className="min-w-0">
-                              <p className="truncate text-[12.5px] font-medium text-[#0F172A] dark:text-white">
-                                {p.name} ({p.grade})
-                              </p>
-                              <p className="text-[11px] text-[#94A3B8]">
-                                Due {formatINR(p.annualFee - p.paidFee)}
-                              </p>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => recordFeePayment(p.id)}
-                              className="shrink-0 rounded-full bg-[#18181B] px-2.5 py-1 text-[10.5px] font-medium text-white transition hover:bg-slate-800 active:scale-95 dark:bg-white dark:text-[#18181B]"
-                            >
-                              +₹6,000
-                            </button>
-                          </div>
-                        ))}
-                    </div>
-                  </div>
-
-                  {/* Live School Activity */}
-                  <div className="flex min-h-0 flex-col border-t border-slate-100 pt-4 md:border-t-0 md:border-l md:pt-0 md:pl-5 dark:border-white/10">
-                    <div className="flex shrink-0 items-center justify-between">
-                      <h3 className="text-[15px] font-medium text-[#0F172A] dark:text-white">
-                        Recent Activity
-                      </h3>
-                      <span className="text-[11px] text-[#94A3B8]">Live audit</span>
-                    </div>
-                    <ul className="classio-scroll mt-3 min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
-                      {state.activity.map((act, i) => (
-                        <li
-                          key={`${act}-${i}`}
-                          className="flex items-start gap-2 rounded-xl bg-[#FAFBFD] px-3 py-2 text-[12px] text-[#334155] dark:bg-white/[0.03] dark:text-slate-300"
+                        <div className="min-w-0">
+                          <p className="truncate text-[13px] font-medium text-[#0F172A] dark:text-white">
+                            {p.name} ({p.grade})
+                          </p>
+                          <p className="text-[11.5px] text-[#94A3B8]">
+                            Due {formatINR(p.annualFee - p.paidFee)}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => recordFeePayment(p.id)}
+                          className="shrink-0 rounded-full bg-[#18181B] px-3 py-1.5 text-[11px] font-medium text-white transition hover:bg-slate-800 active:scale-95 dark:bg-white dark:text-[#18181B]"
                         >
-                          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500" />
-                          <span>{act}</span>
-                        </li>
-                      ))}
-                    </ul>
+                          +₹6,000
+                        </button>
+                      </div>
+                    ))}
+                </div>
+              </section>
+
+              <section className="animate-fade-up stagger-4 flex flex-col rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-6 dark:border-white/[0.08] dark:bg-[#161528]/95 dark:shadow-[0_18px_45px_-12px_rgba(0,0,0,0.6)]">
+                <div className="flex shrink-0 items-center justify-between">
+                  <div>
+                    <h3 className="text-[16px] font-medium text-[#0F172A] dark:text-white">
+                      Recent Activity
+                    </h3>
+                    <p className="text-[11.5px] text-[#94A3B8]">School-wide updates & register logs</p>
                   </div>
-                </section>
-              </div>
+                  <span className="text-[11px] text-[#94A3B8]">Live audit</span>
+                </div>
+                <ul className="mt-4 space-y-2.5">
+                  {state.activity.map((act, i) => (
+                    <li
+                      key={`${act}-${i}`}
+                      className="flex items-start gap-2.5 rounded-2xl bg-[#FAFBFD] px-3.5 py-2.5 text-[12.5px] text-[#334155] dark:bg-white/[0.03] dark:text-slate-300"
+                    >
+                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500" />
+                      <span>{act}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             </div>
           </div>
         ) : activeView === "approvals" ? (
@@ -758,13 +755,12 @@ export default function ManagementDashboard({
                       Class {item.grade} · {item.teacher}
                     </span>
                     <span
-                      className={`rounded-full px-3 py-1 text-xs font-medium ${
-                        item.status === "Approved"
-                          ? "bg-[#D1F2DB] text-[#065F46]"
-                          : item.status === "Changes requested"
+                      className={`rounded-full px-3 py-1 text-xs font-medium ${item.status === "Approved"
+                        ? "bg-[#D1F2DB] text-[#065F46]"
+                        : item.status === "Changes requested"
                           ? "bg-rose-100 text-rose-700"
                           : "bg-[#FCEFC7] text-[#92400E]"
-                      }`}
+                        }`}
                     >
                       {item.status}
                     </span>
@@ -843,11 +839,10 @@ export default function ManagementDashboard({
                     key={g}
                     type="button"
                     onClick={() => setGradeFilter(g)}
-                    className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
-                      gradeFilter === g
-                        ? "bg-[#18181B] text-white dark:bg-white dark:text-[#18181B]"
-                        : "bg-[#F5F6FA] text-[#64748B] hover:text-[#0F172A] dark:bg-white/5 dark:text-slate-300"
-                    }`}
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${gradeFilter === g
+                      ? "bg-[#18181B] text-white dark:bg-white dark:text-[#18181B]"
+                      : "bg-[#F5F6FA] text-[#64748B] hover:text-[#0F172A] dark:bg-white/5 dark:text-slate-300"
+                      }`}
                   >
                     {g === "all" ? "All classes" : `Class ${g}`}
                   </button>
@@ -911,15 +906,14 @@ export default function ManagementDashboard({
                           }));
                           showToast(`${p.name} marked ${st}.`);
                         }}
-                        className={`rounded-full px-3 py-1 text-xs font-medium transition ${
-                          p.attendance === st
-                            ? st === "Present"
-                              ? "bg-emerald-600 text-white"
-                              : st === "Absent"
+                        className={`rounded-full px-3 py-1 text-xs font-medium transition ${p.attendance === st
+                          ? st === "Present"
+                            ? "bg-emerald-600 text-white"
+                            : st === "Absent"
                               ? "bg-rose-600 text-white"
                               : "bg-[#18181B] text-white"
-                            : "bg-white text-[#64748B] hover:bg-slate-100 dark:bg-white/10 dark:text-slate-300"
-                        }`}
+                          : "bg-white text-[#64748B] hover:bg-slate-100 dark:bg-white/10 dark:text-slate-300"
+                          }`}
                       >
                         {st}
                       </button>
@@ -938,11 +932,10 @@ export default function ManagementDashboard({
                     key={f}
                     type="button"
                     onClick={() => setFeeFilter(f)}
-                    className={`rounded-full px-4 py-1.5 text-xs font-medium capitalize transition ${
-                      feeFilter === f
-                        ? "bg-[#18181B] text-white dark:bg-white dark:text-[#18181B]"
-                        : "bg-[#F5F6FA] text-[#64748B]"
-                    }`}
+                    className={`rounded-full px-4 py-1.5 text-xs font-medium capitalize transition ${feeFilter === f
+                      ? "bg-[#18181B] text-white dark:bg-white dark:text-[#18181B]"
+                      : "bg-[#F5F6FA] text-[#64748B]"
+                      }`}
                   >
                     {f}
                   </button>
@@ -971,11 +964,10 @@ export default function ManagementDashboard({
                     </div>
                     <div className="flex items-center gap-2.5">
                       <span
-                        className={`rounded-full px-3 py-1 text-xs font-medium ${
-                          balance <= 0
-                            ? "bg-[#D1F2DB] text-[#065F46]"
-                            : "bg-[#FCEFC7] text-[#92400E]"
-                        }`}
+                        className={`rounded-full px-3 py-1 text-xs font-medium ${balance <= 0
+                          ? "bg-[#D1F2DB] text-[#065F46]"
+                          : "bg-[#FCEFC7] text-[#92400E]"
+                          }`}
                       >
                         {balance <= 0 ? "Paid in full" : `${formatINR(balance)} due`}
                       </span>

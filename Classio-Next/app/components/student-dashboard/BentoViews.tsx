@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import {
   BookOpen,
   Calendar,
@@ -13,11 +13,14 @@ import {
   ExternalLink,
   FileText,
   FlaskConical,
+  FolderOpen,
+  Image as ImageIcon,
   IndianRupee,
   MapPin,
   MessageSquare,
   Palette,
   Phone,
+  Plus,
   RotateCcw,
   Send,
   Sparkles,
@@ -528,6 +531,13 @@ export function RailSectionView({
 }) {
   const [selectedTeacher, setSelectedTeacher] = useState("rohan");
   const [messageDraft, setMessageDraft] = useState("");
+  const [attachMenuOpen, setAttachMenuOpen] = useState(false);
+  const [pendingAttachments, setPendingAttachments] = useState<
+    { id: string; label: string; kind: "file" | "folder" | "photo" }[]
+  >([]);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const folderInputRef = useRef<HTMLInputElement>(null);
   const [monthIdx, setMonthIdx] = useState(1); // November 2026
   const [selectedCalDay, setSelectedCalDay] = useState(25);
 
@@ -791,9 +801,16 @@ export function RailSectionView({
 
     const handleSend = (e: FormEvent) => {
       e.preventDefault();
-      if (!messageDraft.trim()) return;
-      onSendMessage(teacher.id, messageDraft.trim());
+      const trimmed = messageDraft.trim();
+      if (!trimmed && pendingAttachments.length === 0) return;
+      const attachmentNote = pendingAttachments.length
+        ? `📎 ${pendingAttachments.map((a) => a.label).join(", ")}`
+        : "";
+      const combined = [trimmed, attachmentNote].filter(Boolean).join("\n");
+      onSendMessage(teacher.id, combined);
       setMessageDraft("");
+      setPendingAttachments([]);
+      setAttachMenuOpen(false);
     };
 
     return (
@@ -884,7 +901,147 @@ export function RailSectionView({
             )}
           </div>
 
-          <form onSubmit={handleSend} className="flex shrink-0 gap-2">
+          {pendingAttachments.length > 0 && (
+            <div className="mb-2 flex flex-wrap gap-1.5">
+              {pendingAttachments.map((att) => (
+                <span
+                  key={att.id}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-[#FAFBFD] px-3 py-1 text-xs font-medium text-[#0F172A] dark:border-white/15 dark:bg-white/10 dark:text-white"
+                >
+                  {att.kind === "folder" ? (
+                    <FolderOpen className="h-3.5 w-3.5 text-amber-600" />
+                  ) : att.kind === "photo" ? (
+                    <ImageIcon className="h-3.5 w-3.5 text-emerald-600" />
+                  ) : (
+                    <FileText className="h-3.5 w-3.5 text-indigo-600" />
+                  )}
+                  <span className="max-w-[180px] truncate">{att.label}</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPendingAttachments((prev) => prev.filter((item) => item.id !== att.id))
+                    }
+                    className="ml-0.5 text-[#64748B] hover:text-rose-600"
+                    aria-label={`Remove ${att.label}`}
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+
+          <form onSubmit={handleSend} className="relative flex shrink-0 items-center gap-2">
+            <input
+              ref={photoInputRef}
+              type="file"
+              accept="image/*"
+              multiple
+              className="hidden"
+              onChange={(e) => {
+                const files = Array.from(e.target.files ?? []);
+                if (files.length > 0) {
+                  setPendingAttachments((prev) => [
+                    ...prev,
+                    ...files.map((f, idx) => ({
+                      id: `photo-${Date.now()}-${idx}`,
+                      label: f.name,
+                      kind: "photo" as const,
+                    })),
+                  ]);
+                }
+                e.target.value = "";
+                setAttachMenuOpen(false);
+              }}
+            />
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              className="hidden"
+              onChange={(e) => {
+                const files = Array.from(e.target.files ?? []);
+                if (files.length > 0) {
+                  setPendingAttachments((prev) => [
+                    ...prev,
+                    ...files.map((f, idx) => ({
+                      id: `file-${Date.now()}-${idx}`,
+                      label: f.name,
+                      kind: "file" as const,
+                    })),
+                  ]);
+                }
+                e.target.value = "";
+                setAttachMenuOpen(false);
+              }}
+            />
+            <input
+              ref={folderInputRef}
+              type="file"
+              multiple
+              {...({ webkitdirectory: "", directory: "" } as Record<string, string>)}
+              className="hidden"
+              onChange={(e) => {
+                const files = Array.from(e.target.files ?? []);
+                if (files.length > 0) {
+                  const firstPath = (files[0] as File & { webkitRelativePath?: string }).webkitRelativePath;
+                  const folderName = firstPath?.split("/")[0] || "Selected folder";
+                  setPendingAttachments((prev) => [
+                    ...prev,
+                    {
+                      id: `folder-${Date.now()}`,
+                      label: `${folderName} (${files.length} file${files.length > 1 ? "s" : ""})`,
+                      kind: "folder",
+                    },
+                  ]);
+                }
+                e.target.value = "";
+                setAttachMenuOpen(false);
+              }}
+            />
+
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setAttachMenuOpen((open) => !open)}
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-[#0F172A] shadow-2xs transition hover:bg-slate-100 dark:border-white/15 dark:bg-white/10 dark:text-white dark:hover:bg-white/20"
+                title="Add photos, files or folders"
+                aria-label="Add photos, files or folders"
+                aria-expanded={attachMenuOpen}
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+
+              {attachMenuOpen && (
+                <div className="absolute bottom-12 left-0 z-30 w-44 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-lg dark:border-white/15 dark:bg-[#1E2033]">
+                  <button
+                    type="button"
+                    onClick={() => photoInputRef.current?.click()}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-[#0F172A] transition hover:bg-slate-100 dark:text-white dark:hover:bg-white/10"
+                  >
+                    <ImageIcon className="h-3.5 w-3.5 text-emerald-600" />
+                    <span>Add photos</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-[#0F172A] transition hover:bg-slate-100 dark:text-white dark:hover:bg-white/10"
+                  >
+                    <FileText className="h-3.5 w-3.5 text-indigo-600" />
+                    <span>Add files</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => folderInputRef.current?.click()}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-[#0F172A] transition hover:bg-slate-100 dark:text-white dark:hover:bg-white/10"
+                  >
+                    <FolderOpen className="h-3.5 w-3.5 text-amber-600" />
+                    <span>Add folder</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
             <input
               type="text"
               value={messageDraft}
