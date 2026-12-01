@@ -3,11 +3,18 @@
 import { useState, type FormEvent } from "react";
 import {
   STAFF_DEMO_ACCOUNTS,
+  STUDENT_DEMO_ACCOUNTS,
   writeAuthSession,
-  type StaffRole,
+  type AuthSession,
 } from "../lib/auth";
 
-const ROLES: StaffRole[] = ["management", "teacher"];
+const ROLES = ["management", "teacher", "student"] as const;
+type Role = (typeof ROLES)[number];
+const ROLE_LABELS = {
+  management: STAFF_DEMO_ACCOUNTS.management.label,
+  teacher: STAFF_DEMO_ACCOUNTS.teacher.label,
+  student: "Student",
+};
 
 function BookLogo() {
   return (
@@ -47,24 +54,56 @@ function HeartIcon() {
 }
 
 export default function LoginView({ onLogin }: { onLogin: () => void }) {
-  const [role, setRole] = useState<StaffRole>("management");
-  const [email, setEmail] = useState(STAFF_DEMO_ACCOUNTS.management.email);
+  const [role, setRole] = useState<Role>("management");
+  const [identifier, setIdentifier] = useState(STAFF_DEMO_ACCOUNTS.management.email);
   const [password, setPassword] = useState(STAFF_DEMO_ACCOUNTS.management.password);
   const [showPassword, setShowPassword] = useState(false);
   const [remember, setRemember] = useState(false);
   const [error, setError] = useState("");
 
-  function selectRole(nextRole: StaffRole) {
+  function selectStudent(student: (typeof STUDENT_DEMO_ACCOUNTS)[number]) {
+    setIdentifier(student.id);
+    setPassword(student.password);
+    setError("");
+    setShowPassword(false);
+  }
+
+  function selectRole(nextRole: Role) {
+    if (nextRole === role) return;
     setRole(nextRole);
-    setEmail(STAFF_DEMO_ACCOUNTS[nextRole].email);
+    if (nextRole === "student") {
+      selectStudent(STUDENT_DEMO_ACCOUNTS[0]);
+      return;
+    }
+    setIdentifier(STAFF_DEMO_ACCOUNTS[nextRole].email);
     setPassword(STAFF_DEMO_ACCOUNTS[nextRole].password);
     setError("");
     setShowPassword(false);
   }
 
+  function signIn(session: AuthSession) {
+    if (!writeAuthSession(session, remember)) {
+      setError("Allow browser storage to sign in to the demo.");
+      return;
+    }
+    setError("");
+    onLogin();
+  }
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const trimmedEmail = email.trim().toLowerCase();
+    if (role === "student") {
+      const id = identifier.trim().toUpperCase();
+      const student = STUDENT_DEMO_ACCOUNTS.find(account => account.id === id || account.label.toUpperCase() === id);
+      if (!student || password !== student.password) {
+        setError("Use a demo School ID and password, or choose a demo student.");
+        return;
+      }
+      signIn({ role, pupilId: student.pupilId });
+      return;
+    }
+
+    const trimmedEmail = identifier.trim().toLowerCase();
     if (!trimmedEmail || !trimmedEmail.includes("@")) {
       setError("Enter a valid school email address.");
       return;
@@ -73,13 +112,11 @@ export default function LoginView({ onLogin }: { onLogin: () => void }) {
       setError("Password must be at least 4 characters.");
       return;
     }
-    if (!writeAuthSession({ role }, remember)) {
-      setError("Allow browser storage to sign in to the demo.");
-      return;
-    }
-    setError("");
-    onLogin();
+    signIn({ role });
   }
+
+  const isStudent = role === "student";
+  const selectedStudentId = identifier.trim().toUpperCase();
 
   return (
     <div className="login-page">
@@ -107,17 +144,16 @@ export default function LoginView({ onLogin }: { onLogin: () => void }) {
             </div>
           </div>
 
-          <div className="login-roles" role="tablist" aria-label="Portal role">
-            {ROLES.map((item) => (
+          <div className="login-roles" role="group" aria-label="Portal role">
+            {ROLES.map(item => (
               <button
                 key={item}
                 type="button"
-                role="tab"
-                aria-selected={role === item}
+                aria-pressed={role === item}
                 className={role === item ? "active" : ""}
                 onClick={() => selectRole(item)}
               >
-                {STAFF_DEMO_ACCOUNTS[item].label}
+                {ROLE_LABELS[item]}
               </button>
             ))}
           </div>
@@ -129,19 +165,37 @@ export default function LoginView({ onLogin }: { onLogin: () => void }) {
           )}
 
           <form onSubmit={handleSubmit} noValidate className="login-form">
+            {isStudent && (
+              <div className="form-row">
+                <label htmlFor="demo-student">Demo student</label>
+                <select
+                  id="demo-student"
+                  value={STUDENT_DEMO_ACCOUNTS.find(account => account.id === selectedStudentId || account.label.toUpperCase() === selectedStudentId)?.id ?? ""}
+                  onChange={event => {
+                    const student = STUDENT_DEMO_ACCOUNTS.find(account => account.id === event.target.value);
+                    if (student) selectStudent(student);
+                  }}
+                >
+                  <option value="" disabled>Choose a demo student</option>
+                  {STUDENT_DEMO_ACCOUNTS.map(student => (
+                    <option key={student.id} value={student.id}>{student.label}</option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div className="form-row">
-              <label htmlFor="login-email">Your email address</label>
+              <label htmlFor="login-identifier">{isStudent ? "School ID" : "Your email address"}</label>
               <input
-                id="login-email"
-                name="email"
-                type="email"
+                id="login-identifier"
+                name={isStudent ? "school-id" : "email"}
+                type={isStudent ? "text" : "email"}
                 autoComplete="username"
-                value={email}
-                onChange={(event) => {
-                  setEmail(event.target.value);
+                value={identifier}
+                onChange={event => {
+                  setIdentifier(event.target.value);
                   setError("");
                 }}
-                placeholder="name@sunrisepublic.edu"
+                placeholder={isStudent ? "CLASS-401" : "name@sunrisepublic.edu"}
                 required
               />
             </div>
@@ -155,7 +209,7 @@ export default function LoginView({ onLogin }: { onLogin: () => void }) {
                   type={showPassword ? "text" : "password"}
                   autoComplete="current-password"
                   value={password}
-                  onChange={(event) => {
+                  onChange={event => {
                     setPassword(event.target.value);
                     setError("");
                   }}
@@ -165,7 +219,7 @@ export default function LoginView({ onLogin }: { onLogin: () => void }) {
                 <button
                   type="button"
                   className="btn secondary login-toggle-pw"
-                  onClick={() => setShowPassword((prev) => !prev)}
+                  onClick={() => setShowPassword(previous => !previous)}
                   aria-label={showPassword ? "Hide password" : "Show password"}
                 >
                   {showPassword ? "Hide" : "Show"}
@@ -177,13 +231,13 @@ export default function LoginView({ onLogin }: { onLogin: () => void }) {
               <input
                 type="checkbox"
                 checked={remember}
-                onChange={(event) => setRemember(event.target.checked)}
+                onChange={event => setRemember(event.target.checked)}
               />
               <span>Keep me signed in on this browser</span>
             </label>
 
             <button type="submit" className="btn primary login-submit">
-              <span>Sign in as {STAFF_DEMO_ACCOUNTS[role].label}</span>
+              <span>Sign in as {ROLE_LABELS[role]}</span>
               <span aria-hidden="true">→</span>
             </button>
           </form>
