@@ -150,7 +150,7 @@ export function BentoShell<TView extends string>({
   const [profileOpen, setProfileOpen] = useState(false);
   const [sidebarHovered, setSidebarHovered] = useState(false);
   const [sidebarPinned, setSidebarPinned] = useState(false);
-  const sidebarCollapsed = !(sidebarPinned || sidebarHovered);
+  const sidebarCollapsed = !(sidebarHovered || sidebarPinned);
   const [isThemeMorphing, setIsThemeMorphing] = useState(false);
   const [rippleWave, setRippleWave] = useState<{ x: number; y: number; size: number; dark: boolean; key: number } | null>(null);
 
@@ -235,7 +235,6 @@ export function BentoShell<TView extends string>({
         type="button"
         onClick={() => onSelectView(item.id)}
         aria-label={item.label}
-        title={sidebarCollapsed ? item.label : undefined}
         className={`group relative flex w-full items-center gap-2.5 rounded-full transition-all duration-200 ${
           sidebarCollapsed ? "justify-center" : "justify-start"
         }`}
@@ -260,11 +259,6 @@ export function BentoShell<TView extends string>({
             {item.label}
           </span>
         )}
-        {sidebarCollapsed && (
-          <span className="pointer-events-none absolute left-14 z-50 hidden whitespace-nowrap rounded-full bg-[#18181B] px-3 py-1.5 text-[11px] font-medium text-white opacity-0 shadow-lg transition-all duration-200 group-hover:translate-x-0.5 group-hover:opacity-100 md:block dark:bg-white dark:text-[#18181B]">
-            {item.label}
-          </span>
-        )}
       </button>
     );
   };
@@ -272,86 +266,94 @@ export function BentoShell<TView extends string>({
   return (
     <div className={`${darkMode ? "dark" : ""} ${isThemeMorphing ? "theme-morphing" : ""}`}>
       <div
-        className="classio-dashboard relative flex min-h-dvh w-full min-w-0 transition-[background] duration-500"
+        className="relative flex min-h-screen w-full transition-[background] duration-500 lg:h-screen lg:overflow-hidden"
         style={{ background: darkMode ? LAVENDER_CANVAS.dark : LAVENDER_CANVAS.light }}
       >
-        <div className="classio-dashboard-frame relative z-10 flex w-full min-w-0 flex-1 flex-col gap-4 px-3 py-4 sm:px-6 sm:py-5 md:flex-row md:gap-5 lg:h-full lg:overflow-hidden">
-          {/* LEFT HOVER-EXPANDABLE SIDEBAR */}
-          <aside
-            aria-label="Primary navigation"
-            onMouseEnter={() => setSidebarHovered(true)}
-            onMouseLeave={() => setSidebarHovered(false)}
-            className={`relative z-40 flex shrink-0 flex-row items-center justify-between gap-3 rounded-[24px] border border-white/95 bg-white p-3 text-[#475569] shadow-[0_12px_32px_-8px_rgba(30,27,75,0.06)] transition-[width,background-color] duration-300 ease-out md:flex-col md:items-stretch md:justify-between dark:border-white/[0.08] dark:bg-[#161528]/95 dark:text-slate-300 ${
+        <div className="relative z-10 flex w-full flex-1 flex-col gap-4 px-4 py-4 sm:px-6 sm:py-5 md:flex-row md:gap-5 lg:h-full lg:overflow-hidden">
+          {/* LEFT HOVER-TO-EXPAND SIDEBAR */}
+          <div
+            className={`relative z-40 shrink-0 transition-[width] duration-200 ease-out ${
               sidebarCollapsed ? "md:w-[68px]" : "md:w-[228px]"
             }`}
           >
-            {/* Brand */}
-            <button
-              type="button"
-              onClick={() => {
-                const home = railItems[0]?.id ?? topTabs?.[0]?.id;
-                if (home) onSelectView(home);
-              }}
-              className={`group flex items-center gap-3 text-left ${
-                sidebarCollapsed ? "md:justify-center" : "px-1 pt-1"
+            <aside
+              aria-label="Primary navigation"
+              onMouseEnter={() => setSidebarHovered(true)}
+              onMouseLeave={() => setSidebarHovered(false)}
+              className={`flex h-full w-full flex-row items-center justify-between gap-3 rounded-[24px] border border-white/95 bg-white p-3 text-[#475569] transition-[box-shadow,background-color] duration-200 ease-out md:flex-col md:items-stretch md:justify-between dark:border-white/[0.08] dark:bg-[#161528]/95 dark:text-slate-300 ${
+                sidebarCollapsed
+                  ? "shadow-[0_12px_32px_-8px_rgba(30,27,75,0.06)]"
+                  : "shadow-[0_20px_48px_-10px_rgba(15,23,42,0.16)]"
               }`}
-              title="classio. · Sunrise Public School"
             >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#18181B] text-white shadow-sm transition-transform duration-300 group-hover:scale-105 dark:bg-white dark:text-[#18181B]">
-                <BookOpen className="h-[18px] w-[18px] stroke-[2]" />
-              </span>
-              {!sidebarCollapsed && (
-                <span className="hidden text-[18px] font-semibold tracking-[-0.02em] text-[#0F172A] md:inline dark:text-white">
-                  classio<span className="text-indigo-500">.</span>
+              {/* Brand */}
+              <button
+                type="button"
+                onClick={() => {
+                  const home = railItems[0]?.id ?? topTabs?.[0]?.id;
+                  if (home) onSelectView(home);
+                }}
+                className={`group flex items-center gap-3 text-left ${
+                  sidebarCollapsed ? "md:justify-center" : "px-1 pt-1"
+                }`}
+                title="classio. · Sunrise Public School"
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#18181B] text-white shadow-sm transition-transform duration-300 group-hover:scale-105 dark:bg-white dark:text-[#18181B]">
+                  <BookOpen className="h-[18px] w-[18px] stroke-[2]" />
                 </span>
-              )}
-            </button>
-
-            {/* Navigation items */}
-            <nav
-              aria-label="Portal sections"
-              className="flex flex-1 flex-row items-center gap-1.5 overflow-x-auto md:my-auto md:flex-none md:flex-col md:items-stretch md:gap-2.5 md:overflow-visible"
-            >
-              {firstRailItem && <div className="shrink-0">{renderSidebarItem(firstRailItem)}</div>}
-
-              {groupedRailItems.length > 0 && (
-                <div className="flex flex-row gap-1.5 rounded-2xl bg-[#F5F6FA] p-1.5 md:flex-col md:gap-1.5 dark:bg-white/[0.04]">
-                  {groupedRailItems.map(renderSidebarItem)}
-                </div>
-              )}
-            </nav>
-
-            {/* Pin / Unpin toggle */}
-            <button
-              type="button"
-              onClick={() => setSidebarPinned((prev) => !prev)}
-              aria-label={sidebarPinned ? "Unpin sidebar" : "Pin sidebar open"}
-              title={sidebarPinned ? "Unpin sidebar" : "Pin sidebar open"}
-              className={`hidden items-center gap-2.5 rounded-full py-1.5 text-[#64748B] transition hover:text-[#0F172A] md:flex dark:text-slate-400 dark:hover:text-white ${
-                sidebarCollapsed ? "justify-center" : "px-1"
-              }`}
-            >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F5F6FA] text-[#334155] dark:bg-white/[0.06] dark:text-slate-300">
-                {sidebarPinned ? (
-                  <PanelLeftClose className="h-4 w-4" />
-                ) : (
-                  <PanelLeftOpen className="h-4 w-4" />
+                {!sidebarCollapsed && (
+                  <span className="hidden whitespace-nowrap text-[18px] font-semibold tracking-[-0.02em] text-[#0F172A] md:inline dark:text-white">
+                    classio<span className="text-indigo-500">.</span>
+                  </span>
                 )}
-              </span>
-              {!sidebarCollapsed && (
-                <span className="truncate text-[12.5px] font-medium text-[#475569] dark:text-slate-300">
-                  {sidebarPinned ? "Unpin Sidebar" : "Pin Sidebar"}
+              </button>
+
+              {/* Navigation items */}
+              <nav
+                aria-label="Portal sections"
+                className="flex flex-1 flex-row items-center gap-1.5 overflow-x-auto md:my-auto md:flex-none md:flex-col md:items-stretch md:gap-2.5 md:overflow-visible"
+              >
+                {firstRailItem && <div className="shrink-0">{renderSidebarItem(firstRailItem)}</div>}
+
+                {groupedRailItems.length > 0 && (
+                  <div className="flex flex-row gap-1.5 rounded-2xl bg-[#F5F6FA] p-1.5 md:flex-col md:gap-1.5 dark:bg-white/[0.04]">
+                    {groupedRailItems.map(renderSidebarItem)}
+                  </div>
+                )}
+              </nav>
+
+              {/* Pin / Unpin toggle */}
+              <button
+                type="button"
+                onClick={() => setSidebarPinned((prev) => !prev)}
+                aria-label={sidebarPinned ? "Unpin sidebar" : "Pin sidebar open"}
+                title={sidebarPinned ? "Unpin sidebar" : "Pin sidebar open"}
+                className={`hidden items-center gap-2.5 rounded-full py-1.5 text-[#64748B] transition hover:text-[#0F172A] md:flex dark:text-slate-400 dark:hover:text-white ${
+                  sidebarCollapsed ? "justify-center" : "px-1"
+                }`}
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F5F6FA] text-[#334155] dark:bg-white/[0.06] dark:text-slate-300">
+                  {sidebarPinned ? (
+                    <PanelLeftClose className="h-4 w-4" />
+                  ) : (
+                    <PanelLeftOpen className="h-4 w-4" />
+                  )}
                 </span>
-              )}
-            </button>
-          </aside>
+                {!sidebarCollapsed && (
+                  <span className="whitespace-nowrap text-[12.5px] font-medium text-[#475569] dark:text-slate-300">
+                    {sidebarPinned ? "Collapse Sidebar" : "Pin Sidebar"}
+                  </span>
+                )}
+              </button>
+            </aside>
+          </div>
 
           {/* RIGHT WORKSPACE COLUMN */}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4">
             {/* TOP UTILITY BAR */}
             <header className="animate-fade-up relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-4">
               <div key={activeView} className="animate-fade-up">
-                <h1 className="text-[clamp(1.6rem,5vw,2.25rem)] font-medium break-words leading-[1.12] tracking-[-0.03em] text-[#0F172A] transition-colors duration-500 dark:text-white">
+                <h1 className="text-[32px] sm:text-[36px] font-medium leading-[1.12] tracking-[-0.03em] text-[#0F172A] transition-colors duration-500 dark:text-white">
                   {pageTitle}
                 </h1>
                 <p className="mt-1 text-[12.5px] font-normal text-[#64748B] transition-colors duration-500 dark:text-slate-400">
@@ -420,7 +422,7 @@ export function BentoShell<TView extends string>({
               </button>
 
               {notificationsOpen && (
-                <div className="animate-pop-in absolute top-13 right-0 z-50 w-72 max-w-[calc(100vw-1.5rem)] max-h-[65dvh] overflow-y-auto rounded-[22px] border border-slate-100 bg-white p-3.5 shadow-xl dark:border-white/[0.08] dark:bg-[#1C1A32]">
+                <div className="animate-pop-in absolute top-13 right-0 z-50 w-72 rounded-[22px] border border-slate-100 bg-white p-3.5 shadow-xl dark:border-white/[0.08] dark:bg-[#1C1A32]">
                   <div className="flex items-center justify-between">
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
                       Notifications
@@ -453,7 +455,7 @@ export function BentoShell<TView extends string>({
               )}
 
               {profileOpen && (
-                <div className="animate-pop-in absolute top-13 right-0 z-50 w-64 max-w-[calc(100vw-1.5rem)] max-h-[65dvh] overflow-y-auto rounded-[22px] border border-slate-100 bg-white p-3.5 shadow-xl dark:border-white/[0.08] dark:bg-[#1C1A32]">
+                <div className="animate-pop-in absolute top-13 right-0 z-50 w-64 rounded-[22px] border border-slate-100 bg-white p-3.5 shadow-xl dark:border-white/[0.08] dark:bg-[#1C1A32]">
                   <p className="text-sm font-semibold text-[#0F172A] dark:text-white">{profileName}</p>
                   <p className="text-xs text-[#64748B] dark:text-slate-400">{profileSubtitle}</p>
                   <p className="mt-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-300">
@@ -523,7 +525,7 @@ export function BentoShell<TView extends string>({
 
             {/* MAIN WORKSPACE */}
             <main className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-              <div key={activeView} className="animate-tab-enter flex min-h-0 min-w-0 flex-1 flex-col">
+              <div key={activeView} className="animate-tab-enter flex min-h-0 flex-1 flex-col">
                 {children}
               </div>
             </main>
