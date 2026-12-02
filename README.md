@@ -18,6 +18,8 @@ Classio brings daily school operations, classroom activity, and child-specific p
 
 Teachers can save observations as drafts, share selected updates with the pupil’s family, and track follow-up actions. Families see shared updates in the child’s **Progress** workspace.
 
+School administrators can record full or partial payments in **Fees**, see the updated balance, and review dated payment history. The demo saves fee records in the current browser.
+
 ## Getting started
 
 Use **Node.js 22 or newer** and npm.
