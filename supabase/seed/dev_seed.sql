@@ -10,6 +10,8 @@
 
 begin;
 
+set local search_path = public, extensions, pg_temp;
+
 -- Synthetic auth.users (for local/dev Supabase testing only)
 insert into auth.users (id, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, aud, role)
 values
@@ -137,7 +139,7 @@ insert into public.family_invitations (
   'c1111111-0000-0000-0000-000000000004',
   'email',
   'sharma.family@example.com',
-  encode(digest('dev-sharma-invite-token', 'sha256'), 'hex'),
+  encode(digest(convert_to('dev-sharma-invite-token', 'utf8'), 'sha256'), 'hex'),
   'pending',
   '10000000-0000-0000-0000-000000000001',
   now() + interval '7 days'

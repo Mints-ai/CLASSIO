@@ -352,12 +352,14 @@ as $$
   );
 $$;
 
-revoke all on function public.has_admin_mfa() from public;
-revoke all on function public.current_user_school_id() from public;
-revoke all on function public.current_user_role() from public;
-revoke all on function public.is_school_admin(uuid) from public;
-revoke all on function public.is_assigned_teacher(uuid, uuid) from public;
-revoke all on function public.is_teacher_for_student(uuid, uuid) from public;
+revoke all on function public.enforce_active_teacher_assignment() from public, anon, authenticated;
+revoke all on function public.prevent_sensitive_profile_mutation() from public, anon, authenticated;
+revoke all on function public.has_admin_mfa() from public, anon;
+revoke all on function public.current_user_school_id() from public, anon;
+revoke all on function public.current_user_role() from public, anon;
+revoke all on function public.is_school_admin(uuid) from public, anon;
+revoke all on function public.is_assigned_teacher(uuid, uuid) from public, anon;
+revoke all on function public.is_teacher_for_student(uuid, uuid) from public, anon;
 
 grant execute on function public.has_admin_mfa() to authenticated;
 grant execute on function public.current_user_school_id() to authenticated;

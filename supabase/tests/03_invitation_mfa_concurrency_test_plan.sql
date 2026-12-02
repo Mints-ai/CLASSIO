@@ -17,7 +17,7 @@
 
 -- Case B: Multi-Connection Concurrent Invitation Redemption Race Condition (Phase 2 / Phase 6)
 --   1. Open two concurrent database sessions authenticated as 'sharma.family@example.com'.
---   2. Execute public.redeem_family_invitation(...) simultaneously in both connections.
+--   2. Execute public.redeem_family_invitation('dev-sharma-invite-token') simultaneously in both connections.
 --   Expected:
 --     - Connection 1 succeeds (acquires FOR UPDATE locks on families -> link -> invitation).
 --     - Connection 2 blocks until Connection 1 commits, then fails with ERRCODE '23505' or 'P0005'.

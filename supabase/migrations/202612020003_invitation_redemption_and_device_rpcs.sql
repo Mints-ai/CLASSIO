@@ -13,11 +13,11 @@
 -- ----------------------------------------------------------------------------
 -- 1. Atomic, Concurrency-Safe Family Invitation Redemption
 -- ----------------------------------------------------------------------------
-create or replace function public.redeem_family_invitation(p_token_hash text)
+create or replace function public.redeem_family_invitation(p_token text)
 returns jsonb
 language plpgsql
 security definer
-set search_path = public, auth, pg_temp
+set search_path = public, auth, extensions, pg_temp
 as $$
 declare
   v_uid uuid := auth.uid();
@@ -25,6 +25,7 @@ declare
   v_user_phone text;
   v_email_confirmed timestamptz;
   v_phone_confirmed timestamptz;
+  v_token_hash text;
   v_inv_lookup record;
   v_inv public.family_invitations%rowtype;
   v_fam public.families%rowtype;
@@ -36,9 +37,13 @@ begin
     raise exception 'Authentication required' using errcode = '42501';
   end if;
 
-  if p_token_hash is null or p_token_hash !~ '^[0-9a-f]{64}$' then
+  if p_token is null or length(trim(p_token)) < 16 then
     raise exception 'Invalid invitation token format' using errcode = '22023';
   end if;
+
+  -- Hash the original invitation token inside the trusted function so the
+  -- stored token_hash can never itself be replayed as a redemption token.
+  v_token_hash := encode(digest(convert_to(p_token, 'utf8'), 'sha256'), 'hex');
 
   select u.email, u.phone, u.email_confirmed_at, u.phone_confirmed_at
     into v_user_email, v_user_phone, v_email_confirmed, v_phone_confirmed
@@ -54,7 +59,7 @@ begin
   select fi.id, fi.school_id, fi.family_id, fi.family_student_link_id
     into v_inv_lookup
   from public.family_invitations fi
-  where fi.token_hash = p_token_hash;
+  where fi.token_hash = v_token_hash;
 
   if not found then
     raise exception 'Invalid invitation token' using errcode = 'P0002';
@@ -454,13 +459,13 @@ begin
 end;
 $$;
 
-revoke all on function public.redeem_family_invitation(text) from public;
-revoke all on function public.admin_set_family_status(uuid, text) from public;
-revoke all on function public.admin_verify_family_student_link(uuid) from public;
-revoke all on function public.admin_revoke_family_student_link(uuid, text) from public;
-revoke all on function public.admin_revoke_family_invitation(uuid) from public;
-revoke all on function public.clear_family_device_push_token(uuid) from public;
-revoke all on function public.revoke_family_device(uuid, text) from public;
+revoke all on function public.redeem_family_invitation(text) from public, anon;
+revoke all on function public.admin_set_family_status(uuid, text) from public, anon;
+revoke all on function public.admin_verify_family_student_link(uuid) from public, anon;
+revoke all on function public.admin_revoke_family_student_link(uuid, text) from public, anon;
+revoke all on function public.admin_revoke_family_invitation(uuid) from public, anon;
+revoke all on function public.clear_family_device_push_token(uuid) from public, anon;
+revoke all on function public.revoke_family_device(uuid, text) from public, anon;
 
 grant execute on function public.redeem_family_invitation(text) to authenticated;
 grant execute on function public.admin_set_family_status(uuid, text) to authenticated;

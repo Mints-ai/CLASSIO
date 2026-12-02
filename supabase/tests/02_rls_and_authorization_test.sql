@@ -156,10 +156,32 @@ begin
     raise exception 'ASSERTION FAILED: Teacher 1 could not read permitted primary guardian Priya Nair' using errcode = 'P9999';
   end if;
 
-  -- Teacher must NOT see custody_restricted student_guardian_links
-  select count(*) into v_count from public.student_guardian_links where contact_role = 'custody_restricted';
+  -- Teacher must NOT be able to SELECT student_guardian_links directly (prevents safeguarding notes exposure)
+  select count(*) into v_count from public.student_guardian_links;
   if v_count <> 0 then
-    raise exception 'ASSERTION FAILED: Teacher 1 saw custody_restricted contact' using errcode = 'P9999';
+    raise exception 'ASSERTION FAILED: Teacher 1 had direct SELECT access to student_guardian_links (% rows)', v_count using errcode = 'P9999';
+  end if;
+
+  -- Teacher uses restricted contact projection RPC: sees Priya Nair for Anaya, excludes custody_restricted
+  select count(*) into v_count
+  from public.get_teacher_student_contacts('aaaaaaaa-0000-0000-0000-000000000001', '51111111-0000-0000-0000-000000000001');
+  if v_count <> 1 then
+    raise exception 'ASSERTION FAILED: Expected 1 permitted contact via get_teacher_student_contacts for Anaya, got %', v_count using errcode = 'P9999';
+  end if;
+
+  if not exists (
+    select 1
+    from public.get_teacher_student_contacts('aaaaaaaa-0000-0000-0000-000000000001', '51111111-0000-0000-0000-000000000001') c
+    where c.guardian_id = 'd1111111-0000-0000-0000-000000000001'
+  ) then
+    raise exception 'ASSERTION FAILED: get_teacher_student_contacts did not return Priya Nair' using errcode = 'P9999';
+  end if;
+
+  -- Teacher gets 0 contacts for unassigned student (Rohan in Class 2A)
+  select count(*) into v_count
+  from public.get_teacher_student_contacts('aaaaaaaa-0000-0000-0000-000000000001', '51111111-0000-0000-0000-000000000002');
+  if v_count <> 0 then
+    raise exception 'ASSERTION FAILED: Teacher 1 saw contacts for unassigned student Rohan (% rows)', v_count using errcode = 'P9999';
   end if;
 
   raise notice 'PASS: Teacher class & guardian privacy isolation verified';

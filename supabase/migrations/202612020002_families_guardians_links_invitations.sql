@@ -544,12 +544,82 @@ as $$
   );
 $$;
 
-revoke all on function public.current_active_family_id() from public;
-revoke all on function public.is_verified_family_for_student(uuid, uuid) from public;
-revoke all on function public.is_teacher_authorized_for_guardian(uuid, uuid, uuid) from public;
+-- Narrowly scoped projection RPC for teacher access to student contacts:
+--   - Requires active assigned teacher for the student (is_teacher_for_student).
+--   - Requires verified family_student_links.
+--   - Excludes any guardian with a conflicting 'custody_restricted' link.
+--   - Omits private safeguarding notes (student_guardian_links.notes).
+create or replace function public.get_teacher_student_contacts(
+  p_school_id uuid,
+  p_student_id uuid
+)
+returns table (
+  guardian_id uuid,
+  full_name text,
+  relationship text,
+  phone text,
+  contact_role text,
+  is_primary_contact boolean
+)
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select distinct
+    fg.id as guardian_id,
+    fg.full_name,
+    fg.relationship,
+    fg.phone,
+    coalesce(sgl.contact_role, case when fg.is_primary_contact then 'primary' else 'other' end) as contact_role,
+    fg.is_primary_contact
+  from public.family_student_links fsl
+  join public.families f
+    on f.school_id = fsl.school_id
+   and f.id = fsl.family_id
+   and f.status = 'active'
+  join public.family_guardians fg
+    on fg.school_id = fsl.school_id
+   and fg.family_id = fsl.family_id
+  left join public.student_guardian_links sgl
+    on sgl.school_id = fg.school_id
+   and sgl.student_id = fsl.student_id
+   and sgl.family_id = fg.family_id
+   and sgl.guardian_id = fg.id
+  where fsl.school_id = p_school_id
+    and fsl.student_id = p_student_id
+    and fsl.status = 'verified'
+    and public.is_teacher_for_student(p_school_id, p_student_id)
+    and not exists (
+      select 1
+      from public.student_guardian_links sgl_r
+      where sgl_r.school_id = fg.school_id
+        and sgl_r.student_id = fsl.student_id
+        and sgl_r.guardian_id = fg.id
+        and sgl_r.contact_role = 'custody_restricted'
+    )
+    and (
+      fg.is_primary_contact = true
+      or sgl.contact_role in ('primary', 'emergency', 'pickup')
+    );
+$$;
+
+revoke all on function public.enforce_student_guardian_link_consistency() from public, anon, authenticated;
+revoke all on function public.cleanup_on_family_link_revocation() from public, anon, authenticated;
+revoke all on function public.enforce_family_insert_defaults() from public, anon, authenticated;
+revoke all on function public.prevent_sensitive_family_mutation() from public, anon, authenticated;
+revoke all on function public.enforce_family_student_link_lifecycle() from public, anon, authenticated;
+revoke all on function public.enforce_family_invitation_integrity() from public, anon, authenticated;
+revoke all on function public.prevent_sensitive_device_mutation() from public, anon, authenticated;
+revoke all on function public.current_active_family_id() from public, anon;
+revoke all on function public.is_verified_family_for_student(uuid, uuid) from public, anon;
+revoke all on function public.is_teacher_authorized_for_guardian(uuid, uuid, uuid) from public, anon;
+revoke all on function public.get_teacher_student_contacts(uuid, uuid) from public, anon;
+
 grant execute on function public.current_active_family_id() to authenticated;
 grant execute on function public.is_verified_family_for_student(uuid, uuid) to authenticated;
 grant execute on function public.is_teacher_authorized_for_guardian(uuid, uuid, uuid) to authenticated;
+grant execute on function public.get_teacher_student_contacts(uuid, uuid) to authenticated;
 
 -- ----------------------------------------------------------------------------
 -- 9. Least-Privilege Column Grants & Restrictive Row-Level Security
@@ -627,18 +697,11 @@ create policy "Active family reads own verified student links" on public.family_
     and status = 'verified'
   );
 
--- student_guardian_links
+-- student_guardian_links (Teachers use get_teacher_student_contacts() RPC so private safeguarding notes are never exposed)
 create policy "School admin manages student guardian links" on public.student_guardian_links
   for all to authenticated
   using (public.is_school_admin(school_id))
   with check (public.is_school_admin(school_id));
-
-create policy "Teacher reads permitted student guardian contacts" on public.student_guardian_links
-  for select to authenticated
-  using (
-    contact_role in ('primary', 'emergency', 'pickup')
-    and public.is_teacher_for_student(school_id, student_id)
-  );
 
 create policy "Active family reads own verified student guardian links" on public.student_guardian_links
   for select to authenticated
