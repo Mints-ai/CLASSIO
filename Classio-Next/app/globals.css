@@ -242,3 +242,38 @@
     padding-bottom: 0;
   }
 }
+
+@media print {
+  @page classio-report { size: landscape; margin: 12mm; }
+
+  body:has(.classio-report-print) :is(.classio-dashboard, .classio-dashboard-frame, main, .animate-tab-enter, .classio-report-print) {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    display: block !important;
+    background: white !important;
+    padding: 0 !important;
+  }
+
+  body:has(.classio-report-print) :is(.classio-dashboard-rail, .classio-dashboard-frame > div > header, [role="dialog"]) {
+    display: none !important;
+  }
+
+  .classio-report-print section:not(.classio-pupil-progress) {
+    break-inside: avoid;
+    box-shadow: none;
+  }
+
+  .classio-report-print [role="region"] {
+    overflow: visible !important;
+  }
+
+  .classio-report-print table {
+    min-width: 0 !important;
+  }
+
+  .classio-report-print {
+    page: classio-report;
+    print-color-adjust: exact;
+  }
+}
