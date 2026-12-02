@@ -3,8 +3,10 @@
 import { useMemo, useState, type FormEvent } from "react";
 import {
   Building2,
+  BusFront,
   CalendarCheck,
   CalendarDays,
+  ChartColumn,
   Check,
   CheckCircle2,
   ClipboardCheck,
@@ -29,12 +31,19 @@ import {
 import { DEMO_PUPIL_RECORDS, MANAGEMENT_STORAGE_KEY, formatINR, type PupilRecord } from "../shared/demo-pupil-records";
 import { CircularRing, type CircularRingItem } from "../shared/CircularRing";
 import { usePersistedDashboardState, useToastMessage } from "../shared/useDashboardMemory";
+import { CLASS_STAFF } from "../shared/school-timetable";
+import { TimetableManagement } from "./TimetableManagement";
+import { StaffTransport } from "../transport/TransportWorkspace";
+import { ProgressReports } from "./ProgressReports";
 import { FeePaymentDialog } from "./FeePaymentDialog";
 
 type ManagementView =
   | "today"
   | "approvals"
   | "classes"
+  | "timetable"
+  | "reports"
+  | "transport"
   | "people"
   | "attendance"
   | "fees"
@@ -74,6 +83,8 @@ const TOP_TABS: NavTabItem<ManagementView>[] = [
   { id: "today", label: "Overview" },
   { id: "approvals", label: "Approvals" },
   { id: "classes", label: "Classes & Staff" },
+  { id: "timetable", label: "Timetable" },
+  { id: "reports", label: "Reports & Analytics" },
   { id: "people", label: "Pupils" },
   { id: "attendance", label: "Attendance" },
   { id: "fees", label: "Fees" },
@@ -83,7 +94,10 @@ const RAIL_ITEMS: RailNavItem<ManagementView>[] = [
   { id: "today", label: "Overview", icon: LayoutGrid },
   { id: "approvals", label: "Pending Approvals", icon: FileCheck2 },
   { id: "classes", label: "Classes & Staff", icon: Building2 },
+  { id: "timetable", label: "Timetable", icon: CalendarDays },
   { id: "people", label: "Pupils & Guardians", icon: Users },
+  { id: "reports", label: "Reports & Analytics", icon: ChartColumn },
+  { id: "transport", label: "Transport", icon: BusFront },
   { id: "attendance", label: "Attendance Audit", icon: CalendarCheck },
   { id: "fees", label: "Fee Ledger", icon: IndianRupee },
   { id: "notices", label: "School Notices", icon: Megaphone },
@@ -100,12 +114,7 @@ const STAGGER = ["stagger-1", "stagger-2", "stagger-3", "stagger-4"];
 
 function createInitialManagementState(): ManagementState {
   return {
-    staff: [
-      { id: "m1", name: "Ms. Asha Menon", role: "Class 1A Teacher" },
-      { id: "m2", name: "Mr. Ravi Kumar", role: "Class 2A Teacher" },
-      { id: "m3", name: "Ms. Nisha Das", role: "Class 3A Teacher" },
-      { id: "m4", name: "Ms. Meera Joseph", role: "Class 4A Teacher" },
-    ],
+    staff: CLASS_STAFF,
     classTeachers: { "1A": "m1", "2A": "m2", "3A": "m3", "4A": "m4" },
     pupils: DEMO_PUPIL_RECORDS.map((pupil) => ({ ...pupil })),
     approvals: [
@@ -185,6 +194,7 @@ export default function ManagementDashboard({
     0
   );
   const { toast, showToast } = useToastMessage();
+  const [timetableGrade, setTimetableGrade] = useState("4A");
   const [query, setQuery] = useState("");
   const [gradeFilter, setGradeFilter] = useState("all");
   const [feeFilter, setFeeFilter] = useState<"all" | "due" | "paid">("all");
@@ -361,6 +371,15 @@ export default function ManagementDashboard({
     classes: {
       title: "Classes & Staff",
       subtitle: "Manage Class 1A–4A sections and teacher assignments",
+    },
+    timetable: {
+      title: "Timetable Management",
+      subtitle: "Manage weekly periods for Classes 1A–4A. Changes apply across demo views in this browser.",
+    },
+    transport: { title: "Transport Management", subtitle: "Manage bus routes, pupil assignments, trip notices and boarding records" },
+    reports: {
+      title: "Reports & Analytics",
+      subtitle: "Pupil progress, assessment comparisons, and teacher follow-ups",
     },
     people: {
       title: "Pupils & Guardians",
@@ -796,6 +815,12 @@ export default function ManagementDashboard({
               </div>
             ))}
           </div>
+        ) : activeView === "transport" ? (
+          <StaffTransport pupils={state.pupils} management />
+        ) : activeView === "reports" ? (
+          <ProgressReports pupils={state.pupils} />
+        ) : activeView === "timetable" ? (
+          <TimetableManagement initialGrade={timetableGrade} staff={state.staff} classTeachers={state.classTeachers} onSaved={showToast} />
         ) : activeView === "classes" ? (
           <div className="classio-scroll grid min-h-0 flex-1 grid-cols-1 content-start gap-5 overflow-y-auto pr-1 md:grid-cols-2">
             {CLASS_CARDS.map((cls) => (
@@ -815,6 +840,10 @@ export default function ManagementDashboard({
                       {state.pupils.filter((p) => p.grade === cls.grade).length} enrolled pupils
                     </p>
                   </div>
+                  <button type="button" className="shrink-0 rounded-full border border-slate-200 px-3 py-2 text-sm font-medium hover:bg-slate-50 dark:border-white/15 dark:hover:bg-white/10"
+                    onClick={() => { setTimetableGrade(cls.grade); setActiveView("timetable"); }}>
+                    Timetable
+                  </button>
                 </div>
                 <div className="mt-4">
                   <label className="block text-xs font-medium text-[#64748B]">Assigned class teacher</label>
