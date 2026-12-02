@@ -38,6 +38,7 @@ import { usePersistedDashboardState, useToastMessage } from "../shared/useDashbo
 import { DEMO_DAY, DEMO_TEACHER_ID, SCHOOL_WEEK, getTimetableTeacher, toLesson, useSchoolPeriods } from "../shared/school-timetable";
 import { TeacherTransport } from "../transport/TransportWorkspace";
 import { ObservationWorkspace } from "./ObservationWorkspace";
+import { REPORT_TEACHER, useReportReminders } from "../shared/report-reminders";
 import { readSchoolNotices } from "../shared/school-notices";
 
 const TIME_FORMATTER = new Intl.DateTimeFormat("en-IN", {
@@ -514,7 +515,15 @@ export default function TeacherDashboard({
     </>
   );
 
+  const reminders = useReportReminders();
   const notifications: NotificationItem[] = [
+    ...reminders.filter((item) => item.teacher === REPORT_TEACHER).map((item) => ({
+      id: `report-${item.id}`,
+      title: "School follow-up requested",
+      description: item.title,
+      toneClass: "bg-[#FCEFC7]/80 text-[#78350F] dark:bg-amber-500/15 dark:text-amber-200",
+      onClick: () => setActiveView("posts"),
+    })),
     {
       id: "tn-1",
       title: "Anaya Nair register pending",
