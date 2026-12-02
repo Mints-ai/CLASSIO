@@ -29,6 +29,7 @@ import {
 import { DEMO_PUPIL_RECORDS, MANAGEMENT_STORAGE_KEY, formatINR, type PupilRecord } from "../shared/demo-pupil-records";
 import { CircularRing, type CircularRingItem } from "../shared/CircularRing";
 import { usePersistedDashboardState, useToastMessage } from "../shared/useDashboardMemory";
+import { FeePaymentDialog } from "./FeePaymentDialog";
 
 type ManagementView =
   | "today"
@@ -50,6 +51,14 @@ interface ApprovalItem {
   progress: number;
 }
 
+interface FeePayment {
+  id: string;
+  pupilName: string;
+  grade: string;
+  amount: number;
+  recordedAt: string;
+}
+
 interface ManagementState {
   staff: { id: string; name: string; role: string }[];
   classTeachers: Record<string, string>;
@@ -57,6 +66,7 @@ interface ManagementState {
   approvals: ApprovalItem[];
   notices: { id: string; title: string; body: string; audience: string; date: string }[];
   activity: string[];
+  feePayments: FeePayment[];
 }
 
 
@@ -152,6 +162,7 @@ function createInitialManagementState(): ManagementState {
         date: "Tue, 24 Nov",
       },
     ],
+    feePayments: [],
     activity: [
       "Class 4A submitted Comparing fractions recap for review",
       "Class 2A attendance register completed (2/2 marked)",
@@ -170,13 +181,16 @@ export default function ManagementDashboard({
   const [activeView, setActiveView] = useState<ManagementView>("today");
   const { state, setState, darkMode, setDarkMode } = usePersistedDashboardState<ManagementState>(
     MANAGEMENT_STORAGE_KEY,
-    createInitialManagementState
+    createInitialManagementState,
+    0
   );
   const { toast, showToast } = useToastMessage();
   const [query, setQuery] = useState("");
   const [gradeFilter, setGradeFilter] = useState("all");
   const [feeFilter, setFeeFilter] = useState<"all" | "due" | "paid">("all");
   const [selectedMetricId, setSelectedMetricId] = useState("attendance");
+  const [paymentPupilId, setPaymentPupilId] = useState<string | null>(null);
+  const paymentPupil = state.pupils.find((pupil) => pupil.id === paymentPupilId);
   const [noticeModalOpen, setNoticeModalOpen] = useState(false);
   const [noticeTitle, setNoticeTitle] = useState("");
   const [noticeBody, setNoticeBody] = useState("");
@@ -293,15 +307,27 @@ export default function ManagementDashboard({
     showToast(`Post marked ${nextStatus}.`);
   };
 
-  const recordFeePayment = (pupilId: string) => {
-    setState((prev) => ({
-      ...prev,
-      pupils: prev.pupils.map((p) =>
-        p.id === pupilId ? { ...p, paidFee: Math.min(p.annualFee, p.paidFee + 6000) } : p
-      ),
-      activity: [`Recorded ₹6,000 fee payment`, ...prev.activity.slice(0, 7)],
-    }));
-    showToast("Recorded ₹6,000 payment.");
+  const recordFeePayment = (amountInPaise: number) => {
+    if (!paymentPupil) return;
+    const pupilId = paymentPupil.id;
+    const id = crypto.randomUUID();
+    const recordedAt = new Date().toISOString();
+    const amount = amountInPaise / 100;
+
+    setState((prev) => {
+      const pupil = prev.pupils.find((item) => item.id === pupilId);
+      if (!pupil || amountInPaise > Math.round((pupil.annualFee - pupil.paidFee) * 100)) return prev;
+
+      const paidFee = (Math.round(pupil.paidFee * 100) + amountInPaise) / 100;
+      return {
+        ...prev,
+        pupils: prev.pupils.map((item) => item.id === pupilId ? { ...item, paidFee } : item),
+        feePayments: [{ id, pupilName: pupil.name, grade: pupil.grade, amount, recordedAt }, ...prev.feePayments],
+        activity: [`Recorded ${formatINR(amount)} fee payment for ${pupil.name}`, ...prev.activity.slice(0, 7)],
+      };
+    });
+    setPaymentPupilId(null);
+    showToast(`Recorded ${formatINR(amount)} for ${paymentPupil.name}.`);
   };
 
   const assignTeacher = (grade: string, staffId: string) => {
@@ -318,6 +344,7 @@ export default function ManagementDashboard({
     setQuery("");
     setGradeFilter("all");
     setFeeFilter("all");
+    setPaymentPupilId(null);
     setActiveView("today");
     showToast("School Management demo reset.");
   };
@@ -345,7 +372,7 @@ export default function ManagementDashboard({
     },
     fees: {
       title: "Fee Ledger",
-      subtitle: "Track Term 2 & annual tuition payments across families",
+      subtitle: "Track annual tuition payments and balances",
     },
     events: {
       title: "Events & Clubs",
@@ -671,7 +698,7 @@ export default function ManagementDashboard({
                     .map((p) => (
                       <div
                         key={p.id}
-                        className="flex items-center justify-between gap-3 rounded-2xl bg-[#FAFBFD] px-3.5 py-2.5 dark:bg-white/[0.03]"
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#FAFBFD] px-3.5 py-2.5 dark:bg-white/[0.03]"
                       >
                         <div className="min-w-0">
                           <p className="truncate text-[13px] font-medium text-[#0F172A] dark:text-white">
@@ -683,10 +710,11 @@ export default function ManagementDashboard({
                         </div>
                         <button
                           type="button"
-                          onClick={() => recordFeePayment(p.id)}
+                          onClick={() => setPaymentPupilId(p.id)}
+                          aria-label={`Record payment for ${p.name}`}
                           className="shrink-0 rounded-full bg-[#18181B] px-3 py-1.5 text-[11px] font-medium text-white transition hover:bg-slate-800 active:scale-95 dark:bg-white dark:text-[#18181B]"
                         >
-                          +₹6,000
+                          Record payment
                         </button>
                       </div>
                     ))}
@@ -949,16 +977,40 @@ export default function ManagementDashboard({
                       {balance > 0 && (
                         <button
                           type="button"
-                          onClick={() => recordFeePayment(p.id)}
-                          className="rounded-full bg-[#18181B] px-3.5 py-1.5 text-xs font-medium text-white transition hover:bg-slate-800 active:scale-95"
+                          onClick={() => setPaymentPupilId(p.id)}
+                          aria-label={`Record payment for ${p.name}`}
+                          className="rounded-full bg-[#18181B] px-3.5 py-1.5 text-xs font-medium text-white transition hover:bg-slate-800 active:scale-95 dark:bg-white dark:text-[#18181B]"
                         >
-                          Record ₹6,000
+                          Record payment
                         </button>
                       )}
                     </div>
                   </div>
                 );
               })}
+              {visibleFeePupils.length === 0 && (
+                <p className="rounded-2xl bg-slate-50 p-4 text-sm text-slate-600 dark:bg-white/5 dark:text-slate-300">No pupils match this fee filter.</p>
+              )}
+              <section className="mt-5 border-t border-slate-200 pt-4 dark:border-white/10">
+                <h2 className="text-base font-medium text-slate-900 dark:text-white">Payment history</h2>
+                {state.feePayments.length === 0 ? (
+                  <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">No payments recorded in this ledger yet.</p>
+                ) : (
+                  <ul className="mt-2 divide-y divide-slate-100 dark:divide-white/10">
+                    {state.feePayments.map((payment) => (
+                      <li key={payment.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3 text-sm text-slate-900 dark:text-white">
+                        <div>
+                          <p>{payment.pupilName} · Class {payment.grade}</p>
+                          <time dateTime={payment.recordedAt} className="text-xs text-slate-600 dark:text-slate-300">
+                            {new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(payment.recordedAt))}
+                          </time>
+                        </div>
+                        <span className="font-medium tabular-nums">{formatINR(payment.amount)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
             </div>
           </div>
         ) : activeView === "notices" ? (
@@ -1027,6 +1079,10 @@ export default function ManagementDashboard({
           </div>
         )}
       </BentoShell>
+
+      {paymentPupil && (
+        <FeePaymentDialog pupil={paymentPupil} onClose={() => setPaymentPupilId(null)} onRecord={recordFeePayment} />
+      )}
 
       {noticeModalOpen && (
         <SharedModalBackdrop
