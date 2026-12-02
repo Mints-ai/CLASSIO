@@ -2,8 +2,6 @@
 
 import {
   useEffect,
-  useLayoutEffect,
-  useRef,
   useState,
   type CSSProperties,
   type MouseEvent,
@@ -15,6 +13,8 @@ import {
   BookOpen,
   LogOut,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   RotateCcw,
   Search,
   Sparkles,
@@ -124,7 +124,7 @@ export function BentoShell<TView extends string>({
 }: {
   activeView: TView;
   onSelectView: (view: TView) => void;
-  topTabs: NavTabItem<TView>[];
+  topTabs?: NavTabItem<TView>[];
   railItems: RailNavItem<TView>[];
   pageTitle: string;
   pageSubtitle: string;
@@ -148,52 +148,11 @@ export function BentoShell<TView extends string>({
 }) {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [sidebarHovered, setSidebarHovered] = useState(false);
+  const [sidebarPinned, setSidebarPinned] = useState(false);
+  const sidebarCollapsed = !(sidebarPinned || sidebarHovered);
   const [isThemeMorphing, setIsThemeMorphing] = useState(false);
   const [rippleWave, setRippleWave] = useState<{ x: number; y: number; size: number; dark: boolean; key: number } | null>(null);
-
-  // Sliding pill measurement for center top navbar
-  const navRef = useRef<HTMLElement | null>(null);
-  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const [pillStyle, setPillStyle] = useState<{ left: number; width: number; visible: boolean }>({
-    left: 0,
-    width: 0,
-    visible: false,
-  });
-
-  useLayoutEffect(() => {
-    let rafId = 0;
-    const updatePill = () => {
-      const btn = tabRefs.current[activeView];
-      if (!btn || !navRef.current) {
-        setPillStyle((prev) => (prev.visible ? { ...prev, visible: false } : prev));
-        return;
-      }
-      const nextLeft = btn.offsetLeft;
-      const nextWidth = btn.offsetWidth;
-      setPillStyle((prev) =>
-        prev.left === nextLeft && prev.width === nextWidth && prev.visible
-          ? prev
-          : { left: nextLeft, width: nextWidth, visible: true }
-      );
-    };
-
-    const scheduleUpdate = () => {
-      window.cancelAnimationFrame(rafId);
-      rafId = window.requestAnimationFrame(updatePill);
-    };
-
-    updatePill();
-    const observer =
-      typeof ResizeObserver !== "undefined" && navRef.current
-        ? new ResizeObserver(scheduleUpdate)
-        : null;
-    if (observer && navRef.current) observer.observe(navRef.current);
-
-    return () => {
-      window.cancelAnimationFrame(rafId);
-      observer?.disconnect();
-    };
-  }, [activeView, topTabs]);
 
   // Circular ripple reveal from clicked Sun/Moon button on Light <-> Dark switch
   const triggerThemeChange = (nextDark: boolean, event: MouseEvent<HTMLButtonElement>) => {
@@ -264,70 +223,147 @@ export function BentoShell<TView extends string>({
 
   const activeRailIndex = railItems.findIndex((item) => item.id === activeView);
 
+  const firstRailItem = railItems[0];
+  const groupedRailItems = railItems.slice(1);
+
+  const renderSidebarItem = (item: RailNavItem<TView>) => {
+    const Icon = item.icon;
+    const active = activeView === item.id;
+    return (
+      <button
+        key={item.id}
+        type="button"
+        onClick={() => onSelectView(item.id)}
+        aria-label={item.label}
+        title={sidebarCollapsed ? item.label : undefined}
+        className={`group relative flex w-full items-center gap-2.5 rounded-full transition-all duration-200 ${
+          sidebarCollapsed ? "justify-center" : "justify-start"
+        }`}
+      >
+        <span
+          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-all duration-200 ${
+            active
+              ? "bg-[#18181B] text-white shadow-[0_6px_14px_rgba(15,23,42,0.18)] dark:bg-white dark:text-[#18181B]"
+              : "text-[#64748B] group-hover:bg-slate-100 group-hover:text-[#0F172A] dark:text-slate-400 dark:group-hover:bg-white/[0.08] dark:group-hover:text-white"
+          }`}
+        >
+          <Icon className="h-[17px] w-[17px] stroke-[1.8]" />
+        </span>
+        {!sidebarCollapsed && (
+          <span
+            className={`flex-1 truncate rounded-full px-3.5 py-2 text-left text-[12.5px] font-medium transition-all duration-200 ${
+              active
+                ? "bg-[#18181B] font-semibold text-white shadow-xs dark:bg-white dark:text-[#18181B]"
+                : "text-[#475569] group-hover:bg-slate-100 group-hover:text-[#0F172A] dark:text-slate-300 dark:group-hover:bg-white/[0.06] dark:group-hover:text-white"
+            }`}
+          >
+            {item.label}
+          </span>
+        )}
+        {sidebarCollapsed && (
+          <span className="pointer-events-none absolute left-14 z-50 hidden whitespace-nowrap rounded-full bg-[#18181B] px-3 py-1.5 text-[11px] font-medium text-white opacity-0 shadow-lg transition-all duration-200 group-hover:translate-x-0.5 group-hover:opacity-100 md:block dark:bg-white dark:text-[#18181B]">
+            {item.label}
+          </span>
+        )}
+      </button>
+    );
+  };
+
   return (
     <div className={`${darkMode ? "dark" : ""} ${isThemeMorphing ? "theme-morphing" : ""}`}>
       <div
         className="classio-dashboard relative flex min-h-dvh w-full min-w-0 transition-[background] duration-500"
         style={{ background: darkMode ? LAVENDER_CANVAS.dark : LAVENDER_CANVAS.light }}
       >
-        {/* Full-bleed edge-to-edge workspace with zero outer gap and zero full-screen blur texture overhead */}
-        <div className="classio-dashboard-frame relative z-10 flex w-full min-w-0 flex-1 flex-col px-3 py-4 sm:px-7 sm:py-5">
-          {/* TOP NAVIGATION BAR */}
-          <header className="animate-fade-up relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-3">
+        <div className="classio-dashboard-frame relative z-10 flex w-full min-w-0 flex-1 flex-col gap-4 px-3 py-4 sm:px-6 sm:py-5 md:flex-row md:gap-5 lg:h-full lg:overflow-hidden">
+          {/* LEFT HOVER-EXPANDABLE SIDEBAR */}
+          <aside
+            aria-label="Primary navigation"
+            onMouseEnter={() => setSidebarHovered(true)}
+            onMouseLeave={() => setSidebarHovered(false)}
+            className={`relative z-40 flex shrink-0 flex-row items-center justify-between gap-3 rounded-[24px] border border-white/95 bg-white p-3 text-[#475569] shadow-[0_12px_32px_-8px_rgba(30,27,75,0.06)] transition-[width,background-color] duration-300 ease-out md:flex-col md:items-stretch md:justify-between dark:border-white/[0.08] dark:bg-[#161528]/95 dark:text-slate-300 ${
+              sidebarCollapsed ? "md:w-[68px]" : "md:w-[228px]"
+            }`}
+          >
+            {/* Brand */}
             <button
               type="button"
-              onClick={() => onSelectView(topTabs[0].id)}
-              className="group flex items-center gap-3 text-left"
+              onClick={() => {
+                const home = railItems[0]?.id ?? topTabs?.[0]?.id;
+                if (home) onSelectView(home);
+              }}
+              className={`group flex items-center gap-3 text-left ${
+                sidebarCollapsed ? "md:justify-center" : "px-1 pt-1"
+              }`}
               title="classio. · Sunrise Public School"
             >
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-[#18181B] text-white shadow-sm transition-all duration-300 group-hover:scale-105 group-hover:-rotate-3 group-active:scale-95 dark:bg-white dark:text-[#18181B]">
-                <BookOpen className="h-5 w-5 stroke-[2]" />
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#18181B] text-white shadow-sm transition-transform duration-300 group-hover:scale-105 dark:bg-white dark:text-[#18181B]">
+                <BookOpen className="h-[18px] w-[18px] stroke-[2]" />
               </span>
-              <span className="text-[19px] font-semibold tracking-[-0.02em] text-[#0F172A] transition-colors duration-500 dark:text-white">
-                classio<span className="text-indigo-500">.</span>
-              </span>
+              {!sidebarCollapsed && (
+                <span className="hidden text-[18px] font-semibold tracking-[-0.02em] text-[#0F172A] md:inline dark:text-white">
+                  classio<span className="text-indigo-500">.</span>
+                </span>
+              )}
             </button>
 
-            {/* Center floating pill navigation with animated sliding active pill */}
+            {/* Navigation items */}
             <nav
-              ref={navRef}
-              aria-label="Primary navigation"
-              className="classio-scroll relative order-3 flex w-full min-w-0 items-center justify-start gap-1 overflow-x-auto rounded-full bg-white p-1.5 shadow-[0_6px_20px_rgba(30,27,75,0.04)] transition-colors duration-500 xl:order-2 xl:w-auto dark:border dark:border-white/[0.08] dark:bg-[#161528]"
+              aria-label="Portal sections"
+              className="flex flex-1 flex-row items-center gap-1.5 overflow-x-auto md:my-auto md:flex-none md:flex-col md:items-stretch md:gap-2.5 md:overflow-visible"
             >
-              {/* Sliding active background pill */}
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute top-1.5 bottom-1.5 rounded-full bg-[#18181B] shadow-xs transition-[transform,width,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] dark:bg-white"
-                style={{
-                  width: `${pillStyle.width}px`,
-                  transform: `translateX(${pillStyle.left - 6}px)`,
-                  opacity: pillStyle.visible ? 1 : 0,
-                }}
-              />
+              {firstRailItem && <div className="shrink-0">{renderSidebarItem(firstRailItem)}</div>}
 
-              {topTabs.map((tab) => {
-                const isActive = activeView === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    ref={(el) => {
-                      tabRefs.current[tab.id] = el;
-                    }}
-                    type="button"
-                    onClick={() => onSelectView(tab.id)}
-                    className={`relative z-10 whitespace-nowrap rounded-full px-4 sm:px-5 py-2 text-[13px] font-medium transition-colors duration-200 active:scale-[0.97] ${isActive
-                      ? "text-white dark:text-[#18181B]"
-                      : "text-[#64748B] hover:text-[#0F172A] dark:text-slate-400 dark:hover:text-white"
-                      }`}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
+              {groupedRailItems.length > 0 && (
+                <div className="flex flex-row gap-1.5 rounded-2xl bg-[#F5F6FA] p-1.5 md:flex-col md:gap-1.5 dark:bg-white/[0.04]">
+                  {groupedRailItems.map(renderSidebarItem)}
+                </div>
+              )}
             </nav>
 
-            {/* Right unified white capsule pill */}
-            <div className="order-2 relative flex items-center gap-2 rounded-full bg-white py-1.5 pr-1.5 pl-3 shadow-[0_6px_20px_rgba(30,27,75,0.04)] transition-colors duration-500 ml-auto xl:order-3 dark:border dark:border-white/[0.08] dark:bg-[#161528]">
+            {/* Pin / Unpin toggle */}
+            <button
+              type="button"
+              onClick={() => setSidebarPinned((prev) => !prev)}
+              aria-label={sidebarPinned ? "Unpin sidebar" : "Pin sidebar open"}
+              title={sidebarPinned ? "Unpin sidebar" : "Pin sidebar open"}
+              className={`hidden items-center gap-2.5 rounded-full py-1.5 text-[#64748B] transition hover:text-[#0F172A] md:flex dark:text-slate-400 dark:hover:text-white ${
+                sidebarCollapsed ? "justify-center" : "px-1"
+              }`}
+            >
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F5F6FA] text-[#334155] dark:bg-white/[0.06] dark:text-slate-300">
+                {sidebarPinned ? (
+                  <PanelLeftClose className="h-4 w-4" />
+                ) : (
+                  <PanelLeftOpen className="h-4 w-4" />
+                )}
+              </span>
+              {!sidebarCollapsed && (
+                <span className="truncate text-[12.5px] font-medium text-[#475569] dark:text-slate-300">
+                  {sidebarPinned ? "Unpin Sidebar" : "Pin Sidebar"}
+                </span>
+              )}
+            </button>
+          </aside>
+
+          {/* RIGHT WORKSPACE COLUMN */}
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4">
+            {/* TOP UTILITY BAR */}
+            <header className="animate-fade-up relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-4">
+              <div key={activeView} className="animate-fade-up">
+                <h1 className="text-[clamp(1.6rem,5vw,2.25rem)] font-medium break-words leading-[1.12] tracking-[-0.03em] text-[#0F172A] transition-colors duration-500 dark:text-white">
+                  {pageTitle}
+                </h1>
+                <p className="mt-1 text-[12.5px] font-normal text-[#64748B] transition-colors duration-500 dark:text-slate-400">
+                  {pageSubtitle}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                {headerActions && <div className="flex flex-wrap items-center gap-2">{headerActions}</div>}
+
+                {/* Right unified white capsule pill */}
+                <div className="relative flex items-center gap-2 rounded-full bg-white py-1.5 pr-1.5 pl-3 shadow-[0_6px_20px_rgba(30,27,75,0.04)] transition-colors duration-500 dark:border dark:border-white/[0.08] dark:bg-[#161528]">
               {onOpenSearch && (
                 <button
                   type="button"
@@ -354,6 +390,16 @@ export function BentoShell<TView extends string>({
                 {notifications.length > 0 && (
                   <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-[#181A2A]" />
                 )}
+              </button>
+
+              <button
+                type="button"
+                onClick={(e) => triggerThemeChange(!darkMode, e)}
+                className="flex h-8 w-8 items-center justify-center rounded-full text-[#334155] transition duration-200 hover:scale-110 hover:bg-slate-100 hover:text-[#0F172A] active:scale-95 dark:text-slate-200 dark:hover:bg-white/10"
+                aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+                title={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+              >
+                {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
               </button>
 
               <span className="hidden sm:inline-flex items-center rounded-full bg-[#F5F6FA] px-3 py-1 text-[11.5px] font-medium text-[#334155] transition-colors duration-500 dark:bg-white/10 dark:text-slate-200">
@@ -471,137 +517,12 @@ export function BentoShell<TView extends string>({
                   </div>
                 </div>
               )}
-            </div>
-          </header>
-
-          {/* WORKSPACE GRID: Full-height 44px Left Rail + Right Content Column (Page Header + Main) */}
-          <div className="mt-4 flex min-h-0 min-w-0 flex-1 flex-col gap-4 md:grid md:grid-cols-[44px_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)] md:gap-x-5 md:gap-y-4">
-            {/* PAGE HEADER */}
-            <div className="min-w-0 flex shrink-0 flex-wrap items-end justify-between gap-3 md:col-start-2 md:row-start-1">
-              <div key={activeView} className="animate-fade-up">
-                <h1 className="text-[clamp(1.6rem,5vw,2.25rem)] font-medium break-words leading-[1.12] tracking-[-0.03em] text-[#0F172A] transition-colors duration-500 dark:text-white">
-                  {pageTitle}
-                </h1>
-                <p className="mt-1 text-[12.5px] font-normal text-[#64748B] transition-colors duration-500 dark:text-slate-400">
-                  {pageSubtitle}
-                </p>
               </div>
-              {headerActions && <div className="flex flex-wrap items-center gap-2">{headerActions}</div>}
-            </div>
-
-            {/* LEFT FLOATING RAIL: brand above -> centered tool pill -> bottom utility pill */}
-            <aside
-              aria-label="Secondary portal tools"
-              className="classio-dashboard-rail relative z-40 flex min-w-0 shrink-0 flex-row items-center justify-between gap-2 md:col-start-1 md:row-span-2 md:row-start-1 md:w-11 md:flex-col md:items-center md:justify-between md:pb-10"
-            >
-              {/* Invisible top anchor so justify-between centers the middle pill evenly between top brand and bottom toggle */}
-              <span aria-hidden="true" className="hidden md:block md:h-0" />
-
-              {/* Center tool pill: 1px border + 4px padding + 34px circle = 44px exact */}
-              <div className="classio-scroll relative flex min-w-0 flex-row items-center gap-1.5 overflow-x-auto rounded-full border border-white/95 bg-white p-[4px] shadow-[0_8px_24px_rgba(30,27,75,0.05)] transition-colors duration-500 md:w-11 md:flex-col md:gap-2.5 md:overflow-visible dark:border-white/[0.08] dark:bg-[#161528]">
-                {activeRailIndex >= 0 && (
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute top-[4px] left-[4px] hidden h-[34px] w-[34px] rounded-full bg-[#18181B] shadow-[0_6px_14px_rgba(15,23,42,0.22)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] md:block dark:bg-white dark:shadow-[0_6px_14px_rgba(0,0,0,0.45)]"
-                    style={{
-                      transform: `translateY(${activeRailIndex * 44}px)`,
-                    }}
-                  />
-                )}
-
-                {railItems.map((item) => {
-                  const Icon = item.icon;
-                  const active = activeView === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => onSelectView(item.id)}
-                      aria-label={item.label}
-                      className={`group relative z-10 flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full transition-all duration-200 active:scale-90 ${active
-                        ? "bg-[#18181B] text-white md:bg-transparent dark:bg-white dark:text-[#18181B] md:dark:bg-transparent"
-                        : "text-[#64748B] hover:scale-105 hover:bg-slate-100 hover:text-[#0F172A] dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white"
-                        }`}
-                    >
-                      <Icon className="h-[17px] w-[17px] stroke-[1.75]" />
-                      <span className="pointer-events-none absolute left-12 z-50 hidden whitespace-nowrap rounded-full bg-[#18181B] px-3 py-1.5 text-[11px] font-medium text-white opacity-0 shadow-lg transition-all duration-200 group-hover:translate-x-0.5 group-hover:opacity-100 md:block dark:bg-white dark:text-[#18181B]">
-                        {item.label}
-                      </span>
-                    </button>
-                  );
-                })}
               </div>
-
-              {/* Bottom utility pill (Sun, Moon, Reset demo, Sign out): 1px border + 4px padding + 34px circle = 44px exact */}
-              <div className="relative flex shrink-0 flex-row items-center gap-1.5 rounded-full border border-white/95 bg-white p-[4px] shadow-[0_8px_24px_rgba(30,27,75,0.05)] transition-colors duration-500 md:w-11 md:flex-col md:gap-2 dark:border-white/[0.08] dark:bg-[#161528]">
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute top-[4px] left-[4px] hidden h-[34px] w-[34px] rounded-full bg-[#18181B] shadow-[0_6px_14px_rgba(15,23,42,0.22)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] md:block dark:bg-white dark:shadow-[0_6px_14px_rgba(0,0,0,0.45)]"
-                  style={{
-                    transform: `translateY(${darkMode ? 42 : 0}px)`,
-                  }}
-                />
-
-                <button
-                  type="button"
-                  onClick={(e) => triggerThemeChange(false, e)}
-                  aria-label="Light mode"
-                  className={`group relative z-10 flex h-[34px] w-[34px] items-center justify-center rounded-full transition-all duration-300 active:scale-90 ${!darkMode
-                    ? "bg-[#18181B] text-white md:bg-transparent rotate-0"
-                    : "text-[#64748B] hover:bg-white/10 hover:text-white -rotate-45"
-                    }`}
-                >
-                  <Sun className="h-[17px] w-[17px] stroke-[1.75]" />
-                  <span className="pointer-events-none absolute left-12 z-50 hidden whitespace-nowrap rounded-full bg-[#18181B] px-3 py-1.5 text-[11px] font-medium text-white opacity-0 shadow-lg transition-all duration-200 group-hover:translate-x-0.5 group-hover:opacity-100 md:block dark:bg-white dark:text-[#18181B]">
-                    Light theme
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={(e) => triggerThemeChange(true, e)}
-                  aria-label="Dark mode"
-                  className={`group relative z-10 flex h-[34px] w-[34px] items-center justify-center rounded-full transition-all duration-300 active:scale-90 ${darkMode
-                    ? "bg-white text-[#18181B] md:bg-transparent rotate-0"
-                    : "text-[#64748B] hover:bg-slate-100 hover:text-[#0F172A] rotate-12"
-                    }`}
-                >
-                  <Moon className="h-[17px] w-[17px] stroke-[1.75]" />
-                  <span className="pointer-events-none absolute left-12 z-50 hidden whitespace-nowrap rounded-full bg-[#18181B] px-3 py-1.5 text-[11px] font-medium text-white opacity-0 shadow-lg transition-all duration-200 group-hover:translate-x-0.5 group-hover:opacity-100 md:block dark:bg-white dark:text-[#18181B]">
-                    Dark theme
-                  </span>
-                </button>
-
-                <div className="h-4 w-px bg-slate-200/80 md:h-px md:w-5 dark:bg-white/10" />
-
-                <button
-                  type="button"
-                  onClick={onResetDemo}
-                  aria-label="Reset demo"
-                  className="group relative flex h-[34px] w-[34px] items-center justify-center rounded-full text-[#64748B] transition-all duration-200 hover:rotate-[-35deg] hover:bg-slate-100 hover:text-[#0F172A] active:scale-90 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white"
-                >
-                  <RotateCcw className="h-[16px] w-[16px] stroke-[1.75]" />
-                  <span className="pointer-events-none absolute left-12 z-50 hidden whitespace-nowrap rounded-full bg-[#18181B] px-3 py-1.5 text-[11px] font-medium text-white opacity-0 shadow-lg transition-all duration-200 group-hover:translate-x-0.5 group-hover:opacity-100 md:block dark:bg-white dark:text-[#18181B]">
-                    Reset demo
-                  </span>
-                </button>
-                {onLogout && (
-                  <button
-                    type="button"
-                    onClick={onLogout}
-                    aria-label="Sign out"
-                    className="group relative flex h-[34px] w-[34px] items-center justify-center rounded-full text-[#64748B] transition-all duration-200 hover:bg-rose-50 hover:text-rose-600 active:scale-90 dark:text-slate-400 dark:hover:bg-rose-500/15 dark:hover:text-rose-300"
-                  >
-                    <LogOut className="h-[16px] w-[16px] stroke-[1.75]" />
-                    <span className="pointer-events-none absolute left-12 z-50 hidden whitespace-nowrap rounded-full bg-[#18181B] px-3 py-1.5 text-[11px] font-medium text-white opacity-0 shadow-lg transition-all duration-200 group-hover:translate-x-0.5 group-hover:opacity-100 md:block dark:bg-white dark:text-[#18181B]">
-                      Sign out
-                    </span>
-                  </button>
-                )}
-              </div>
-            </aside>
+            </header>
 
             {/* MAIN WORKSPACE */}
-            <main className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col md:col-start-2 md:row-start-2">
+            <main className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
               <div key={activeView} className="animate-tab-enter flex min-h-0 min-w-0 flex-1 flex-col">
                 {children}
               </div>

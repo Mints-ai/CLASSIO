@@ -8,6 +8,7 @@ import {
   CalendarCheck,
   Check,
   ChevronDown,
+  ClipboardCheck,
   Clock,
   Leaf,
   Maximize2,

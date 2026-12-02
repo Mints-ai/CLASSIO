@@ -96,10 +96,12 @@ const TOP_TABS: NavTabItem<TeacherView>[] = [
 ];
 
 const RAIL_ITEMS: RailNavItem<TeacherView>[] = [
-  { id: "attendance", label: "Register & Absences", icon: CalendarCheck },
-  { id: "messages", label: "Parent Messages", icon: MessageSquare },
+  { id: "today", label: "Today", icon: LayoutGrid },
+  { id: "timetable", label: "Timetable", icon: Clock },
   { id: "posts", label: "Lesson & Recap", icon: Sparkles },
   { id: "materials", label: "Teaching Materials", icon: FolderOpen },
+  { id: "attendance", label: "Register & Absences", icon: CalendarCheck },
+  { id: "messages", label: "Parent Messages", icon: MessageSquare },
   { id: "growth", label: "Student Growth", icon: Award },
 ];
 

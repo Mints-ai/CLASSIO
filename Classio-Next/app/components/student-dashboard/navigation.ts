@@ -1,4 +1,16 @@
-import { CalendarCheck, CalendarDays, FlaskConical, IndianRupee, MessageSquare, Trophy } from "lucide-react";
+import {
+  BookOpen,
+  CalendarCheck,
+  CalendarDays,
+  ClipboardCheck,
+  Clock,
+  FlaskConical,
+  IndianRupee,
+  LayoutGrid,
+  MessageSquare,
+  TrendingUp,
+  Trophy,
+} from "lucide-react";
 import type { NavTabItem, RailNavItem } from "../shared/BentoShell";
 import type { ActiveView } from "./types";
 
@@ -11,6 +23,11 @@ export const TOP_TABS: NavTabItem<ActiveView>[] = [
 ];
 
 export const RAIL_ITEMS: RailNavItem<ActiveView>[] = [
+  { id: "today", label: "Today", icon: LayoutGrid },
+  { id: "timetable", label: "Timetable", icon: Clock },
+  { id: "learning", label: "Learning", icon: BookOpen },
+  { id: "homework", label: "Homework", icon: ClipboardCheck },
+  { id: "progress", label: "Progress", icon: TrendingUp },
   { id: "attendance", label: "Attendance", icon: CalendarCheck },
   { id: "messages", label: "Messages", icon: MessageSquare },
   { id: "events", label: "Events", icon: CalendarDays },

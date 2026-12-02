@@ -70,6 +70,7 @@ const TOP_TABS: NavTabItem<ManagementView>[] = [
 ];
 
 const RAIL_ITEMS: RailNavItem<ManagementView>[] = [
+  { id: "today", label: "Overview", icon: LayoutGrid },
   { id: "approvals", label: "Pending Approvals", icon: FileCheck2 },
   { id: "classes", label: "Classes & Staff", icon: Building2 },
   { id: "people", label: "Pupils & Guardians", icon: Users },
@@ -595,55 +596,55 @@ export default function ManagementDashboard({
 
               {/* Right: 2x2 Class Sections Matrix */}
               <section className="animate-fade-up stagger-3 flex flex-col justify-between rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-7 dark:border-white/[0.08] dark:bg-[#161528]/95 dark:shadow-[0_18px_45px_-12px_rgba(0,0,0,0.6)]">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h2 className="text-[18px] font-medium tracking-[-0.02em] text-[#0F172A] dark:text-white">
-                        Sections Matrix (1A–4A)
-                      </h2>
-                      <p className="text-[12px] text-[#94A3B8]">
-                        Teacher assignments & daily class readiness
-                      </p>
-                    </div>
-                    <div className="flex h-9 items-center gap-2 rounded-full bg-[#F5F6FA] pr-3 pl-3.5 dark:bg-white/5">
-                      <input
-                        type="text"
-                        value={query}
-                        onChange={(e) => setQuery(e.target.value)}
-                        placeholder="Filter classes..."
-                        className="w-28 bg-transparent text-[12px] text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none dark:text-white"
-                      />
-                      <Search className="h-3.5 w-3.5 text-[#64748B]" />
-                    </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-[18px] font-medium tracking-[-0.02em] text-[#0F172A] dark:text-white">
+                      Sections Matrix (1A–4A)
+                    </h2>
+                    <p className="text-[12px] text-[#94A3B8]">
+                      Teacher assignments & daily class readiness
+                    </p>
                   </div>
+                  <div className="flex h-9 items-center gap-2 rounded-full bg-[#F5F6FA] pr-3 pl-3.5 dark:bg-white/5">
+                    <input
+                      type="text"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      placeholder="Filter classes..."
+                      className="w-28 bg-transparent text-[12px] text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none dark:text-white"
+                    />
+                    <Search className="h-3.5 w-3.5 text-[#64748B]" />
+                  </div>
+                </div>
 
-                  <div className="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    {filteredClasses.map((cls) => {
-                      const teacher =
-                        state.staff.find((s) => s.id === state.classTeachers[cls.grade])?.name ||
-                        "Unassigned";
-                      const classPupils = state.pupils.filter((p) => p.grade === cls.grade);
-                      const classMarked = classPupils.filter((p) => p.attendance !== "Not marked").length;
-                      return (
-                        <button
-                          key={cls.grade}
-                          type="button"
-                          onClick={() => setActiveView("classes")}
-                          className={`flex items-center justify-between gap-3 rounded-2xl p-3.5 text-left transition hover:-translate-y-0.5 hover:shadow-xs ${cls.tone}`}
-                        >
-                          <div className="min-w-0">
-                            <p className="text-[13.5px] font-medium">
-                              Class {cls.grade} · {teacher}
-                            </p>
-                            <p className="mt-0.5 truncate text-[11.5px] opacity-80">{cls.subject}</p>
-                          </div>
-                          <span className="shrink-0 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-[#0F172A] dark:bg-black/30 dark:text-white">
-                            {classMarked}/{classPupils.length} marked
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </section>
+                <div className="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {filteredClasses.map((cls) => {
+                    const teacher =
+                      state.staff.find((s) => s.id === state.classTeachers[cls.grade])?.name ||
+                      "Unassigned";
+                    const classPupils = state.pupils.filter((p) => p.grade === cls.grade);
+                    const classMarked = classPupils.filter((p) => p.attendance !== "Not marked").length;
+                    return (
+                      <button
+                        key={cls.grade}
+                        type="button"
+                        onClick={() => setActiveView("classes")}
+                        className={`flex items-center justify-between gap-3 rounded-2xl p-3.5 text-left transition hover:-translate-y-0.5 hover:shadow-xs ${cls.tone}`}
+                      >
+                        <div className="min-w-0">
+                          <p className="text-[13.5px] font-medium">
+                            Class {cls.grade} · {teacher}
+                          </p>
+                          <p className="mt-0.5 truncate text-[11.5px] opacity-80">{cls.subject}</p>
+                        </div>
+                        <span className="shrink-0 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-[#0F172A] dark:bg-black/30 dark:text-white">
+                          {classMarked}/{classPupils.length} marked
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
             </div>
 
             {/* BOTTOM ROW: Separate Fee Follow-Ups & Recent Activity Cards */}
