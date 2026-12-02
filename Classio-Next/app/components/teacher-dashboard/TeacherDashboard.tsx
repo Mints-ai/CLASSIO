@@ -33,6 +33,8 @@ import {
 import { CircularRing, type CircularRingItem } from "../shared/CircularRing";
 import { usePersistedDashboardState, useToastMessage } from "../shared/useDashboardMemory";
 
+import { ObservationWorkspace } from "./ObservationWorkspace";
+
 const TIME_FORMATTER = new Intl.DateTimeFormat("en-IN", {
   hour: "2-digit",
   minute: "2-digit",
@@ -943,7 +945,7 @@ export default function TeacherDashboard({
         ) : activeView === "timetable" ? (
           <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 xl:grid-cols-12">
             <section className="flex min-h-0 flex-col overflow-hidden rounded-[24px] border border-white/95 bg-white p-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] xl:col-span-9 dark:border-white/10 dark:bg-[#181A2A]">
-              <div className="classio-scroll min-h-0 flex-1 overflow-auto pr-1">
+              <div className="classio-scroll min-h-0 min-w-0 flex-1 overflow-auto pr-1" role="region" aria-label="Weekly timetable, scroll to see all days" tabIndex={0}>
                 <div className="min-w-[740px]">
                   <div className="sticky top-0 z-20 grid grid-cols-[56px_repeat(7,minmax(0,1fr))] items-center bg-white pb-3 dark:bg-[#181A2A]">
                     <div />
@@ -1177,7 +1179,7 @@ export default function TeacherDashboard({
                   value={newMaterialTitle}
                   onChange={(e) => setNewMaterialTitle(e.target.value)}
                   placeholder="Add new teaching worksheet or guide title..."
-                  className="min-w-[220px] flex-1 rounded-full border border-slate-200 bg-[#FAFBFD] px-4 py-2 text-sm text-[#0F172A] focus:outline-none dark:border-white/10 dark:bg-white/5 dark:text-white"
+                  className="w-full min-w-0 rounded-full sm:w-auto sm:flex-1 border border-slate-200 bg-[#FAFBFD] px-4 py-2 text-sm text-[#0F172A] focus:outline-none dark:border-white/10 dark:bg-white/5 dark:text-white"
                 />
                 <button
                   type="submit"
@@ -1624,30 +1626,7 @@ export default function TeacherDashboard({
               </div>
             </section>
 
-            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-              {[
-                { name: "Anaya Nair", grade: "4A", avg: "86%", note: "Excelling in fractions & reading circle." },
-                { name: "Kabir Thomas", grade: "4A", avg: "83%", note: "Steady improvement in EVS field notes." },
-              ].map((s) => (
-                <div
-                  key={s.name}
-                  className="flex items-center justify-between rounded-[24px] border border-white/95 bg-white p-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] dark:border-white/10 dark:bg-[#181A2A]"
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#DFD9FC] text-[#312E81]">
-                      <Users className="h-4 w-4" />
-                    </span>
-                    <div>
-                      <p className="text-sm font-medium text-[#0F172A] dark:text-white">{s.name}</p>
-                      <p className="text-xs text-[#94A3B8]">{s.note}</p>
-                    </div>
-                  </div>
-                  <span className="text-[22px] font-normal tabular-nums text-[#0F172A] dark:text-white">
-                    {s.avg}
-                  </span>
-                </div>
-              ))}
-            </div>
+            <ObservationWorkspace />
           </div>
         )}
       </BentoShell>

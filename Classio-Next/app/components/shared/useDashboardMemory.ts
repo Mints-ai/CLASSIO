@@ -11,7 +11,8 @@ const THEME_STORAGE_KEY = "classio-theme";
  */
 export function usePersistedDashboardState<T extends object>(
   storageKey: string,
-  createInitialState: () => T
+  createInitialState: () => T,
+  saveDelayMs = 250
 ) {
   const [state, setState] = useState<T>(createInitialState);
   const [darkMode, setDarkMode] = useState(false);
@@ -35,15 +36,20 @@ export function usePersistedDashboardState<T extends object>(
 
   useEffect(() => {
     if (!hydrated) return;
-    const timer = window.setTimeout(() => {
+    function save() {
       try {
         window.localStorage.setItem(storageKey, JSON.stringify(state));
       } catch {
         // Ignore quota errors.
       }
-    }, 250);
+    }
+    if (saveDelayMs === 0) {
+      save();
+      return;
+    }
+    const timer = window.setTimeout(save, saveDelayMs);
     return () => window.clearTimeout(timer);
-  }, [state, hydrated, storageKey]);
+  }, [state, hydrated, storageKey, saveDelayMs]);
 
   useEffect(() => {
     if (!hydrated) return;

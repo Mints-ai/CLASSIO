@@ -220,3 +220,25 @@
     animation: none !important;
   }
 }
+
+/* Short windows use normal page scrolling so dashboard panels retain their content height. */
+@media (min-width: 1024px) and (min-height: 780px) {
+  .classio-dashboard {
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  .classio-dashboard-frame {
+    height: 100%;
+    overflow: hidden;
+  }
+}
+
+@media (min-width: 768px) and (max-height: 779px),
+       (min-width: 768px) and (max-width: 1023px) {
+  .classio-dashboard-rail {
+    align-self: start;
+    justify-content: flex-start;
+    padding-bottom: 0;
+  }
+}

@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import type { AuthSession } from "../lib/auth";
+import { DEMO_PUPILS } from "./components/shared/pupil-observations";
 
 const DashboardFallback = () => (
   <div
@@ -16,6 +17,10 @@ const DashboardFallback = () => (
 
 const StudentDashboard = dynamic(
   () => import("./components/student-dashboard/StudentDashboard"),
+  { loading: DashboardFallback }
+);
+const PupilDashboard = dynamic(
+  () => import("./components/student-dashboard/PupilDashboard"),
   { loading: DashboardFallback }
 );
 const TeacherDashboard = dynamic(
@@ -37,7 +42,11 @@ export default function Portal({
   onSwitchRole?: (role: "student" | "teacher" | "management") => void;
 }) {
   if (session.role === "student") {
-    return <StudentDashboard onLogout={onLogout} onSwitchRole={onSwitchRole} />;
+    if (session.pupilId === "anaya") {
+      return <StudentDashboard onLogout={onLogout} onSwitchRole={onSwitchRole} />;
+    }
+    const pupil = DEMO_PUPILS.find((item) => item.id === session.pupilId);
+    return pupil ? <PupilDashboard key={pupil.id} pupil={pupil} onLogout={onLogout} onSwitchRole={onSwitchRole} /> : null;
   }
   if (session.role === "teacher") {
     return <TeacherDashboard onLogout={onLogout} onSwitchRole={onSwitchRole} />;

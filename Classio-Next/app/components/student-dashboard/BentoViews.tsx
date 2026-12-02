@@ -26,6 +26,7 @@ import {
   Sparkles,
   Users,
 } from "lucide-react";
+import { PupilProgressUpdates } from "./PupilProgressUpdates";
 import { LearningProgressChart } from "./LearningProgressChart";
 import { STUDENT_PROFILE, TEACHERS, TERM_FEES, TODAY_LESSONS, WEEKLY_TIMETABLE } from "./data";
 import type {
@@ -85,7 +86,7 @@ export function TimetableView({
     <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 xl:grid-cols-12">
       {/* Left: 7-Day Hourly Schedule Grid (fixed height card, internal scroll) */}
       <section className="flex min-h-0 flex-col overflow-hidden rounded-[24px] border border-white/95 bg-white p-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] xl:col-span-9 dark:border-white/10 dark:bg-[#181A2A]">
-        <div className="classio-scroll min-h-0 flex-1 overflow-auto pr-1">
+        <div className="classio-scroll min-h-0 min-w-0 flex-1 overflow-auto pr-1" role="region" aria-label="Weekly timetable, scroll to see all days" tabIndex={0}>
           <div className="min-w-[740px]">
             {/* Day Column Headers */}
             <div className="sticky top-0 z-20 grid grid-cols-[56px_repeat(7,minmax(0,1fr))] items-center bg-white pb-3 dark:bg-[#181A2A]">
@@ -464,6 +465,7 @@ export function ProgressFullView({
           </div>
         ))}
       </div>
+      <PupilProgressUpdates pupilId="anaya" />
     </div>
   );
 }
@@ -507,6 +509,7 @@ const ATTENDANCE_MONTHS = [
 export function RailSectionView({
   section,
   state,
+  pupilName = STUDENT_PROFILE.name,
   onBackToday,
   onOpenAttendanceModal,
   onMarkPresent,
@@ -519,9 +522,10 @@ export function RailSectionView({
 }: {
   section: Exclude<ActiveView, "today" | "timetable" | "learning" | "homework" | "progress">;
   state: StudentDashboardState;
+  pupilName?: string;
   onBackToday: () => void;
-  onOpenAttendanceModal: () => void;
-  onMarkPresent: () => void;
+  onOpenAttendanceModal?: () => void;
+  onMarkPresent?: () => void;
   onSendMessage: (teacherId: string, text: string) => void;
   onToggleEventRsvp: (id: string) => void;
   onToggleClub: (id: string) => void;
@@ -1198,7 +1202,7 @@ export function RailSectionView({
             <span>Demo Simulations</span>
           </h2>
           <p className="mt-0.5 text-xs text-[#94A3B8] dark:text-slate-400">
-            Preview different school-day states for Anaya Nair without leaving the dashboard
+            Preview different school-day states for {pupilName} without leaving the dashboard
           </p>
         </div>
         <button
@@ -1216,7 +1220,7 @@ export function RailSectionView({
           {
             id: "normal" as const,
             title: "Morning Arrival",
-            desc: "Marks Anaya present and resets daily tasks to morning baseline.",
+            desc: `Marks ${pupilName.split(" ")[0]} present and resets homework progress.`,
             tone: "bg-[#D1F2DB] text-[#064E3B]",
           },
           {
@@ -1228,7 +1232,9 @@ export function RailSectionView({
           {
             id: "absent" as const,
             title: "Reported Absence",
-            desc: "Simulates a family medical absence submission for Wed, 25 Nov.",
+            desc: pupilName === STUDENT_PROFILE.name
+              ? "Simulates a family medical absence submission for Wed, 25 Nov."
+              : "Shows an absent status for Wed, 25 Nov.",
             tone: "bg-[#FDE2CA] text-[#78350F]",
           },
           {

@@ -6,12 +6,9 @@ import {
   BookOpen,
   Calculator,
   CalendarCheck,
-  CalendarDays,
   Check,
   ChevronDown,
   Clock,
-  FlaskConical,
-  IndianRupee,
   Leaf,
   Maximize2,
   Megaphone,
@@ -19,10 +16,10 @@ import {
   Palette,
   Plus,
   Search,
-  Trophy,
 } from "lucide-react";
-import { BentoShell, type NotificationItem, type RailNavItem, type NavTabItem } from "../shared/BentoShell";
+import { BentoShell, type NotificationItem } from "../shared/BentoShell";
 import { usePersistedDashboardState, useToastMessage } from "../shared/useDashboardMemory";
+import { TOP_TABS, RAIL_ITEMS } from "./navigation";
 import { LearningProgressChart } from "./LearningProgressChart";
 import {
   ANNOUNCEMENTS,
@@ -67,23 +64,6 @@ const TIME_FORMATTER = new Intl.DateTimeFormat("en-IN", {
   hour: "2-digit",
   minute: "2-digit",
 });
-
-const TOP_TABS: NavTabItem<ActiveView>[] = [
-  { id: "today", label: "Today" },
-  { id: "timetable", label: "Timetable" },
-  { id: "learning", label: "Learning" },
-  { id: "homework", label: "Homework" },
-  { id: "progress", label: "Progress" },
-];
-
-const RAIL_ITEMS: RailNavItem<ActiveView>[] = [
-  { id: "attendance", label: "Attendance", icon: CalendarCheck },
-  { id: "messages", label: "Messages", icon: MessageSquare },
-  { id: "events", label: "Events", icon: CalendarDays },
-  { id: "extracurriculars", label: "Extracurriculars", icon: Trophy },
-  { id: "fees", label: "Fees", icon: IndianRupee },
-  { id: "simulations", label: "Demo Simulations", icon: FlaskConical },
-];
 
 const LESSON_CARD_STYLES: Record<LessonItem["tone"], string> = {
   lavender: "bg-[#DFD9FC] text-[#0F172A] dark:bg-[#2B264A] dark:text-indigo-50",
@@ -503,9 +483,9 @@ export default function StudentDashboard({
         toast={toast}
       >
         {activeView === "today" ? (
-          <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 lg:grid-cols-12">
+          <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 xl:grid-cols-12">
             {/* LEFT COLUMN (4 Columns): Today's Timetable */}
-            <section className="animate-fade-up stagger-1 flex min-h-0 flex-col overflow-hidden rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-4 dark:border-white/[0.08] dark:bg-[#161528]/95 dark:shadow-[0_18px_45px_-12px_rgba(0,0,0,0.6)]">
+            <section className="animate-fade-up stagger-1 flex min-h-0 flex-col overflow-hidden rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] xl:col-span-4 dark:border-white/[0.08] dark:bg-[#161528]/95 dark:shadow-[0_18px_45px_-12px_rgba(0,0,0,0.6)]">
               <div className="flex shrink-0 items-start justify-between gap-3">
                 <div>
                   <h2 className="text-[18px] font-medium tracking-[-0.02em] text-[#0F172A] dark:text-white">
@@ -603,7 +583,7 @@ export default function StudentDashboard({
             </section>
 
             {/* RIGHT COLUMN (8 Columns): Learning Progress + (Homework + Announcements) */}
-            <div className="flex min-h-0 flex-col gap-5 lg:col-span-8">
+            <div className="flex min-h-0 min-w-0 flex-col gap-5 xl:col-span-8">
               <div className="shrink-0">
                 <LearningProgressChart
                   range={progressRange}

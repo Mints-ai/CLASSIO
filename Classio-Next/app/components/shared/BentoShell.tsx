@@ -267,11 +267,11 @@ export function BentoShell<TView extends string>({
   return (
     <div className={`${darkMode ? "dark" : ""} ${isThemeMorphing ? "theme-morphing" : ""}`}>
       <div
-        className="relative flex min-h-screen w-full transition-[background] duration-500 lg:h-screen lg:overflow-hidden"
+        className="classio-dashboard relative flex min-h-dvh w-full min-w-0 transition-[background] duration-500"
         style={{ background: darkMode ? LAVENDER_CANVAS.dark : LAVENDER_CANVAS.light }}
       >
         {/* Full-bleed edge-to-edge workspace with zero outer gap and zero full-screen blur texture overhead */}
-        <div className="relative z-10 flex w-full flex-1 flex-col px-4 py-4 sm:px-7 sm:py-5 lg:h-full lg:overflow-hidden">
+        <div className="classio-dashboard-frame relative z-10 flex w-full min-w-0 flex-1 flex-col px-3 py-4 sm:px-7 sm:py-5">
           {/* TOP NAVIGATION BAR */}
           <header className="animate-fade-up relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-3">
             <button
@@ -292,7 +292,7 @@ export function BentoShell<TView extends string>({
             <nav
               ref={navRef}
               aria-label="Primary navigation"
-              className="relative order-3 flex w-full items-center justify-start gap-1 overflow-x-auto rounded-full bg-white p-1.5 shadow-[0_6px_20px_rgba(30,27,75,0.04)] transition-colors duration-500 md:order-2 md:w-auto dark:border dark:border-white/[0.08] dark:bg-[#161528]"
+              className="classio-scroll relative order-3 flex w-full min-w-0 items-center justify-start gap-1 overflow-x-auto rounded-full bg-white p-1.5 shadow-[0_6px_20px_rgba(30,27,75,0.04)] transition-colors duration-500 xl:order-2 xl:w-auto dark:border dark:border-white/[0.08] dark:bg-[#161528]"
             >
               {/* Sliding active background pill */}
               <span
@@ -327,7 +327,7 @@ export function BentoShell<TView extends string>({
             </nav>
 
             {/* Right unified white capsule pill */}
-            <div className="order-2 relative flex items-center gap-2 rounded-full bg-white py-1.5 pr-1.5 pl-3 shadow-[0_6px_20px_rgba(30,27,75,0.04)] transition-colors duration-500 md:order-3 dark:border dark:border-white/[0.08] dark:bg-[#161528]">
+            <div className="order-2 relative flex items-center gap-2 rounded-full bg-white py-1.5 pr-1.5 pl-3 shadow-[0_6px_20px_rgba(30,27,75,0.04)] transition-colors duration-500 ml-auto xl:order-3 dark:border dark:border-white/[0.08] dark:bg-[#161528]">
               {onOpenSearch && (
                 <button
                   type="button"
@@ -374,7 +374,7 @@ export function BentoShell<TView extends string>({
               </button>
 
               {notificationsOpen && (
-                <div className="animate-pop-in absolute top-13 right-0 z-50 w-72 rounded-[22px] border border-slate-100 bg-white p-3.5 shadow-xl dark:border-white/[0.08] dark:bg-[#1C1A32]">
+                <div className="animate-pop-in absolute top-13 right-0 z-50 w-72 max-w-[calc(100vw-1.5rem)] max-h-[65dvh] overflow-y-auto rounded-[22px] border border-slate-100 bg-white p-3.5 shadow-xl dark:border-white/[0.08] dark:bg-[#1C1A32]">
                   <div className="flex items-center justify-between">
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
                       Notifications
@@ -407,7 +407,7 @@ export function BentoShell<TView extends string>({
               )}
 
               {profileOpen && (
-                <div className="animate-pop-in absolute top-13 right-0 z-50 w-64 rounded-[22px] border border-slate-100 bg-white p-3.5 shadow-xl dark:border-white/[0.08] dark:bg-[#1C1A32]">
+                <div className="animate-pop-in absolute top-13 right-0 z-50 w-64 max-w-[calc(100vw-1.5rem)] max-h-[65dvh] overflow-y-auto rounded-[22px] border border-slate-100 bg-white p-3.5 shadow-xl dark:border-white/[0.08] dark:bg-[#1C1A32]">
                   <p className="text-sm font-semibold text-[#0F172A] dark:text-white">{profileName}</p>
                   <p className="text-xs text-[#64748B] dark:text-slate-400">{profileSubtitle}</p>
                   <p className="mt-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-300">
@@ -475,11 +475,11 @@ export function BentoShell<TView extends string>({
           </header>
 
           {/* WORKSPACE GRID: Full-height 44px Left Rail + Right Content Column (Page Header + Main) */}
-          <div className="mt-4 flex min-h-0 flex-1 flex-col gap-4 md:grid md:grid-cols-[44px_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)] md:gap-x-5 md:gap-y-4">
+          <div className="mt-4 flex min-h-0 min-w-0 flex-1 flex-col gap-4 md:grid md:grid-cols-[44px_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)] md:gap-x-5 md:gap-y-4">
             {/* PAGE HEADER */}
-            <div className="flex shrink-0 flex-wrap items-end justify-between gap-4 md:col-start-2 md:row-start-1">
+            <div className="min-w-0 flex shrink-0 flex-wrap items-end justify-between gap-3 md:col-start-2 md:row-start-1">
               <div key={activeView} className="animate-fade-up">
-                <h1 className="text-[32px] sm:text-[36px] font-medium leading-[1.12] tracking-[-0.03em] text-[#0F172A] transition-colors duration-500 dark:text-white">
+                <h1 className="text-[clamp(1.6rem,5vw,2.25rem)] font-medium break-words leading-[1.12] tracking-[-0.03em] text-[#0F172A] transition-colors duration-500 dark:text-white">
                   {pageTitle}
                 </h1>
                 <p className="mt-1 text-[12.5px] font-normal text-[#64748B] transition-colors duration-500 dark:text-slate-400">
@@ -492,13 +492,13 @@ export function BentoShell<TView extends string>({
             {/* LEFT FLOATING RAIL: brand above -> centered tool pill -> bottom utility pill */}
             <aside
               aria-label="Secondary portal tools"
-              className="relative z-40 flex shrink-0 flex-row items-center justify-between gap-3 md:col-start-1 md:row-span-2 md:row-start-1 md:w-11 md:flex-col md:items-center md:justify-between md:pb-10"
+              className="classio-dashboard-rail relative z-40 flex min-w-0 shrink-0 flex-row items-center justify-between gap-2 md:col-start-1 md:row-span-2 md:row-start-1 md:w-11 md:flex-col md:items-center md:justify-between md:pb-10"
             >
               {/* Invisible top anchor so justify-between centers the middle pill evenly between top brand and bottom toggle */}
               <span aria-hidden="true" className="hidden md:block md:h-0" />
 
               {/* Center tool pill: 1px border + 4px padding + 34px circle = 44px exact */}
-              <div className="relative flex flex-row items-center gap-1.5 overflow-x-auto rounded-full border border-white/95 bg-white p-[4px] shadow-[0_8px_24px_rgba(30,27,75,0.05)] transition-colors duration-500 md:w-11 md:flex-col md:gap-2.5 md:overflow-visible dark:border-white/[0.08] dark:bg-[#161528]">
+              <div className="classio-scroll relative flex min-w-0 flex-row items-center gap-1.5 overflow-x-auto rounded-full border border-white/95 bg-white p-[4px] shadow-[0_8px_24px_rgba(30,27,75,0.05)] transition-colors duration-500 md:w-11 md:flex-col md:gap-2.5 md:overflow-visible dark:border-white/[0.08] dark:bg-[#161528]">
                 {activeRailIndex >= 0 && (
                   <span
                     aria-hidden="true"
@@ -601,8 +601,8 @@ export function BentoShell<TView extends string>({
             </aside>
 
             {/* MAIN WORKSPACE */}
-            <main className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden md:col-start-2 md:row-start-2">
-              <div key={activeView} className="animate-tab-enter flex min-h-0 flex-1 flex-col">
+            <main className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col md:col-start-2 md:row-start-2">
+              <div key={activeView} className="animate-tab-enter flex min-h-0 min-w-0 flex-1 flex-col">
                 {children}
               </div>
             </main>
