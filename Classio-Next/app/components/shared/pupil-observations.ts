@@ -55,6 +55,14 @@ export function useObservations(pupilId: string) {
   return useMemo(() => parse(raw), [raw]);
 }
 
+export function usePupilObservations(pupilIds: readonly string[]) {
+  const raw = useSyncExternalStore(subscribe, () => JSON.stringify(pupilIds.map(read)), () => "[]");
+  return useMemo(() => {
+    const records: string[] = JSON.parse(raw);
+    return new Map(pupilIds.map((id, index) => [id, parse(records[index] ?? "[]")]));
+  }, [pupilIds, raw]);
+}
+
 export function updateObservations(pupilId: string, update: (current: Observation[]) => Observation[]) {
   try {
     localStorage.setItem(keyFor(pupilId), JSON.stringify(update(parse(read(pupilId)))));

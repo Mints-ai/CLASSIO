@@ -7,6 +7,7 @@ export type RailSection =
   | "events"
   | "extracurriculars"
   | "fees"
+  | "transport"
   | "simulations";
 
 export type ActiveView = TopTab | RailSection;

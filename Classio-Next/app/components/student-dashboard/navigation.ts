@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  BusFront,
   CalendarCheck,
   CalendarDays,
   ClipboardCheck,
@@ -35,5 +36,6 @@ export const RAIL_ITEMS: RailNavItem<ActiveView>[] = [
   { id: "events", label: "Events", icon: CalendarDays },
   { id: "extracurriculars", label: "Extracurriculars", icon: Trophy },
   { id: "fees", label: "Fees", icon: IndianRupee },
+  { id: "transport", label: "Transport", icon: BusFront },
   { id: "simulations", label: "Demo Simulations", icon: FlaskConical },
 ];

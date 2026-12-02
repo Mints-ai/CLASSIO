@@ -6,9 +6,11 @@ import { BentoShell } from "../shared/BentoShell";
 import { DEMO_PUPIL_RECORDS, MANAGEMENT_STORAGE_KEY, formatINR, type PupilRecord } from "../shared/demo-pupil-records";
 import type { DemoPupil } from "../shared/pupil-observations";
 import { usePersistedDashboardState, useToastMessage } from "../shared/useDashboardMemory";
+import { DEMO_DAY, useClassTimetable } from "../shared/school-timetable";
+import { ParentTransport } from "../transport/TransportWorkspace";
 import { HomeworkFullView, LearningView, RailSectionView, TimetableView } from "./BentoViews";
 import { LearningMaterialDrawer, MessageTeacherDrawer } from "./DrawersAndModals";
-import { INITIAL_CLUBS, INITIAL_EVENTS, INITIAL_HOMEWORK, STUDENT_PROFILE, TEACHERS, TODAY_LESSONS } from "./data";
+import { INITIAL_CLUBS, INITIAL_EVENTS, INITIAL_HOMEWORK, STUDENT_PROFILE, TEACHERS } from "./data";
 import { RAIL_ITEMS, TOP_TABS } from "./navigation";
 import { PupilProgressUpdates } from "./PupilProgressUpdates";
 import type { ActiveView, ChatMessage, LessonItem, StudentDashboardState } from "./types";
@@ -62,6 +64,8 @@ export default function PupilDashboard({
   const account = STUDENT_DEMO_ACCOUNTS.find((item) => item.pupilId === pupil.id);
   const homework = state.homework.find((item) => item.id === homeworkId);
   const pendingCount = state.homework.filter((item) => !item.completed).length;
+  const week = useClassTimetable(pupil.grade);
+  const todayLessons = week.find((day) => day.dayKey === DEMO_DAY)?.lessons ?? [];
   const firstName = pupil.name.split(" ")[0];
 
   useEffect(() => {
@@ -160,8 +164,9 @@ export default function PupilDashboard({
         {view === "today" ? (
           <div className="grid content-start gap-4 lg:grid-cols-2">
             <Panel heading="Today’s timetable">
+              {!todayLessons.length && <p className="text-sm">No lessons scheduled for this day.</p>}
               <ul className="space-y-2 text-sm">
-                {TODAY_LESSONS.map((item) => (
+                {todayLessons.map((item) => (
                   <li key={item.id}>
                     <button type="button" className="flex w-full flex-wrap items-baseline justify-between gap-x-3 rounded-xl bg-slate-50 px-3 py-2 text-left hover:bg-slate-100 dark:bg-white/5 dark:hover:bg-white/10" onClick={() => setLesson(item)}>
                       <span>{item.title}</span><time className="text-xs text-slate-600 dark:text-slate-300">{item.time}</time>
@@ -182,7 +187,7 @@ export default function PupilDashboard({
             </div>
           </div>
         ) : view === "timetable" ? (
-          <TimetableView onSelectLesson={setLesson} />
+          <TimetableView grade={pupil.grade} onSelectLesson={setLesson} />
         ) : view === "learning" ? (
           <LearningView onSelectLesson={setLesson} onMessageTeacher={setTeacherId} />
         ) : view === "homework" ? (
@@ -198,6 +203,8 @@ export default function PupilDashboard({
             <p className="text-sm">{STUDENT_PROFILE.shortDateLabel} · {attendance ?? "No record"}</p>
             <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{state.simulatedAttendance ? "Demo simulation." : "No earlier attendance records are available in this demo."}</p>
           </Panel>
+        ) : view === "transport" ? (
+          <ParentTransport pupilId={pupil.id} pupilName={pupil.name} />
         ) : view === "fees" ? (
           <Panel heading="Annual school fees">
             {record ? (

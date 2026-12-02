@@ -4,6 +4,7 @@ import { useMemo, useRef, useState, type FormEvent } from "react";
 import {
   Award,
   BookOpen,
+  BusFront,
   CalendarCheck,
   CalendarDays,
   Check,
@@ -34,6 +35,8 @@ import {
 import { CircularRing, type CircularRingItem } from "../shared/CircularRing";
 import { usePersistedDashboardState, useToastMessage } from "../shared/useDashboardMemory";
 
+import { DEMO_DAY, DEMO_TEACHER_ID, SCHOOL_WEEK, getTimetableTeacher, toLesson, useSchoolPeriods } from "../shared/school-timetable";
+import { TeacherTransport } from "../transport/TransportWorkspace";
 import { ObservationWorkspace } from "./ObservationWorkspace";
 import { readSchoolNotices } from "../shared/school-notices";
 
@@ -48,26 +51,14 @@ type TeacherView =
   | "posts"
   | "materials"
   | "attendance"
+  | "transport"
   | "messages"
   | "notices"
   | "growth";
 
 type PupilAttendance = "Present" | "Absent" | "Not marked";
 
-interface TeachingSlot {
-  id: string;
-  grade: string;
-  subject: string;
-  title: string;
-  description: string;
-  time: string;
-  endTime: string;
-  startHour: number;
-  durationMin: number;
-  tone: "lavender" | "sky" | "mint" | "peach";
-  dayKey: string;
-  dayShort: string;
-}
+type ScheduleTone = "lavender" | "sky" | "mint" | "peach" | "pink" | "butter";
 
 interface TeacherTask {
   id: string;
@@ -104,149 +95,29 @@ const RAIL_ITEMS: RailNavItem<TeacherView>[] = [
   { id: "posts", label: "Lesson & Recap", icon: Sparkles },
   { id: "materials", label: "Teaching Materials", icon: FolderOpen },
   { id: "attendance", label: "Register & Absences", icon: CalendarCheck },
+  { id: "transport", label: "Transport", icon: BusFront },
   { id: "messages", label: "Parent Messages", icon: MessageSquare },
   { id: "notices", label: "School Notices", icon: Megaphone },
   { id: "growth", label: "Student Growth", icon: Award },
 ];
 
-const TONE_CLASSES: Record<TeachingSlot["tone"], string> = {
+const TONE_CLASSES: Record<ScheduleTone, string> = {
   lavender: "bg-[#DFD9FC] text-[#0F172A] dark:bg-[#2B264A] dark:text-indigo-50",
   sky: "bg-[#D5ECFA] text-[#0F172A] dark:bg-[#1B3347] dark:text-sky-50",
   mint: "bg-[#D6F3DF] text-[#0F172A] dark:bg-[#19382F] dark:text-emerald-50",
   peach: "bg-[#FCEFC7] text-[#0F172A] dark:bg-[#3A2E1B] dark:text-amber-50",
+  pink: "bg-pink-100 text-pink-950 dark:bg-pink-950 dark:text-pink-50",
+  butter: "bg-yellow-100 text-yellow-950 dark:bg-yellow-950 dark:text-yellow-50",
 };
 
-const ACCENT_BAR: Record<TeachingSlot["tone"], string> = {
+const ACCENT_BAR: Record<ScheduleTone, string> = {
   lavender: "bg-[#A78BFA]",
   sky: "bg-[#7DD3FC]",
   mint: "bg-[#6EE7B7]",
   peach: "bg-[#FDBA74]",
+  pink: "bg-[#F9A8D4]",
+  butter: "bg-[#FDE047]",
 };
-
-const TEACHING_SLOTS: TeachingSlot[] = [
-  {
-    id: "t-wed-1",
-    grade: "4A",
-    subject: "English",
-    title: "Class 4A · Reading & Vocabulary",
-    description: "Chapter 4 comprehension and descriptive adjectives.",
-    time: "09:00",
-    endTime: "09:50",
-    startHour: 9,
-    durationMin: 50,
-    tone: "lavender",
-    dayKey: "wed",
-    dayShort: "Wed",
-  },
-  {
-    id: "t-wed-2",
-    grade: "4A",
-    subject: "Maths",
-    title: "Class 4A · Comparing Fractions",
-    description: "Shading halves and quarters using fraction bars.",
-    time: "10:00",
-    endTime: "11:00",
-    startHour: 10,
-    durationMin: 60,
-    tone: "sky",
-    dayKey: "wed",
-    dayShort: "Wed",
-  },
-  {
-    id: "t-wed-3",
-    grade: "3A",
-    subject: "EVS",
-    title: "Class 3A · Plants Around Us",
-    description: "Garden walk observation and parts of a plant.",
-    time: "11:30",
-    endTime: "12:30",
-    startHour: 11.5,
-    durationMin: 60,
-    tone: "mint",
-    dayKey: "wed",
-    dayShort: "Wed",
-  },
-  {
-    id: "t-wed-4",
-    grade: "2A",
-    subject: "Maths",
-    title: "Class 2A · Two-Digit Addition",
-    description: "Addition with regrouping using tens blocks.",
-    time: "13:30",
-    endTime: "14:30",
-    startHour: 13.5,
-    durationMin: 60,
-    tone: "peach",
-    dayKey: "wed",
-    dayShort: "Wed",
-  },
-  {
-    id: "t-mon-1",
-    grade: "4A",
-    subject: "Maths",
-    title: "Class 4A · Fractions of a Whole",
-    description: "Equal partitioning warm-up.",
-    time: "10:00",
-    endTime: "11:00",
-    startHour: 10,
-    durationMin: 60,
-    tone: "sky",
-    dayKey: "mon",
-    dayShort: "Mon",
-  },
-  {
-    id: "t-tue-1",
-    grade: "2A",
-    subject: "Maths",
-    title: "Class 2A · Addition with Regrouping",
-    description: "Hands-on counter practice.",
-    time: "10:30",
-    endTime: "11:30",
-    startHour: 10.5,
-    durationMin: 60,
-    tone: "peach",
-    dayKey: "tue",
-    dayShort: "Tue",
-  },
-  {
-    id: "t-thu-1",
-    grade: "4A",
-    subject: "Maths",
-    title: "Class 4A · Equivalent Fractions",
-    description: "Comparing 2/4 and 1/2 visually.",
-    time: "11:30",
-    endTime: "12:30",
-    startHour: 11.5,
-    durationMin: 60,
-    tone: "sky",
-    dayKey: "thu",
-    dayShort: "Thu",
-  },
-  {
-    id: "t-fri-1",
-    grade: "4A",
-    subject: "Maths",
-    title: "Class 4A · Fraction Quiz & Relay",
-    description: "Weekly group puzzle review.",
-    time: "10:00",
-    endTime: "11:00",
-    startHour: 10,
-    durationMin: 60,
-    tone: "mint",
-    dayKey: "fri",
-    dayShort: "Fri",
-  },
-];
-
-const WEEK_DAYS = [
-  { key: "mon", short: "Mon", num: "23" },
-  { key: "tue", short: "Tue", num: "24" },
-  { key: "wed", short: "Wed", num: "25" },
-  { key: "thu", short: "Thu", num: "26" },
-  { key: "fri", short: "Fri", num: "27" },
-  { key: "sat", short: "Sat", num: "28" },
-  { key: "sun", short: "Sun", num: "29" },
-];
 
 const HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
 const HOUR_HEIGHT = 54;
@@ -402,11 +273,13 @@ export default function TeacherDashboard({
   );
   const { toast, showToast } = useToastMessage();
   const [query, setQuery] = useState("");
-  const [selectedDay, setSelectedDay] = useState("wed");
+  const [selectedDay, setSelectedDay] = useState(DEMO_DAY);
+  const [selectedPeriodId, setSelectedPeriodId] = useState<string | null>(null);
+  const [scheduleView, setScheduleView] = useState<"teaching" | "class">("teaching");
   const [selectedThreadId, setSelectedThreadId] = useState("anaya");
   const [replyDraft, setReplyDraft] = useState("");
   const [inlineReply, setInlineReply] = useState("");
-  const [spotlightId, setSpotlightId] = useState("t-wed-2");
+  const [spotlightId, setSpotlightId] = useState("wed-maths");
   const [selectedMetricId, setSelectedMetricId] = useState("attendance");
   const [recapModalOpen, setRecapModalOpen] = useState(false);
   const [newMaterialTitle, setNewMaterialTitle] = useState("");
@@ -419,14 +292,20 @@ export default function TeacherDashboard({
   const folderInputRef = useRef<HTMLInputElement>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
 
-  const todayLessons = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return TEACHING_SLOTS.filter(
-      (s) =>
-        s.dayKey === "wed" &&
-        (!q || s.title.toLowerCase().includes(q) || s.description.toLowerCase().includes(q))
-    );
-  }, [query]);
+  const periods = useSchoolPeriods();
+  const week = useMemo(() => SCHOOL_WEEK.flatMap((day) => periods
+    .filter((period) => period.dayKey === day.dayKey)
+    .sort((a, b) => a.time.localeCompare(b.time))
+    .map((period) => ({ ...toLesson(period), grade: period.grade, dayKey: day.dayKey, dayShort: day.dayShort }))
+  ), [periods]);
+  const selectedPeriod = week.find((period) => period.id === selectedPeriodId);
+  const teachingSlots = week.filter((period) => period.teacherId === DEMO_TEACHER_ID);
+  const timetableSlots = scheduleView === "teaching" ? teachingSlots : week.filter((period) => period.grade === "4A");
+  const todaySlots = teachingSlots.filter((period) => period.dayKey === DEMO_DAY);
+  const search = query.trim().toLowerCase();
+  const todayLessons = todaySlots.filter((period) =>
+    !search || [period.title, period.subject, period.description, period.grade].some((text) => text.toLowerCase().includes(search))
+  );
 
   const { markedCount, attendancePct, recapPct, pulseMetrics } = useMemo(() => {
     const marked = state.register.filter((r) => r.status !== "Not marked").length;
@@ -578,7 +457,7 @@ export default function TeacherDashboard({
     },
     timetable: {
       title: "Teaching Schedule",
-      subtitle: `${TEACHING_SLOTS.length} lessons · Classes 2A, 3A & 4A · Week of 23–29 Nov`,
+      subtitle: "Weekly teaching schedule and Class 4A timetable",
     },
     posts: {
       title: "Lesson & Daily Posts",
@@ -588,6 +467,7 @@ export default function TeacherDashboard({
       title: "Teaching Materials",
       subtitle: "Upload worksheets and share resources with Class 4A",
     },
+    transport: { title: "Transport Register", subtitle: "Class 4A boarding records and parent travel updates" },
     attendance: {
       title: "Register & Absences",
       subtitle: "Mark daily pupil attendance and acknowledge parent absence reports",
@@ -686,7 +566,10 @@ export default function TeacherDashboard({
               <section className="animate-fade-up stagger-1 flex h-full flex-col justify-between rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-7 dark:border-white/[0.08] dark:bg-[#161528]/95 dark:shadow-[0_18px_45px_-12px_rgba(0,0,0,0.6)]">
                 {(() => {
                   const activeSlot =
-                    todayLessons.find((l) => l.id === spotlightId) || todayLessons[0] || TEACHING_SLOTS[1];
+                    todayLessons.find((l) => l.id === spotlightId) || todayLessons[0];
+                  if (!activeSlot) return <p className="text-sm text-slate-600 dark:text-slate-300">
+                    {todaySlots.length ? "No lessons match your search." : "No teaching periods scheduled for this day."}
+                  </p>;
                   return (
                     <>
                       <div className="flex flex-wrap items-start justify-between gap-3 rounded-[20px] bg-gradient-to-r from-[#5B4CE6] via-[#6D5DF6] to-[#8B5CF6] p-4 text-white">
@@ -698,7 +581,7 @@ export default function TeacherDashboard({
                             </span>
                           </div>
                           <h2 className="mt-1.5 text-[20px] font-medium tracking-[-0.02em]">
-                            {activeSlot.title}
+                            Class {activeSlot.grade} · {activeSlot.title}
                           </h2>
                           <p className="mt-0.5 text-[12.5px] text-indigo-50/90">
                             {activeSlot.description}
@@ -726,7 +609,7 @@ export default function TeacherDashboard({
 
                       {/* Horizontal 4-slot classroom timeline */}
                       <div className="mt-3.5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                        {TEACHING_SLOTS.filter((s) => s.dayKey === "wed").map((slot) => {
+                        {todayLessons.map((slot) => {
                           const isCurrent = slot.id === activeSlot.id;
                           return (
                             <button
@@ -952,123 +835,138 @@ export default function TeacherDashboard({
               </section>
             </div>
           </div>
+        ) : activeView === "transport" ? (
+          <TeacherTransport />
         ) : activeView === "timetable" ? (
-          <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 xl:grid-cols-12">
-            <section className="flex min-h-0 flex-col overflow-hidden rounded-[24px] border border-white/95 bg-white p-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] xl:col-span-9 dark:border-white/10 dark:bg-[#181A2A]">
-              <div className="classio-scroll min-h-0 min-w-0 flex-1 overflow-auto pr-1" role="region" aria-label="Weekly timetable, scroll to see all days" tabIndex={0}>
-                <div className="min-w-[740px]">
-                  <div className="sticky top-0 z-20 grid grid-cols-[56px_repeat(7,minmax(0,1fr))] items-center bg-white pb-3 dark:bg-[#181A2A]">
-                    <div />
-                    {WEEK_DAYS.map((day) => {
-                      const active = day.key === selectedDay;
-                      return (
-                        <button
-                          key={day.key}
-                          type="button"
-                          onClick={() => setSelectedDay(day.key)}
-                          className="flex flex-col items-center gap-1 py-1 text-center"
-                        >
-                          <span className="text-[11px] font-medium text-[#94A3B8]">{day.short}</span>
-                          <span
-                            className={`flex h-8 w-8 items-center justify-center rounded-full text-[13px] font-medium transition ${
-                              active
-                                ? "bg-[#18181B] text-white dark:bg-white dark:text-[#18181B]"
-                                : "text-[#0F172A] hover:bg-slate-100 dark:text-slate-200"
-                            }`}
+          <div className="flex min-h-0 flex-1 flex-col gap-3">
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Schedule view">
+              {([{ id: "teaching", label: "My teaching schedule" }, { id: "class", label: "My Class · 4A" }] as const).map((item) => (
+                <button key={item.id} type="button" aria-pressed={scheduleView === item.id}
+                  onClick={() => setScheduleView(item.id)}
+                  className={`rounded-full px-4 py-2 text-sm font-medium ${scheduleView === item.id ? "bg-[#18181B] text-white dark:bg-white dark:text-[#18181B]" : "bg-white text-slate-700 dark:bg-white/10 dark:text-white"}`}>
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 xl:grid-cols-12">
+              <section className="flex min-h-0 flex-col overflow-hidden rounded-[24px] border border-white/95 bg-white p-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] xl:col-span-9 dark:border-white/10 dark:bg-[#181A2A]">
+                <div className="classio-scroll min-h-0 min-w-0 flex-1 overflow-auto pr-1" role="region" aria-label="Weekly timetable, scroll to see all days" tabIndex={0}>
+                  <div className="min-w-[740px]">
+                    <div className="sticky top-0 z-20 grid grid-cols-[56px_repeat(7,minmax(0,1fr))] items-center bg-white pb-3 dark:bg-[#181A2A]">
+                      <div />
+                      {SCHOOL_WEEK.map((day) => {
+                        const active = day.dayKey === selectedDay;
+                        return (
+                          <button
+                            key={day.dayKey}
+                            type="button"
+                            onClick={() => setSelectedDay(day.dayKey)}
+                            className="flex flex-col items-center gap-1 py-1 text-center"
                           >
-                            {day.num}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <div className="relative grid grid-cols-[56px_repeat(7,minmax(0,1fr))] border-t border-slate-100 dark:border-white/10">
-                    <div>
-                      {HOURS.map((hr) => (
-                        <div key={hr} style={{ height: `${HOUR_HEIGHT}px` }} className="pr-3 text-right">
-                          <span className="relative -top-2 text-[11px] text-[#94A3B8]">{hr}:00</span>
-                        </div>
-                      ))}
+                            <span className="text-[11px] font-medium text-[#94A3B8]">{day.dayShort}</span>
+                            <span
+                              className={`flex h-8 w-8 items-center justify-center rounded-full text-[13px] font-medium transition ${
+                                active
+                                  ? "bg-[#18181B] text-white dark:bg-white dark:text-[#18181B]"
+                                  : "text-[#0F172A] hover:bg-slate-100 dark:text-slate-200"
+                              }`}
+                            >
+                              {day.dayNum}
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
-                    {WEEK_DAYS.map((day) => {
-                      const active = day.key === selectedDay;
-                      const daySlots = TEACHING_SLOTS.filter((s) => s.dayKey === day.key);
-                      return (
-                        <div
-                          key={day.key}
-                          className={`relative border-l border-slate-100 dark:border-white/10 ${
-                            active ? "bg-[#F8FAFC]/85 dark:bg-white/[0.03]" : ""
-                          }`}
-                          style={{ height: `${HOURS.length * HOUR_HEIGHT}px` }}
-                        >
-                          {HOURS.map((hr) => (
-                            <div
-                              key={hr}
-                              style={{ height: `${HOUR_HEIGHT}px` }}
-                              className="border-b border-slate-100/80 dark:border-white/5"
-                            />
-                          ))}
-                          {daySlots.map((slot) => {
-                            const topPx = (slot.startHour - 8) * HOUR_HEIGHT + 3;
-                            const heightPx = Math.max(46, (slot.durationMin / 60) * HOUR_HEIGHT - 6);
-                            return (
-                              <button
-                                key={slot.id}
-                                type="button"
-                                onClick={() => setActiveView("posts")}
-                                style={{ top: `${topPx}px`, height: `${heightPx}px` }}
-                                className={`absolute right-1.5 left-1.5 z-10 flex flex-col justify-start overflow-hidden rounded-[12px] px-2.5 py-2 text-left transition hover:-translate-y-0.5 hover:shadow-md ${TONE_CLASSES[slot.tone]}`}
-                              >
-                                <p className="truncate text-[11.5px] font-medium leading-tight">
-                                  {slot.title}
-                                </p>
-                                <p className="mt-0.5 truncate text-[10.5px] opacity-75">
-                                  {slot.time} – {slot.endTime}
-                                </p>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      );
-                    })}
+                    <div className="relative grid grid-cols-[56px_repeat(7,minmax(0,1fr))] border-t border-slate-100 dark:border-white/10">
+                      <div>
+                        {HOURS.map((hr) => (
+                          <div key={hr} style={{ height: `${HOUR_HEIGHT}px` }} className="pr-3 text-right">
+                            <span className="relative -top-2 text-[11px] text-[#94A3B8]">{hr}:00</span>
+                          </div>
+                        ))}
+                      </div>
+                      {SCHOOL_WEEK.map((day) => {
+                        const active = day.dayKey === selectedDay;
+                        const daySlots = timetableSlots.filter((s) => s.dayKey === day.dayKey);
+                        return (
+                          <div
+                            key={day.dayKey}
+                            className={`relative border-l border-slate-100 dark:border-white/10 ${
+                              active ? "bg-[#F8FAFC]/85 dark:bg-white/[0.03]" : ""
+                            }`}
+                            style={{ height: `${HOURS.length * HOUR_HEIGHT}px` }}
+                          >
+                            {HOURS.map((hr) => (
+                              <div
+                                key={hr}
+                                style={{ height: `${HOUR_HEIGHT}px` }}
+                                className="border-b border-slate-100/80 dark:border-white/5"
+                              />
+                            ))}
+                            {daySlots.map((slot) => {
+                              const topPx = (slot.startHour - 8) * HOUR_HEIGHT + 3;
+                              const heightPx = Math.max(1, (slot.durationMin / 60) * HOUR_HEIGHT - 6);
+                              return (
+                                <button
+                                  key={slot.id}
+                                  type="button"
+                                  onClick={() => setSelectedPeriodId(slot.id)}
+                                  aria-label={`Class ${slot.grade} · ${slot.title}, ${slot.time} to ${slot.endTime}`}
+                                  style={{ top: `${topPx}px`, height: `${heightPx}px` }}
+                                  className={`absolute right-1.5 left-1.5 z-10 flex flex-col justify-start overflow-hidden rounded-[12px] px-2.5 py-2 text-left transition hover:-translate-y-0.5 hover:shadow-md ${TONE_CLASSES[slot.tone]}`}
+                                >
+                                  <p className="truncate text-[11.5px] font-medium leading-tight">
+                                    {scheduleView === "teaching" ? `Class ${slot.grade} · ${slot.title}` : slot.title}
+                                  </p>
+                                  <p className="mt-0.5 truncate text-[10.5px] opacity-75">
+                                    {slot.time} – {slot.endTime}
+                                  </p>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
-              </div>
-            </section>
+              </section>
 
-            <aside className="flex min-h-0 flex-col overflow-hidden rounded-[24px] border border-white/95 bg-white p-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] xl:col-span-3 dark:border-white/10 dark:bg-[#181A2A]">
-              <div className="shrink-0">
-                <h2 className="text-[18px] font-medium tracking-[-0.02em] text-[#0F172A] dark:text-white">
-                  Up next
-                </h2>
-                <p className="mt-0.5 text-[12px] text-[#94A3B8]">Your classes this week</p>
-              </div>
-              <div className="classio-scroll mt-4 min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1">
-                {TEACHING_SLOTS.map((slot) => (
-                  <button
-                    key={slot.id}
-                    type="button"
-                    onClick={() => setActiveView("posts")}
-                    className="flex w-full items-center justify-between gap-3 rounded-2xl py-1.5 pr-1 text-left transition hover:bg-slate-50 dark:hover:bg-white/[0.04]"
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span className={`h-9 w-[3px] shrink-0 rounded-full ${ACCENT_BAR[slot.tone]}`} />
-                      <div className="min-w-0">
-                        <p className="truncate text-[13px] font-medium text-[#0F172A] dark:text-white">
-                          {slot.title}
-                        </p>
-                        <p className="mt-0.5 truncate text-[11px] text-[#94A3B8]">
-                          {slot.dayShort} · {slot.time} · {slot.durationMin} min
-                        </p>
+              <aside className="flex min-h-0 flex-col overflow-hidden rounded-[24px] border border-white/95 bg-white p-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] xl:col-span-3 dark:border-white/10 dark:bg-[#181A2A]">
+                <div className="shrink-0">
+                  <h2 className="text-[18px] font-medium tracking-[-0.02em] text-[#0F172A] dark:text-white">
+                    Weekly periods
+                  </h2>
+                  <p className="mt-0.5 text-[12px] text-[#94A3B8]">{scheduleView === "teaching" ? "Your lessons this week" : "All lessons for Class 4A"}</p>
+                </div>
+                <div className="classio-scroll mt-4 min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1">
+                  {!timetableSlots.length && <p className="text-sm text-slate-600 dark:text-slate-300">No periods scheduled this week.</p>}
+                  {timetableSlots.map((slot) => (
+                    <button
+                      key={slot.id}
+                      type="button"
+                      onClick={() => setSelectedPeriodId(slot.id)}
+                      className="flex w-full items-center justify-between gap-3 rounded-2xl py-1.5 pr-1 text-left transition hover:bg-slate-50 dark:hover:bg-white/[0.04]"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className={`h-9 w-[3px] shrink-0 rounded-full ${ACCENT_BAR[slot.tone]}`} />
+                        <div className="min-w-0">
+                          <p className="truncate text-[13px] font-medium text-[#0F172A] dark:text-white">
+                            {slot.title}
+                          </p>
+                          <p className="mt-0.5 truncate text-[11px] text-[#94A3B8]">
+                            {slot.dayShort} · {slot.time} – {slot.endTime} {scheduleView === "class" && `· ${getTimetableTeacher(slot.teacherId).name}`}
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                    <span className="rounded-full bg-[#F5F6FA] px-2.5 py-1 text-[11px] font-medium text-[#334155]">
-                      {slot.grade}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </aside>
+                      <span className="rounded-full bg-[#F5F6FA] px-2.5 py-1 text-[11px] font-medium text-[#334155]">
+                        {slot.grade}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </aside>
+            </div>
           </div>
         ) : activeView === "posts" ? (
           <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 lg:grid-cols-12">
@@ -1685,6 +1583,19 @@ export default function TeacherDashboard({
           </div>
         )}
       </BentoShell>
+
+      {activeView === "timetable" && selectedPeriod && (
+        <SharedModalBackdrop
+          title={selectedPeriod.title}
+          subtitle={`Class ${selectedPeriod.grade} · ${selectedPeriod.dayShort} · ${selectedPeriod.time} – ${selectedPeriod.endTime}`}
+          onClose={() => setSelectedPeriodId(null)}
+        >
+          <p className="text-sm text-slate-700 dark:text-slate-200">
+            {[selectedPeriod.subject, getTimetableTeacher(selectedPeriod.teacherId).name, selectedPeriod.room].filter(Boolean).join(" · ")}
+          </p>
+          {selectedPeriod.description && <p className="mt-3 text-sm text-slate-700 dark:text-slate-200">{selectedPeriod.description}</p>}
+        </SharedModalBackdrop>
+      )}
 
       {recapModalOpen && (
         <SharedModalBackdrop

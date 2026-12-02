@@ -9,7 +9,6 @@ import {
   CalendarCheck,
   Check,
   ChevronDown,
-  ClipboardCheck,
   Clock,
   Leaf,
   Maximize2,
@@ -21,6 +20,8 @@ import {
 } from "lucide-react";
 import { BentoShell, type NotificationItem } from "../shared/BentoShell";
 import { usePersistedDashboardState, useToastMessage } from "../shared/useDashboardMemory";
+import { DEMO_DAY, getTimetableTeacher, useClassTimetable } from "../shared/school-timetable";
+import { ParentTransport } from "../transport/TransportWorkspace";
 import { TOP_TABS, RAIL_ITEMS } from "./navigation";
 import { LearningProgressChart } from "./LearningProgressChart";
 import {
@@ -142,17 +143,20 @@ export default function StudentDashboard({
     teacherId: "rohan",
   });
 
+  const week = useClassTimetable("4A");
+  const todayLessons = week.find((day) => day.dayKey === DEMO_DAY)?.lessons;
   const filteredLessons = useMemo(() => {
     const q = timetableQuery.trim().toLowerCase();
-    if (!q) return TODAY_LESSONS;
-    return TODAY_LESSONS.filter(
+    const lessons = todayLessons ?? [];
+    if (!q) return lessons;
+    return lessons.filter(
       (lesson) =>
         lesson.title.toLowerCase().includes(q) ||
         lesson.subject.toLowerCase().includes(q) ||
         lesson.description.toLowerCase().includes(q) ||
-        TEACHERS[lesson.teacherId].name.toLowerCase().includes(q)
+        getTimetableTeacher(lesson.teacherId).name.toLowerCase().includes(q)
     );
-  }, [timetableQuery]);
+  }, [timetableQuery, todayLessons]);
 
   const filteredHomework = useMemo(() => {
     if (homeworkFilter === "pending") return state.homework.filter((h) => !h.completed);
@@ -357,6 +361,7 @@ export default function StudentDashboard({
       title: "Extracurriculars",
       subtitle: "After-school clubs & creative studios for Class 4A",
     },
+    transport: { title: "Transport", subtitle: "Bus route, boarding updates and travel changes" },
     fees: {
       title: "Term Fees",
       subtitle: `Receipts and fee schedule · ${STUDENT_PROFILE.schoolId}`,
@@ -538,11 +543,11 @@ export default function StudentDashboard({
               <div className="classio-scroll mt-4 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-0.5">
                 {filteredLessons.length === 0 ? (
                   <div className="rounded-[20px] bg-slate-50 p-6 text-center text-sm text-[#64748B] dark:bg-white/5 dark:text-slate-400">
-                    No lessons match &ldquo;{timetableQuery}&rdquo;.
+                    {timetableQuery.trim() ? `No lessons match “${timetableQuery}”.` : "No lessons scheduled for this day."}
                   </div>
                 ) : (
                   filteredLessons.map((lesson, idx) => {
-                    const teacher = TEACHERS[lesson.teacherId];
+                    const teacher = getTimetableTeacher(lesson.teacherId);
                     return (
                       <button
                         key={lesson.id}
@@ -826,6 +831,8 @@ export default function StudentDashboard({
               setActiveHomework(hw);
             }}
           />
+        ) : activeView === "transport" ? (
+          <ParentTransport pupilId="anaya" pupilName={STUDENT_PROFILE.name} />
         ) : activeView === "progress" ? (
           <ProgressFullView range={progressRange} onRangeChange={setProgressRange} />
         ) : (
