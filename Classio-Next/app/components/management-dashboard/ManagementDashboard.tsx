@@ -26,6 +26,7 @@ import {
   type NotificationItem,
   type RailNavItem,
 } from "../shared/BentoShell";
+import { DEMO_PUPIL_RECORDS, MANAGEMENT_STORAGE_KEY, formatINR, type PupilRecord } from "../shared/demo-pupil-records";
 import { CircularRing, type CircularRingItem } from "../shared/CircularRing";
 import { usePersistedDashboardState, useToastMessage } from "../shared/useDashboardMemory";
 
@@ -49,16 +50,6 @@ interface ApprovalItem {
   progress: number;
 }
 
-interface PupilRecord {
-  id: string;
-  name: string;
-  grade: string;
-  guardian: string;
-  attendance: "Present" | "Absent" | "Not marked";
-  annualFee: number;
-  paidFee: number;
-}
-
 interface ManagementState {
   staff: { id: string; name: string; role: string }[];
   classTeachers: Record<string, string>;
@@ -68,7 +59,6 @@ interface ManagementState {
   activity: string[];
 }
 
-const MGMT_STORAGE_KEY = "classio-management-bento-v1";
 
 const TOP_TABS: NavTabItem<ManagementView>[] = [
   { id: "today", label: "Overview" },
@@ -97,13 +87,6 @@ const CLASS_CARDS = [
 
 const STAGGER = ["stagger-1", "stagger-2", "stagger-3", "stagger-4"];
 
-const INR_FORMATTER = new Intl.NumberFormat("en-IN", {
-  style: "currency",
-  currency: "INR",
-  maximumFractionDigits: 0,
-});
-const formatINR = (amount: number) => INR_FORMATTER.format(amount);
-
 function createInitialManagementState(): ManagementState {
   return {
     staff: [
@@ -113,16 +96,7 @@ function createInitialManagementState(): ManagementState {
       { id: "m4", name: "Ms. Meera Joseph", role: "Class 4A Teacher" },
     ],
     classTeachers: { "1A": "m1", "2A": "m2", "3A": "m3", "4A": "m4" },
-    pupils: [
-      { id: "p1", name: "Diya Shah", grade: "1A", guardian: "Nila Shah", attendance: "Present", annualFee: 48000, paidFee: 48000 },
-      { id: "p2", name: "Ishan Rao", grade: "1A", guardian: "Sonia Rao", attendance: "Present", annualFee: 48000, paidFee: 32000 },
-      { id: "p3", name: "Tara Singh", grade: "2A", guardian: "Amrita Singh", attendance: "Present", annualFee: 48000, paidFee: 24000 },
-      { id: "p4", name: "Dev Sharma", grade: "2A", guardian: "Ritu Sharma", attendance: "Absent", annualFee: 48000, paidFee: 48000 },
-      { id: "p5", name: "Arjun Iyer", grade: "3A", guardian: "Kavita Iyer", attendance: "Present", annualFee: 48000, paidFee: 18000 },
-      { id: "p6", name: "Mira Patel", grade: "3A", guardian: "Neha Patel", attendance: "Present", annualFee: 48000, paidFee: 48000 },
-      { id: "anaya", name: "Anaya Nair", grade: "4A", guardian: "Priya Nair", attendance: "Not marked", annualFee: 48000, paidFee: 30000 },
-      { id: "p8", name: "Kabir Thomas", grade: "4A", guardian: "Leena Thomas", attendance: "Present", annualFee: 48000, paidFee: 48000 },
-    ],
+    pupils: DEMO_PUPIL_RECORDS.map((pupil) => ({ ...pupil })),
     approvals: [
       {
         id: "ap-1",
@@ -194,7 +168,7 @@ export default function ManagementDashboard({
 }) {
   const [activeView, setActiveView] = useState<ManagementView>("today");
   const { state, setState, darkMode, setDarkMode } = usePersistedDashboardState<ManagementState>(
-    MGMT_STORAGE_KEY,
+    MANAGEMENT_STORAGE_KEY,
     createInitialManagementState
   );
   const { toast, showToast } = useToastMessage();
@@ -465,7 +439,7 @@ export default function ManagementDashboard({
         {activeView === "today" ? (
           <div className="classio-scroll flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto pr-1 pb-2">
             {/* TOP ROW: 4 Executive KPI Cards */}
-            <div className="grid shrink-0 grid-cols-2 gap-5 xl:grid-cols-4">
+            <div className="grid shrink-0 grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:gap-5 xl:grid-cols-4">
               {[
                 {
                   id: "kpi-attendance",
@@ -518,9 +492,9 @@ export default function ManagementDashboard({
                     key={kpi.id}
                     type="button"
                     onClick={() => setActiveView(kpi.target)}
-                    className={`animate-fade-up ${STAGGER[idx] || ""} group flex flex-col justify-between rounded-[22px] border border-white/95 bg-white p-4 text-left shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99] dark:border-white/[0.08] dark:bg-[#161528]/95 dark:shadow-[0_18px_45px_-12px_rgba(0,0,0,0.6)]`}
+                    className={`animate-fade-up ${STAGGER[idx] || ""} group flex min-w-0 flex-col justify-between rounded-[22px] border border-white/95 bg-white p-4 text-left shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99] dark:border-white/[0.08] dark:bg-[#161528]/95 dark:shadow-[0_18px_45px_-12px_rgba(0,0,0,0.6)]`}
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span
                         className={`flex h-9 w-9 items-center justify-center rounded-2xl transition-transform duration-200 group-hover:scale-105 ${kpi.iconBg}`}
                       >
@@ -537,7 +511,7 @@ export default function ManagementDashboard({
                       <p className="mt-0.5 text-[24px] font-normal tracking-[-0.03em] tabular-nums text-[#0F172A] dark:text-white">
                         {kpi.value}
                       </p>
-                      <p className="mt-0.5 truncate text-[11px] text-[#94A3B8]">{kpi.sub}</p>
+                      <p className="mt-0.5 break-words text-[11px] text-[#94A3B8]">{kpi.sub}</p>
                     </div>
                   </button>
                 );
@@ -547,7 +521,7 @@ export default function ManagementDashboard({
             {/* MIDDLE OPERATIONAL SPLIT: 5-Col Approval Deck + 7-Col Sections Matrix */}
             <div className="grid shrink-0 grid-cols-1 gap-5 lg:grid-cols-12">
               {/* Left: Inline Executive Approval Review Deck */}
-              <section className="animate-fade-up stagger-2 flex max-h-[360px] min-h-0 flex-col overflow-hidden rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-5 dark:border-white/[0.08] dark:bg-[#161528]/95 dark:shadow-[0_18px_45px_-12px_rgba(0,0,0,0.6)]">
+              <section className="animate-fade-up stagger-2 flex min-h-0 min-w-0 flex-col lg:max-h-[360px] overflow-hidden rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-5 dark:border-white/[0.08] dark:bg-[#161528]/95 dark:shadow-[0_18px_45px_-12px_rgba(0,0,0,0.6)]">
                 <div className="flex shrink-0 items-center justify-between">
                   <div>
                     <h2 className="text-[18px] font-medium tracking-[-0.02em] text-[#0F172A] dark:text-white">
