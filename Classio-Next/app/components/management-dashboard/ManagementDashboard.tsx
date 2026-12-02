@@ -622,7 +622,7 @@ export default function ManagementDashboard({
               </section>
 
               {/* Right: 2x2 Class Sections Matrix */}
-              <section className="animate-fade-up stagger-3 flex flex-col justify-between rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-7 dark:border-white/[0.08] dark:bg-[#161528]/95 dark:shadow-[0_18px_45px_-12px_rgba(0,0,0,0.6)]">
+              <section className="animate-fade-up stagger-3 flex flex-col rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-7 dark:border-white/[0.08] dark:bg-[#161528]/95 dark:shadow-[0_18px_45px_-12px_rgba(0,0,0,0.6)]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h2 className="text-[18px] font-medium tracking-[-0.02em] text-[#0F172A] dark:text-white">
@@ -676,7 +676,7 @@ export default function ManagementDashboard({
 
             {/* BOTTOM ROW: Separate Fee Follow-Ups & Recent Activity Cards */}
             <div className="grid shrink-0 grid-cols-1 gap-5 lg:grid-cols-12">
-              <section className="animate-fade-up stagger-4 flex flex-col rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-6 dark:border-white/[0.08] dark:bg-[#161528]/95 dark:shadow-[0_18px_45px_-12px_rgba(0,0,0,0.6)]">
+              <section className="animate-fade-up stagger-4 flex flex-col rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-5 dark:border-white/[0.08] dark:bg-[#161528]/95 dark:shadow-[0_18px_45px_-12px_rgba(0,0,0,0.6)]">
                 <div className="flex shrink-0 items-center justify-between">
                   <div>
                     <h3 className="text-[16px] font-medium text-[#0F172A] dark:text-white">
@@ -721,7 +721,7 @@ export default function ManagementDashboard({
                 </div>
               </section>
 
-              <section className="animate-fade-up stagger-4 flex flex-col rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-6 dark:border-white/[0.08] dark:bg-[#161528]/95 dark:shadow-[0_18px_45px_-12px_rgba(0,0,0,0.6)]">
+              <section className="animate-fade-up stagger-4 flex flex-col rounded-[24px] border border-white/95 bg-white px-6 py-5 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-7 dark:border-white/[0.08] dark:bg-[#161528]/95 dark:shadow-[0_18px_45px_-12px_rgba(0,0,0,0.6)]">
                 <div className="flex shrink-0 items-center justify-between">
                   <div>
                     <h3 className="text-[16px] font-medium text-[#0F172A] dark:text-white">
