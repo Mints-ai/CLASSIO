@@ -343,6 +343,10 @@ export default function StudentDashboard({
       title: "Messages",
       subtitle: "Direct messages with Class 4A teachers",
     },
+    notices: {
+      title: "School Notices",
+      subtitle: "Official circulars and announcements from Sunrise Public School",
+    },
     events: {
       title: "School Events",
       subtitle: `${STUDENT_PROFILE.school} · Upcoming showcases & activities`,

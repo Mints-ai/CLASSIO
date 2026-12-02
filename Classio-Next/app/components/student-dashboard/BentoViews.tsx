@@ -17,6 +17,7 @@ import {
   Image as ImageIcon,
   IndianRupee,
   MapPin,
+  Megaphone,
   MessageSquare,
   Palette,
   Phone,
@@ -28,6 +29,7 @@ import {
 } from "lucide-react";
 import { PupilProgressUpdates } from "./PupilProgressUpdates";
 import { LearningProgressChart } from "./LearningProgressChart";
+import { readSchoolNotices } from "../shared/school-notices";
 import { STUDENT_PROFILE, TEACHERS, TERM_FEES, TODAY_LESSONS, WEEKLY_TIMETABLE } from "./data";
 import type {
   ActiveView,
@@ -93,7 +95,7 @@ export function TimetableView({
               <div />
               {mergedWeek.map((day) => {
                 const isActive = day.dayKey === selectedDayKey;
-                return (
+  return (
                   <button
                     key={day.dayKey}
                     type="button"
@@ -137,7 +139,7 @@ export function TimetableView({
               {/* 7 Day Columns */}
               {mergedWeek.map((day) => {
                 const isActive = day.dayKey === selectedDayKey;
-                return (
+  return (
                   <div
                     key={day.dayKey}
                     className={`relative border-l border-slate-100 transition-colors dark:border-white/10 ${
@@ -156,7 +158,7 @@ export function TimetableView({
                     {day.lessons.map((lesson) => {
                       const topPx = (lesson.startHour - 8) * HOUR_HEIGHT + 3;
                       const heightPx = Math.max(46, (lesson.durationMin / 60) * HOUR_HEIGHT - 6);
-                      return (
+  return (
                         <button
                           key={lesson.id}
                           type="button"
@@ -195,7 +197,7 @@ export function TimetableView({
         <div className="classio-scroll mt-4 min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1">
           {upNextItems.map(({ dayShort, lesson }) => {
             const teacher = TEACHERS[lesson.teacherId] || TEACHERS.rohan;
-            return (
+  return (
               <button
                 key={`${dayShort}-${lesson.id}`}
                 type="button"
@@ -251,7 +253,7 @@ export function LearningView({
         <div className="classio-scroll mt-5 grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto pr-1 sm:grid-cols-2">
           {TODAY_LESSONS.map((lesson) => {
             const teacher = TEACHERS[lesson.teacherId];
-            return (
+  return (
               <div
                 key={lesson.id}
                 className={`flex flex-col justify-between rounded-[22px] p-5 ${PASTEL_TONE[lesson.tone]}`}
@@ -573,7 +575,7 @@ export function RailSectionView({
     const selectedStatus = getDayStatus(Math.min(selectedCalDay, activeMonth.daysInMonth));
     const selectedDayNum = Math.min(selectedCalDay, activeMonth.daysInMonth);
 
-    return (
+  return (
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Left: Full Attendance History Calendar (Present = Green!) */}
         <section className={`${CARD_SHELL} flex min-h-0 flex-col overflow-hidden lg:col-span-7`}>
@@ -681,7 +683,7 @@ export function RailSectionView({
                     ? "border-transparent bg-slate-50/70 text-slate-400 dark:bg-white/[0.02] dark:text-slate-600"
                     : "border-slate-100 bg-[#FAFBFD] text-slate-400 dark:border-white/5 dark:bg-white/[0.03] dark:text-slate-500";
 
-                return (
+  return (
                   <button
                     key={day}
                     type="button"
@@ -817,7 +819,7 @@ export function RailSectionView({
       setAttachMenuOpen(false);
     };
 
-    return (
+  return (
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 lg:grid-cols-12">
         <div className={`${CARD_SHELL} classio-scroll min-h-0 overflow-y-auto lg:col-span-4`}>
           <h2 className="text-[18px] font-medium text-[#0F172A] dark:text-white">Class 4A Teachers</h2>
@@ -827,7 +829,7 @@ export function RailSectionView({
           <div className="mt-4 space-y-2">
             {Object.values(TEACHERS).map((item) => {
               const active = item.id === teacher.id;
-              return (
+  return (
                 <button
                   key={item.id}
                   type="button"
@@ -1067,7 +1069,7 @@ export function RailSectionView({
   }
 
   if (section === "events") {
-    return (
+  return (
       <div className="classio-scroll grid min-h-0 flex-1 grid-cols-1 content-start gap-5 overflow-y-auto pr-1 md:grid-cols-3">
         {state.events.map((evt) => (
           <div key={evt.id} className={`${CARD_SHELL} flex flex-col justify-between`}>
@@ -1106,7 +1108,7 @@ export function RailSectionView({
   }
 
   if (section === "extracurriculars") {
-    return (
+  return (
       <div className="classio-scroll grid min-h-0 flex-1 grid-cols-1 content-start gap-5 overflow-y-auto pr-1 md:grid-cols-2">
         {state.clubs.map((club) => (
           <div key={club.id} className={`${CARD_SHELL} flex items-center justify-between gap-4`}>
@@ -1142,7 +1144,7 @@ export function RailSectionView({
   }
 
   if (section === "fees") {
-    return (
+  return (
       <div className={`${CARD_SHELL} classio-scroll min-h-0 flex-1 overflow-y-auto`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -1187,6 +1189,52 @@ export function RailSectionView({
                 </span>
               </div>
             </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (section === "notices") {
+    const schoolNotices = readSchoolNotices();
+    return (
+      <div className={`${CARD_SHELL} classio-scroll min-h-0 flex-1 overflow-y-auto`}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="flex items-center gap-2 text-[18px] font-medium text-[#0F172A] dark:text-white">
+              <Megaphone className="h-5 w-5 text-indigo-500" />
+              <span>Published School Notices</span>
+            </h2>
+            <p className="mt-0.5 text-xs text-[#94A3B8] dark:text-slate-400">
+              Latest updates and circulars for {STUDENT_PROFILE.school}
+            </p>
+          </div>
+          <span className="rounded-full bg-[#DFD9FC] px-3 py-1 text-xs font-medium text-[#312E81]">
+            {schoolNotices.length} {schoolNotices.length === 1 ? "notice" : "notices"}
+          </span>
+        </div>
+
+        <div className="mt-4 space-y-3">
+          {schoolNotices.map((notice) => (
+            <article
+              key={notice.id}
+              className="rounded-2xl border border-slate-100 bg-[#FAFBFD] p-4 dark:border-white/10 dark:bg-white/[0.04]"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-medium text-[#0F172A] dark:text-white">
+                  {notice.title}
+                </h3>
+                <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#64748B] shadow-2xs dark:bg-white/10 dark:text-slate-300">
+                  {notice.date}
+                </span>
+              </div>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#475569] dark:text-slate-300">
+                {notice.body}
+              </p>
+              <p className="mt-2 text-[11px] font-medium text-[#94A3B8]">
+                Audience: {notice.audience}
+              </p>
+            </article>
           ))}
         </div>
       </div>

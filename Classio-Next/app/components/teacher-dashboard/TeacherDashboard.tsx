@@ -14,6 +14,7 @@ import {
   Image as ImageIcon,
   LayoutGrid,
   Maximize2,
+  Megaphone,
   MessageSquare,
   Phone,
   Plus,
@@ -34,6 +35,7 @@ import { CircularRing, type CircularRingItem } from "../shared/CircularRing";
 import { usePersistedDashboardState, useToastMessage } from "../shared/useDashboardMemory";
 
 import { ObservationWorkspace } from "./ObservationWorkspace";
+import { readSchoolNotices } from "../shared/school-notices";
 
 const TIME_FORMATTER = new Intl.DateTimeFormat("en-IN", {
   hour: "2-digit",
@@ -47,6 +49,7 @@ type TeacherView =
   | "materials"
   | "attendance"
   | "messages"
+  | "notices"
   | "growth";
 
 type PupilAttendance = "Present" | "Absent" | "Not marked";
@@ -102,6 +105,7 @@ const RAIL_ITEMS: RailNavItem<TeacherView>[] = [
   { id: "materials", label: "Teaching Materials", icon: FolderOpen },
   { id: "attendance", label: "Register & Absences", icon: CalendarCheck },
   { id: "messages", label: "Parent Messages", icon: MessageSquare },
+  { id: "notices", label: "School Notices", icon: Megaphone },
   { id: "growth", label: "Student Growth", icon: Award },
 ];
 
@@ -591,6 +595,10 @@ export default function TeacherDashboard({
     messages: {
       title: "Parent Messages",
       subtitle: "Direct family conversations for Class 4A",
+    },
+    notices: {
+      title: "School Notices",
+      subtitle: "Official circulars and announcements from Sunrise Public School",
     },
     growth: {
       title: "Student Growth",
@@ -1607,6 +1615,51 @@ export default function TeacherDashboard({
               </form>
             </section>
           </div>
+        ) : activeView === "notices" ? (
+          (() => {
+            const schoolNotices = readSchoolNotices();
+            return (
+              <section className="classio-scroll min-h-0 flex-1 overflow-y-auto rounded-[24px] border border-white/95 bg-white p-6 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] dark:border-white/10 dark:bg-[#181A2A]">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="flex items-center gap-2 text-[18px] font-medium text-[#0F172A] dark:text-white">
+                      <Megaphone className="h-5 w-5 text-indigo-500" />
+                      <span>Published School Notices</span>
+                    </h2>
+                    <p className="mt-0.5 text-xs text-[#94A3B8]">
+                      Latest updates from School Management · Sunrise Public School
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-[#DFD9FC] px-3 py-1 text-xs font-medium text-[#312E81]">
+                    {schoolNotices.length} {schoolNotices.length === 1 ? "notice" : "notices"}
+                  </span>
+                </div>
+                <div className="mt-4 space-y-3">
+                  {schoolNotices.map((notice) => (
+                    <article
+                      key={notice.id}
+                      className="rounded-2xl border border-slate-100 bg-[#FAFBFD] p-4 dark:border-white/10 dark:bg-white/5"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="text-sm font-medium text-[#0F172A] dark:text-white">
+                          {notice.title}
+                        </h3>
+                        <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#64748B] shadow-2xs dark:bg-white/10 dark:text-slate-300">
+                          {notice.date}
+                        </span>
+                      </div>
+                      <p className="mt-1.5 text-xs leading-relaxed text-[#475569] dark:text-slate-300">
+                        {notice.body}
+                      </p>
+                      <p className="mt-2 text-[11px] font-medium text-[#94A3B8]">
+                        Audience: {notice.audience}
+                      </p>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            );
+          })()
         ) : (
           <div className="classio-scroll flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto pr-1">
             <section className="rounded-[24px] border border-white/95 bg-white p-6 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] dark:border-white/10 dark:bg-[#181A2A]">

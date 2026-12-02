@@ -3,6 +3,7 @@ export type TopTab = "today" | "timetable" | "learning" | "homework" | "progress
 export type RailSection =
   | "attendance"
   | "messages"
+  | "notices"
   | "events"
   | "extracurriculars"
   | "fees"
