@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import {
+  ArrowLeft,
   BookOpen,
   Calculator,
   CalendarCheck,
@@ -130,6 +131,7 @@ export default function StudentDashboard({
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [attendanceOpen, setAttendanceOpen] = useState(false);
+  const [attendanceDefaultReason, setAttendanceDefaultReason] = useState<string | undefined>(undefined);
   const [readingGroupOpen, setReadingGroupOpen] = useState(false);
   const [addStudyOpen, setAddStudyOpen] = useState(false);
   const [customLessons, setCustomLessons] = useState<Record<string, LessonItem[]>>({});
@@ -337,7 +339,7 @@ export default function StudentDashboard({
     },
     attendance: {
       title: "Attendance",
-      subtitle: `${STUDENT_PROFILE.name} · ${STUDENT_PROFILE.grade} weekly register`,
+      subtitle: `${STUDENT_PROFILE.name} · ${STUDENT_PROFILE.grade} · ${TEACHERS.rohan.name}`,
     },
     messages: {
       title: "Messages",
@@ -439,9 +441,10 @@ export default function StudentDashboard({
       <button
         type="button"
         onClick={() => setActiveView("today")}
-        className="rounded-full border border-white bg-white/90 px-4 py-2 text-[12px] font-medium text-[#334155] shadow-xs transition duration-200 hover:-translate-y-0.5 hover:bg-white active:scale-95 dark:border-white/10 dark:bg-[#181A2A] dark:text-white"
+        className="inline-flex items-center gap-1.5 rounded-full border border-white bg-white/90 px-4 py-2 text-[12px] font-medium text-[#334155] shadow-xs transition duration-200 hover:-translate-y-0.5 hover:bg-white active:scale-95 dark:border-white/10 dark:bg-[#181A2A] dark:text-white"
       >
-        Back to Today
+        <ArrowLeft className="h-3.5 w-3.5" />
+        <span>Back to Today</span>
       </button>
     );
 
@@ -830,7 +833,10 @@ export default function StudentDashboard({
             section={activeView}
             state={state}
             onBackToday={() => setActiveView("today")}
-            onOpenAttendanceModal={() => setAttendanceOpen(true)}
+            onOpenAttendanceModal={(defaultReason) => {
+              setAttendanceDefaultReason(defaultReason);
+              setAttendanceOpen(true);
+            }}
             onMarkPresent={markPresent}
             onSendMessage={sendMessage}
             onToggleEventRsvp={toggleEventRsvp}
@@ -869,7 +875,11 @@ export default function StudentDashboard({
         <AttendanceModal
           open={attendanceOpen}
           status={state.attendance}
-          onClose={() => setAttendanceOpen(false)}
+          initialReason={attendanceDefaultReason}
+          onClose={() => {
+            setAttendanceOpen(false);
+            setAttendanceDefaultReason(undefined);
+          }}
           onMarkPresent={markPresent}
           onReportAbsence={reportAbsence}
         />

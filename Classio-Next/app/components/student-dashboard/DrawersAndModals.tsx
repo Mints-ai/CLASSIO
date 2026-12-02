@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   BookOpen,
   CalendarCheck,
@@ -356,18 +356,26 @@ export function MessageTeacherDrawer({
 export function AttendanceModal({
   open,
   status,
+  initialReason,
   onClose,
   onMarkPresent,
   onReportAbsence,
 }: {
   open: boolean;
   status: AttendanceStatus;
+  initialReason?: string;
   onClose: () => void;
   onMarkPresent: () => void;
   onReportAbsence: (reason: string, note: string) => void;
 }) {
-  const [reason, setReason] = useState("Medical appointment");
+  const [reason, setReason] = useState(initialReason || "Medical appointment");
   const [note, setNote] = useState("");
+
+  useEffect(() => {
+    if (open && initialReason) {
+      setReason(initialReason);
+    }
+  }, [open, initialReason]);
 
   if (!open) return null;
 
