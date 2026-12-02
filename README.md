@@ -12,13 +12,18 @@ Classio brings daily school operations, classroom activity, and child-specific p
 
 | Workspace | What it covers |
 | --- | --- |
-| **School administration** | Oversee classes and staff, review teacher submissions, publish notices, and manage pupil, attendance, and fee records. |
-| **Teachers** | View teaching schedules, mark attendance, draft lesson recaps, organise learning materials, and record pupil observations and support actions. |
-| **Parents and guardians** | Follow a child’s school day, timetable, learning materials, homework, attendance, fees, shared progress updates, and activities. |
+| **School administration** | Oversee classes and staff, review teacher submissions, publish notices, and manage pupil records, attendance, fees, class timetables, progress reports, and transport. |
+| **Teachers** | View teaching schedules, mark attendance, draft lesson recaps, organise learning materials, and record pupil observations, track support actions, and manage the transport boarding register. |
+| **Parents and guardians** | Follow a child’s school day, timetable, learning materials, homework, attendance, fees, shared progress updates, school notices, activities, and their child’s transport updates. |
 
 Teachers can save observations as drafts, share selected updates with the pupil’s family, and track follow-up actions. Families see shared updates in the child’s **Progress** workspace.
 
 School administrators can record full or partial payments in **Fees**, see the updated balance, and review dated payment history. The demo saves fee records in the current browser.
+
+- **Timetable.** School administrators can assign weekly periods for Classes 1A–4A with class, teacher, and room conflict checks. Teachers and families see the applicable schedules.
+- **Reports & Analytics.** Compare assessment checkpoints by class, subject, or pupil. Open individual progress reports and export the filtered, class-grouped results as CSV. Scores are sample data.
+- **Transport.** Administrators manage routes and stops, assign pupils, and post trip notices. Teachers mark boarding and drop-off, and families can view their child’s status and report travel changes. Demo updates are shared across roles in the same browser.
+- **School Notices.** Administrators post notices that teachers and families can view from their portals.
 
 ## Getting started
 
