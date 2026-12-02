@@ -221,8 +221,6 @@ export function BentoShell<TView extends string>({
     return () => window.clearTimeout(timer);
   }, [isThemeMorphing]);
 
-  const activeRailIndex = railItems.findIndex((item) => item.id === activeView);
-
   const firstRailItem = railItems[0];
   const groupedRailItems = railItems.slice(1);
 
@@ -235,6 +233,8 @@ export function BentoShell<TView extends string>({
         type="button"
         onClick={() => onSelectView(item.id)}
         aria-label={item.label}
+        aria-current={active ? "page" : undefined}
+        title={sidebarCollapsed ? item.label : undefined}
         className={`group relative flex w-full items-center gap-2.5 rounded-full transition-all duration-200 ${
           sidebarCollapsed ? "justify-center" : "justify-start"
         }`}
@@ -250,7 +250,7 @@ export function BentoShell<TView extends string>({
         </span>
         {!sidebarCollapsed && (
           <span
-            className={`flex-1 truncate rounded-full px-3.5 py-2 text-left text-[12.5px] font-medium transition-all duration-200 ${
+            className={`hidden flex-1 truncate rounded-full md:block px-3.5 py-2 text-left text-[12.5px] font-medium transition-all duration-200 ${
               active
                 ? "bg-[#18181B] font-semibold text-white shadow-xs dark:bg-white dark:text-[#18181B]"
                 : "text-[#475569] group-hover:bg-slate-100 group-hover:text-[#0F172A] dark:text-slate-300 dark:group-hover:bg-white/[0.06] dark:group-hover:text-white"
@@ -266,13 +266,13 @@ export function BentoShell<TView extends string>({
   return (
     <div className={`${darkMode ? "dark" : ""} ${isThemeMorphing ? "theme-morphing" : ""}`}>
       <div
-        className="relative flex min-h-screen w-full transition-[background] duration-500 lg:h-screen lg:overflow-hidden"
+        className="classio-dashboard relative flex min-h-dvh w-full min-w-0 transition-[background] duration-500"
         style={{ background: darkMode ? LAVENDER_CANVAS.dark : LAVENDER_CANVAS.light }}
       >
-        <div className="relative z-10 flex w-full flex-1 flex-col gap-4 px-4 py-4 sm:px-6 sm:py-5 md:flex-row md:gap-5 lg:h-full lg:overflow-hidden">
+        <div className="classio-dashboard-frame relative z-10 flex w-full min-w-0 flex-1 flex-col gap-4 px-3 py-4 sm:px-6 sm:py-5 md:flex-row md:gap-5">
           {/* LEFT HOVER-TO-EXPAND SIDEBAR */}
           <div
-            className={`relative z-40 shrink-0 transition-[width] duration-200 ease-out ${
+            className={`classio-dashboard-rail relative z-40 min-h-0 min-w-0 shrink-0 transition-[width] duration-200 ease-out ${
               sidebarCollapsed ? "md:w-[68px]" : "md:w-[228px]"
             }`}
           >
@@ -280,7 +280,7 @@ export function BentoShell<TView extends string>({
               aria-label="Primary navigation"
               onMouseEnter={() => setSidebarHovered(true)}
               onMouseLeave={() => setSidebarHovered(false)}
-              className={`flex h-full w-full flex-row items-center justify-between gap-3 rounded-[24px] border border-white/95 bg-white p-3 text-[#475569] transition-[box-shadow,background-color] duration-200 ease-out md:flex-col md:items-stretch md:justify-between dark:border-white/[0.08] dark:bg-[#161528]/95 dark:text-slate-300 ${
+              className={`flex h-full min-h-0 w-full min-w-0 flex-row items-center justify-between gap-3 rounded-[24px] border border-white/95 bg-white p-3 text-[#475569] transition-[box-shadow,background-color] duration-200 ease-out md:flex-col md:items-stretch md:justify-between dark:border-white/[0.08] dark:bg-[#161528]/95 dark:text-slate-300 ${
                 sidebarCollapsed
                   ? "shadow-[0_12px_32px_-8px_rgba(30,27,75,0.06)]"
                   : "shadow-[0_20px_48px_-10px_rgba(15,23,42,0.16)]"
@@ -311,7 +311,7 @@ export function BentoShell<TView extends string>({
               {/* Navigation items */}
               <nav
                 aria-label="Portal sections"
-                className="flex flex-1 flex-row items-center gap-1.5 overflow-x-auto md:my-auto md:flex-none md:flex-col md:items-stretch md:gap-2.5 md:overflow-visible"
+                className="classio-scroll flex min-h-0 min-w-0 flex-1 flex-row items-center gap-1.5 overflow-x-auto md:my-auto md:flex-none md:flex-col md:items-stretch md:gap-2.5 md:overflow-x-hidden md:overflow-y-auto"
               >
                 {firstRailItem && <div className="shrink-0">{renderSidebarItem(firstRailItem)}</div>}
 
@@ -353,7 +353,7 @@ export function BentoShell<TView extends string>({
             {/* TOP UTILITY BAR */}
             <header className="animate-fade-up relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-4">
               <div key={activeView} className="animate-fade-up">
-                <h1 className="text-[32px] sm:text-[36px] font-medium leading-[1.12] tracking-[-0.03em] text-[#0F172A] transition-colors duration-500 dark:text-white">
+                <h1 className="break-words text-[clamp(1.6rem,5vw,2.25rem)] font-medium leading-[1.12] tracking-[-0.03em] text-[#0F172A] transition-colors duration-500 dark:text-white">
                   {pageTitle}
                 </h1>
                 <p className="mt-1 text-[12.5px] font-normal text-[#64748B] transition-colors duration-500 dark:text-slate-400">
@@ -365,161 +365,161 @@ export function BentoShell<TView extends string>({
                 {headerActions && <div className="flex flex-wrap items-center gap-2">{headerActions}</div>}
 
                 {/* Right unified white capsule pill */}
-                <div className="relative flex items-center gap-2 rounded-full bg-white py-1.5 pr-1.5 pl-3 shadow-[0_6px_20px_rgba(30,27,75,0.04)] transition-colors duration-500 dark:border dark:border-white/[0.08] dark:bg-[#161528]">
-              {onOpenSearch && (
-                <button
-                  type="button"
-                  onClick={onOpenSearch}
-                  className="flex h-8 w-8 items-center justify-center rounded-full text-[#334155] transition duration-200 hover:scale-110 hover:bg-slate-100 hover:text-[#0F172A] active:scale-95 dark:text-slate-200 dark:hover:bg-white/10"
-                  aria-label="Quick search"
-                  title="Quick search"
-                >
-                  <Search className="h-4 w-4" />
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => {
-                  setNotificationsOpen((prev) => !prev);
-                  setProfileOpen(false);
-                }}
-                className="group relative flex h-8 w-8 items-center justify-center rounded-full text-[#334155] transition duration-200 hover:scale-110 hover:bg-slate-100 hover:text-[#0F172A] active:scale-95 dark:text-slate-200 dark:hover:bg-white/10"
-                aria-label="Notifications"
-                title="Notifications"
-              >
-                <Bell className="animate-bell-hover h-4 w-4" />
-                {notifications.length > 0 && (
-                  <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-[#181A2A]" />
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={(e) => triggerThemeChange(!darkMode, e)}
-                className="flex h-8 w-8 items-center justify-center rounded-full text-[#334155] transition duration-200 hover:scale-110 hover:bg-slate-100 hover:text-[#0F172A] active:scale-95 dark:text-slate-200 dark:hover:bg-white/10"
-                aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
-                title={darkMode ? "Switch to light mode" : "Switch to dark mode"}
-              >
-                {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-              </button>
-
-              <span className="hidden sm:inline-flex items-center rounded-full bg-[#F5F6FA] px-3 py-1 text-[11.5px] font-medium text-[#334155] transition-colors duration-500 dark:bg-white/10 dark:text-slate-200">
-                {roleBadge}
-              </span>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setProfileOpen((prev) => !prev);
-                  setNotificationsOpen(false);
-                }}
-                className={`flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br ${avatarGradient} text-[11px] font-semibold text-white ring-2 ring-white transition duration-200 hover:scale-105 active:scale-95 dark:ring-[#181A2A]`}
-                title={`${profileName} · ${roleBadge}`}
-                aria-label="Profile and role menu"
-              >
-                {avatarInitials}
-              </button>
-
-              {notificationsOpen && (
-                <div className="animate-pop-in absolute top-13 right-0 z-50 w-72 rounded-[22px] border border-slate-100 bg-white p-3.5 shadow-xl dark:border-white/[0.08] dark:bg-[#1C1A32]">
-                  <div className="flex items-center justify-between">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
-                      Notifications
-                    </p>
+                <div className="relative ml-auto flex items-center gap-2 rounded-full bg-white py-1.5 pr-1.5 pl-3 shadow-[0_6px_20px_rgba(30,27,75,0.04)] transition-colors duration-500 dark:border dark:border-white/[0.08] dark:bg-[#161528]">
+                  {onOpenSearch && (
                     <button
                       type="button"
-                      onClick={() => setNotificationsOpen(false)}
-                      className="text-xs font-medium text-indigo-600 dark:text-indigo-300"
+                      onClick={onOpenSearch}
+                      className="flex h-8 w-8 items-center justify-center rounded-full text-[#334155] transition duration-200 hover:scale-110 hover:bg-slate-100 hover:text-[#0F172A] active:scale-95 dark:text-slate-200 dark:hover:bg-white/10"
+                      aria-label="Quick search"
+                      title="Quick search"
                     >
-                      Close
+                      <Search className="h-4 w-4" />
                     </button>
-                  </div>
-                  <div className="mt-2.5 space-y-2">
-                    {notifications.map((note) => (
-                      <button
-                        key={note.id}
-                        type="button"
-                        onClick={() => {
-                          setNotificationsOpen(false);
-                          note.onClick();
-                        }}
-                        className={`w-full rounded-2xl p-2.5 text-left text-xs transition hover:opacity-90 ${note.toneClass}`}
-                      >
-                        <p className="font-semibold">{note.title}</p>
-                        <p className="mt-0.5 opacity-80">{note.description}</p>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
+                  )}
 
-              {profileOpen && (
-                <div className="animate-pop-in absolute top-13 right-0 z-50 w-64 rounded-[22px] border border-slate-100 bg-white p-3.5 shadow-xl dark:border-white/[0.08] dark:bg-[#1C1A32]">
-                  <p className="text-sm font-semibold text-[#0F172A] dark:text-white">{profileName}</p>
-                  <p className="text-xs text-[#64748B] dark:text-slate-400">{profileSubtitle}</p>
-                  <p className="mt-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-300">
-                    {profileMeta}
-                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNotificationsOpen((prev) => !prev);
+                      setProfileOpen(false);
+                    }}
+                    className="group relative flex h-8 w-8 items-center justify-center rounded-full text-[#334155] transition duration-200 hover:scale-110 hover:bg-slate-100 hover:text-[#0F172A] active:scale-95 dark:text-slate-200 dark:hover:bg-white/10"
+                    aria-label="Notifications"
+                    title="Notifications"
+                  >
+                    <Bell className="animate-bell-hover h-4 w-4" />
+                    {notifications.length > 0 && (
+                      <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-[#181A2A]" />
+                    )}
+                  </button>
 
-                  {onSwitchRole && (
-                    <div className="mt-3 border-t border-slate-100 pt-2.5 dark:border-white/10">
-                      <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-[#94A3B8]">
-                        Switch Demo Portal
-                      </p>
-                      <div className="grid grid-cols-3 gap-1 rounded-full bg-[#F5F6FA] p-1 dark:bg-white/5">
-                        {(
-                          [
-                            { id: "student", label: "Parents" },
-                            { id: "teacher", label: "Teacher" },
-                            { id: "management", label: "Management" },
-                          ] as const
-                        ).map((roleOption) => (
+                  <button
+                    type="button"
+                    onClick={(e) => triggerThemeChange(!darkMode, e)}
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-[#334155] transition duration-200 hover:scale-110 hover:bg-slate-100 hover:text-[#0F172A] active:scale-95 dark:text-slate-200 dark:hover:bg-white/10"
+                    aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+                    title={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+                  >
+                    {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                  </button>
+
+                  <span className="hidden sm:inline-flex items-center rounded-full bg-[#F5F6FA] px-3 py-1 text-[11.5px] font-medium text-[#334155] transition-colors duration-500 dark:bg-white/10 dark:text-slate-200">
+                    {roleBadge}
+                  </span>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileOpen((prev) => !prev);
+                      setNotificationsOpen(false);
+                    }}
+                    className={`flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br ${avatarGradient} text-[11px] font-semibold text-white ring-2 ring-white transition duration-200 hover:scale-105 active:scale-95 dark:ring-[#181A2A]`}
+                    title={`${profileName} · ${roleBadge}`}
+                    aria-label="Profile and role menu"
+                  >
+                    {avatarInitials}
+                  </button>
+
+                  {notificationsOpen && (
+                    <div className="animate-pop-in absolute top-13 right-0 z-50 w-72 max-h-[65dvh] max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-[22px] border border-slate-100 bg-white p-3.5 shadow-xl dark:border-white/[0.08] dark:bg-[#1C1A32]">
+                      <div className="flex items-center justify-between">
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                          Notifications
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setNotificationsOpen(false)}
+                          className="text-xs font-medium text-indigo-600 dark:text-indigo-300"
+                        >
+                          Close
+                        </button>
+                      </div>
+                      <div className="mt-2.5 space-y-2">
+                        {notifications.map((note) => (
                           <button
-                            key={roleOption.id}
+                            key={note.id}
                             type="button"
                             onClick={() => {
-                              setProfileOpen(false);
-                              onSwitchRole(roleOption.id);
+                              setNotificationsOpen(false);
+                              note.onClick();
                             }}
-                            className={`rounded-full py-1 text-[11px] font-medium transition ${currentRole === roleOption.id
-                              ? "bg-[#18181B] text-white dark:bg-white dark:text-[#18181B]"
-                              : "text-[#64748B] hover:text-[#0F172A] dark:text-slate-300"
-                              }`}
+                            className={`w-full rounded-2xl p-2.5 text-left text-xs transition hover:opacity-90 ${note.toneClass}`}
                           >
-                            {roleOption.label}
+                            <p className="font-semibold">{note.title}</p>
+                            <p className="mt-0.5 opacity-80">{note.description}</p>
                           </button>
                         ))}
                       </div>
                     </div>
                   )}
 
-                  <div className="mt-3 flex gap-2 border-t border-slate-100 pt-2.5 dark:border-white/10">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setProfileOpen(false);
-                        onResetDemo();
-                      }}
-                      className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-[#0F172A] transition hover:bg-slate-200 dark:bg-white/10 dark:text-white"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      Reset demo
-                    </button>
-                    {onLogout && (
-                      <button
-                        type="button"
-                        onClick={onLogout}
-                        className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#18181B] px-3 py-1.5 text-xs font-medium text-white transition hover:bg-slate-800 dark:bg-white dark:text-[#18181B]"
-                      >
-                        <LogOut className="h-3.5 w-3.5" />
-                        Sign out
-                      </button>
-                    )}
-                  </div>
+                  {profileOpen && (
+                    <div className="animate-pop-in absolute top-13 right-0 z-50 w-64 max-h-[65dvh] max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-[22px] border border-slate-100 bg-white p-3.5 shadow-xl dark:border-white/[0.08] dark:bg-[#1C1A32]">
+                      <p className="text-sm font-semibold text-[#0F172A] dark:text-white">{profileName}</p>
+                      <p className="text-xs text-[#64748B] dark:text-slate-400">{profileSubtitle}</p>
+                      <p className="mt-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-300">
+                        {profileMeta}
+                      </p>
+
+                      {onSwitchRole && (
+                        <div className="mt-3 border-t border-slate-100 pt-2.5 dark:border-white/10">
+                          <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-[#94A3B8]">
+                            Switch Demo Portal
+                          </p>
+                          <div className="grid grid-cols-3 gap-1 rounded-full bg-[#F5F6FA] p-1 dark:bg-white/5">
+                            {(
+                              [
+                                { id: "student", label: "Parents" },
+                                { id: "teacher", label: "Teacher" },
+                                { id: "management", label: "Management" },
+                              ] as const
+                            ).map((roleOption) => (
+                              <button
+                                key={roleOption.id}
+                                type="button"
+                                onClick={() => {
+                                  setProfileOpen(false);
+                                  onSwitchRole(roleOption.id);
+                                }}
+                                className={`rounded-full py-1 text-[11px] font-medium transition ${currentRole === roleOption.id
+                                  ? "bg-[#18181B] text-white dark:bg-white dark:text-[#18181B]"
+                                  : "text-[#64748B] hover:text-[#0F172A] dark:text-slate-300"
+                                  }`}
+                              >
+                                {roleOption.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="mt-3 flex gap-2 border-t border-slate-100 pt-2.5 dark:border-white/10">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setProfileOpen(false);
+                            onResetDemo();
+                          }}
+                          className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-[#0F172A] transition hover:bg-slate-200 dark:bg-white/10 dark:text-white"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          Reset demo
+                        </button>
+                        {onLogout && (
+                          <button
+                            type="button"
+                            onClick={onLogout}
+                            className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#18181B] px-3 py-1.5 text-xs font-medium text-white transition hover:bg-slate-800 dark:bg-white dark:text-[#18181B]"
+                          >
+                            <LogOut className="h-3.5 w-3.5" />
+                            Sign out
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
-              )}
-              </div>
               </div>
             </header>
 
