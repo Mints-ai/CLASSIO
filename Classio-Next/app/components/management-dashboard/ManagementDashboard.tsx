@@ -818,7 +818,7 @@ export default function ManagementDashboard({
         ) : activeView === "transport" ? (
           <StaffTransport pupils={state.pupils} management />
         ) : activeView === "reports" ? (
-          <ProgressReports pupils={state.pupils} />
+          <ProgressReports pupils={state.pupils} approvals={state.approvals} />
         ) : activeView === "timetable" ? (
           <TimetableManagement initialGrade={timetableGrade} staff={state.staff} classTeachers={state.classTeachers} onSaved={showToast} />
         ) : activeView === "classes" ? (

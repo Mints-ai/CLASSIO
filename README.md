@@ -21,7 +21,7 @@ Teachers can save observations as drafts, share selected updates with the pupil�
 School administrators can record full or partial payments in **Fees**, see the updated balance, and review dated payment history. The demo saves fee records in the current browser.
 
 - **Timetable.** School administrators can assign weekly periods for Classes 1A–4A with class, teacher, and room conflict checks. Teachers and families see the applicable schedules.
-- **Reports & Analytics.** Compare assessment checkpoints by class, subject, or pupil. Open individual progress reports and export the filtered, class-grouped results as CSV. Scores are sample data.
+- **Reports & Analytics.** Compare assessment checkpoints by class, subject, pupil, or score range. Review attendance by class and month, student growth, and teacher follow-ups. Open individual reports, export filtered results as CSV, or print and save to PDF. Assessment and attendance figures are sample data.
 - **Transport.** Administrators manage routes and stops, assign pupils, and post trip notices. Teachers mark boarding and drop-off, and families can view their child’s status and report travel changes. Demo updates are shared across roles in the same browser.
 - **School Notices.** Administrators post notices that teachers and families can view from their portals.
 
