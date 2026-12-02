@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 260" width="960" height="260" role="img" aria-labelledby="title description">
+  <title id="title">Classio</title>
+  <desc id="description">A school administration, teacher, and family workspace illustrated as three connected cards.</desc>
+  <defs>
+    <linearGradient id="background" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#12132A"/>
+      <stop offset="1" stop-color="#262050"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#7867F4" stop-opacity=".34"/>
+      <stop offset="1" stop-color="#7867F4" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1" fill="#C9C2FF" opacity=".23"/>
+    </pattern>
+    <clipPath id="card"><rect width="960" height="260" rx="27"/></clipPath>
+  </defs>
+  <g clip-path="url(#card)">
+    <rect width="960" height="260" fill="url(#background)"/>
+    <ellipse cx="755" cy="120" rx="335" ry="245" fill="url(#glow)"/>
+    <rect x="496" y="0" width="464" height="260" fill="url(#dots)"/>
+    <path d="M518 191h49l24-29h44 M749 99h38l40 30h84 M670 160v27l24 24h45" fill="none" stroke="#B6ADFF" stroke-width="2" stroke-opacity=".55"/>
+    <g fill="#D5CCFF">
+      <circle cx="518" cy="191" r="3"/><circle cx="911" cy="129" r="3"/><circle cx="739" cy="211" r="3"/>
+    </g>
+    <g transform="translate(570 75)">
+      <rect width="113" height="94" rx="17" fill="#E3DCFF"/>
+      <path d="m40 42 16-10 16 10m-28 3h24m-20 3v10m8-10v10m8-10v10m-20 3h24" fill="none" stroke="#30235C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <g transform="translate(692 50)">
+      <rect width="113" height="94" rx="17" fill="#CFF6E8"/>
+      <path d="M42 40c6-3 10-2 14 2 4-4 8-5 14-2v19c-6-3-10-2-14 2-4-4-8-5-14-2zm14 2v19" fill="none" stroke="#153E39" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <g transform="translate(811 105)">
+      <rect width="104" height="90" rx="17" fill="#FFE6D1"/>
+      <path d="m36 44 16-13 16 13m-27-2v17h22V42m-14 17V49h6v10" fill="none" stroke="#563327" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <g transform="translate(52 47)">
+      <rect width="40" height="40" rx="11" fill="#9B89FF"/>
+      <path d="M11 13c4-2 7-1 9 1 2-2 5-3 9-1v13c-4-2-7-1-9 1-2-2-5-3-9-1zm9 1v13" fill="none" stroke="#181632" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <text x="49" y="153" fill="#FAF9FF" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="71" font-weight="720" letter-spacing="-3.5">Classio</text>
+    <text x="54" y="190" fill="#D7D3EF" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="21">School management for Classes 1–4</text>
+  </g>
+</svg>

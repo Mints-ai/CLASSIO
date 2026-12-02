@@ -1,12 +1,16 @@
+<p align="center">
+  <img src="classio-cover.svg" alt="Classio · School management for Classes 1–4" width="960" />
+</p>
+
 # Classio
 
-Classio is a school management and family communication platform for Classes 1–4. It brings daily school operations, classroom activity, and child-specific progress into three workspaces.
+Classio brings daily school operations, classroom activity, and child-specific progress into one platform for administrators, teachers, and families.
 
-[Getting started](#getting-started) · [Architecture](#architecture) · [Application setup](Classio-Next/README.md) · [Security review](SECURITY-README.md)
+[Workspaces](#workspaces) · [Getting started](#getting-started) · [Architecture](#architecture) · [Application setup](Classio-Next/README.md) · [Security review](SECURITY-README.md)
 
 ## Workspaces
 
-| Workspace | Responsibilities |
+| Workspace | What it covers |
 | --- | --- |
 | **School administration** | Oversee classes and staff, review teacher submissions, publish notices, and manage pupil, attendance, and fee records. |
 | **Teachers** | View teaching schedules, mark attendance, draft lesson recaps, organise learning materials, and record pupil observations and support actions. |
@@ -29,7 +33,15 @@ Open [http://localhost:3000](http://localhost:3000). The local application uses 
 
 ## Architecture
 
-The application uses **Next.js App Router**, **React**, **TypeScript**, and **Tailwind CSS**.
+The application uses **Next.js App Router**, **React**, **TypeScript**, and **Tailwind CSS**. The workspace UI saves local state in the browser. The optional PostgreSQL endpoints can be exercised separately in development.
+
+```mermaid
+flowchart LR
+    App["Next.js application"] --> Workspaces["Role workspaces"]
+    Workspaces --> Browser["Browser storage"]
+    App --> API["Development API"]
+    API --> Database["Local PostgreSQL"]
+```
 
 | Path | Purpose |
 | --- | --- |
@@ -41,7 +53,10 @@ The application uses **Next.js App Router**, **React**, **TypeScript**, and **Ta
 
 ## Development status
 
-Classio is under active development. A school pilot requires server-enforced access controls, verified guardian-to-pupil relationships, and durable school records. Use fictional records during local development. See the [security review](SECURITY-README.md) for the findings and the commit it covers.
+> [!NOTE]
+> Classio is under active development. A school pilot requires server-enforced access controls, verified guardian-to-pupil relationships, and durable school records. Use fictional records during local development.
+
+The [security review](SECURITY-README.md) records the findings and the commit it covers.
 
 ## Contributing
 
