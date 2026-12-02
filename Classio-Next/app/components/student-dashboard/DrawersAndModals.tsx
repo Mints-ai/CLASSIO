@@ -14,6 +14,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { SharedModalBackdrop } from "../shared/BentoShell";
+import { getTimetableTeacher } from "../shared/school-timetable";
 import { ANNOUNCEMENTS, STUDENT_PROFILE, TEACHERS, TODAY_LESSONS } from "./data";
 import type {
   AttendanceStatus,
@@ -49,7 +50,7 @@ export function LearningMaterialDrawer({
 }) {
   if (!lesson && !homework) return null;
 
-  const teacher = lesson ? TEACHERS[lesson.teacherId] : TEACHERS.rohan;
+  const teacher = lesson ? getTimetableTeacher(lesson.teacherId) : TEACHERS.rohan;
 
   return (
     <ModalBackdrop
@@ -57,7 +58,7 @@ export function LearningMaterialDrawer({
       title={lesson ? lesson.title : homework?.worksheetTitle || homework?.title || "Learning Materials"}
       subtitle={
         lesson
-          ? `${lesson.time} – ${lesson.endTime} · ${lesson.room} · ${teacher.name}`
+          ? [`${lesson.time} – ${lesson.endTime}`, lesson.room, teacher.name].filter(Boolean).join(" · ")
           : `${homework?.subject} · ${homework?.dueLabel}`
       }
       onClose={onClose}
@@ -68,16 +69,16 @@ export function LearningMaterialDrawer({
             <div className={`rounded-2xl p-4 ${LESSON_TONE_BADGE[lesson.tone]}`}>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold uppercase tracking-wider opacity-80">
-                  Class 4A Lesson Recap
+                  Lesson details
                 </span>
                 <span className="rounded-full bg-[#18181B] px-2.5 py-0.5 text-[11px] font-semibold text-white">
                   {lesson.time}
                 </span>
               </div>
-              <p className="mt-2 text-sm leading-relaxed font-medium">{lesson.recap}</p>
+              <p className="mt-2 text-sm leading-relaxed font-medium">{lesson.recap || lesson.description || lesson.subject}</p>
             </div>
 
-            <div>
+            {lesson.objectives.length > 0 && <div>
               <h4 className="text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
                 Today&apos;s Learning Goals
               </h4>
@@ -92,9 +93,9 @@ export function LearningMaterialDrawer({
                   </li>
                 ))}
               </ul>
-            </div>
+            </div>}
 
-            <div>
+            {lesson.resources.length > 0 && <div>
               <h4 className="text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
                 Attached Resources
               </h4>
@@ -131,7 +132,7 @@ export function LearningMaterialDrawer({
                   </div>
                 ))}
               </div>
-            </div>
+            </div>}
           </>
         )}
 
@@ -220,7 +221,7 @@ export function LearningMaterialDrawer({
                 <p className="text-xs text-[#64748B] dark:text-slate-400">{teacher.role}</p>
               </div>
             </div>
-            <button
+            {TEACHERS[teacher.id] && <button
               type="button"
               onClick={() => {
                 onClose();
@@ -230,7 +231,7 @@ export function LearningMaterialDrawer({
             >
               <MessageSquare className="h-3.5 w-3.5" />
               <span>Message</span>
-            </button>
+            </button>}
           </div>
         </div>
       </div>

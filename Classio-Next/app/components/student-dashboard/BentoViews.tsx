@@ -31,7 +31,8 @@ import {
 import { PupilProgressUpdates } from "./PupilProgressUpdates";
 import { LearningProgressChart } from "./LearningProgressChart";
 import { readSchoolNotices } from "../shared/school-notices";
-import { STUDENT_PROFILE, TEACHERS, TERM_FEES, TODAY_LESSONS, WEEKLY_TIMETABLE } from "./data";
+import { getTimetableTeacher, useClassTimetable } from "../shared/school-timetable";
+import { STUDENT_PROFILE, TEACHERS, TERM_FEES, TODAY_LESSONS } from "./data";
 import type {
   ActiveView,
   DaySchedule,
@@ -66,15 +67,18 @@ const HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
 const HOUR_HEIGHT = 54;
 
 export function TimetableView({
+  grade = "4A",
   customLessons = {},
   onSelectLesson,
 }: {
+  grade?: string;
   customLessons?: Record<string, LessonItem[]>;
   onSelectLesson: (lesson: LessonItem) => void;
 }) {
   const [selectedDayKey, setSelectedDayKey] = useState("wed");
 
-  const mergedWeek: DaySchedule[] = WEEKLY_TIMETABLE.map((day) => ({
+  const week = useClassTimetable(grade);
+  const mergedWeek: DaySchedule[] = week.map((day) => ({
     ...day,
     lessons: [...day.lessons, ...(customLessons[day.dayKey] || [])].sort(
       (a, b) => a.startHour - b.startHour
@@ -158,8 +162,8 @@ export function TimetableView({
 
                     {day.lessons.map((lesson) => {
                       const topPx = (lesson.startHour - 8) * HOUR_HEIGHT + 3;
-                      const heightPx = Math.max(46, (lesson.durationMin / 60) * HOUR_HEIGHT - 6);
-  return (
+                      const heightPx = Math.max(1, (lesson.durationMin / 60) * HOUR_HEIGHT - 6);
+                      return (
                         <button
                           key={lesson.id}
                           type="button"
@@ -197,8 +201,8 @@ export function TimetableView({
 
         <div className="classio-scroll mt-4 min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1">
           {upNextItems.map(({ dayShort, lesson }) => {
-            const teacher = TEACHERS[lesson.teacherId] || TEACHERS.rohan;
-  return (
+            const teacher = getTimetableTeacher(lesson.teacherId);
+            return (
               <button
                 key={`${dayShort}-${lesson.id}`}
                 type="button"
@@ -523,7 +527,7 @@ export function RailSectionView({
   onResetDemo,
   onCallTeacher,
 }: {
-  section: Exclude<ActiveView, "today" | "timetable" | "learning" | "homework" | "progress">;
+  section: Exclude<ActiveView, "today" | "timetable" | "learning" | "homework" | "progress" | "transport">;
   state: StudentDashboardState;
   pupilName?: string;
   onBackToday: () => void;
