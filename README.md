@@ -28,14 +28,17 @@ School administrators can record full or partial payments in **Fees**, see the u
 
 ## Supabase integration
 
-The integration branch has a separate authenticated live mode. The classio-dev
-database has the admissions, attendance, enrollment notifications, timetable,
-fee ledger, transport and assessment schemas. Local live staff and parent views
-are connected to these contracts. See
-[application setup](Classio-Next/README.md#live-supabase-mode-phases-57)
-and the [integration checkpoint](docs/handover/phase7-operations.md).
-The existing prototype remains separate; website deployment and end-to-end
-role testing are not complete.
+The main branch supports a separate authenticated Supabase live mode. The
+classio-dev database includes admissions, enrollment notifications, attendance,
+timetables, fee ledger, transport, assessment, verified family onboarding,
+private parent–teacher messaging, approved learning posts and private PDF/video
+storage. The final communications and storage migrations were applied to
+classio-dev on 3 December 2026 and verified for RLS and private bucket settings.
+See [application setup](Classio-Next/README.md#live-supabase-mode-phases-58),
+[operations checkpoint](docs/handover/phase7-operations.md), and
+[communications and learning checkpoint](docs/handover/phase8-communications.md).
+The prototype remains separate; managed Auth/Storage end-to-end role testing,
+migration-history reconciliation and hosting are still pending.
 
 ## Getting started
 
