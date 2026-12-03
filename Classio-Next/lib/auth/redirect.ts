@@ -1,4 +1,4 @@
-const ALLOWED_INTERNAL_PREFIXES = ["/", "/login", "/mfa", "/management", "/teacher", "/student"] as const;
+const ALLOWED_INTERNAL_PREFIXES = ["/", "/login", "/mfa", "/management", "/teacher", "/student", "/family/invite"] as const;
 
 /**
  * Validates that a redirect target is a strict internal route from the allowlist.
