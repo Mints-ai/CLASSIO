@@ -39,6 +39,7 @@ export function usePersistedDashboardState<T extends object>(
     function save() {
       try {
         window.localStorage.setItem(storageKey, JSON.stringify(state));
+        window.dispatchEvent(new CustomEvent("classio-dashboard-changed", { detail: storageKey }));
       } catch {
         // Ignore quota errors.
       }
