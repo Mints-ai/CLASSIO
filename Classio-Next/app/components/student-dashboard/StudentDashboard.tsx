@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import {
   ArrowLeft,
@@ -20,6 +20,12 @@ import {
 } from "lucide-react";
 import { BentoShell, type NotificationItem } from "../shared/BentoShell";
 import { usePersistedDashboardState, useToastMessage } from "../shared/useDashboardMemory";
+import {
+  SHARED_MESSAGES_EVENT,
+  SHARED_MESSAGES_KEY,
+  appendSharedMessage,
+  readSharedMessages,
+} from "../shared/shared-messages";
 import { DEMO_DAY, getTimetableTeacher, useClassTimetable } from "../shared/school-timetable";
 import { ParentTransport } from "../transport/TransportWorkspace";
 import { TOP_TABS, RAIL_ITEMS } from "./navigation";
@@ -226,13 +232,14 @@ export default function StudentDashboard({
   const sendMessage = (teacherId: string, text: string) => {
     const teacher = TEACHERS[teacherId] || TEACHERS.rohan;
     const nowLabel = TIME_FORMATTER.format(new Date());
+    const id = `msg-${Date.now()}`;
 
     setState((prev) => ({
       ...prev,
       messages: [
         ...prev.messages,
         {
-          id: `msg-${Date.now()}`,
+          id,
           teacherId,
           sender: "student",
           author: STUDENT_PROFILE.name,
@@ -241,8 +248,50 @@ export default function StudentDashboard({
         },
       ],
     }));
+    appendSharedMessage({
+      id,
+      threadId: "anaya",
+      teacherId,
+      sender: "student",
+      author: STUDENT_PROFILE.name,
+      text,
+      timestamp: nowLabel,
+    });
     showToast(`Message sent to ${teacher.name}.`);
   };
+
+  useEffect(() => {
+    const syncShared = () => {
+      const shared = readSharedMessages().filter((m) => m.threadId === "anaya");
+      if (shared.length === 0) return;
+      setState((prev) => {
+        const existingIds = new Set(prev.messages.map((m) => m.id));
+        const missing = shared
+          .filter((m) => !existingIds.has(m.id))
+          .map((m) => ({
+            id: m.id,
+            teacherId: m.teacherId,
+            sender: m.sender,
+            author: m.author,
+            text: m.text,
+            timestamp: m.timestamp,
+          }));
+        if (missing.length === 0) return prev;
+        return { ...prev, messages: [...prev.messages, ...missing] };
+      });
+    };
+
+    syncShared();
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === SHARED_MESSAGES_KEY) syncShared();
+    };
+    window.addEventListener("storage", onStorage);
+    window.addEventListener(SHARED_MESSAGES_EVENT, syncShared);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener(SHARED_MESSAGES_EVENT, syncShared);
+    };
+  }, [setState]);
 
   const toggleEventRsvp = (id: string) => {
     setState((prev) => ({

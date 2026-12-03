@@ -131,7 +131,7 @@ export function BentoShell<TView extends string>({
   headerActions?: ReactNode;
   darkMode: boolean;
   onToggleDarkMode: (dark: boolean) => void;
-  onResetDemo: () => void;
+  onResetDemo?: () => void;
   onLogout?: () => void;
   onOpenSearch?: () => void;
   roleBadge: string;
@@ -495,6 +495,7 @@ export function BentoShell<TView extends string>({
                       )}
 
                       <div className="mt-3 flex gap-2 border-t border-slate-100 pt-2.5 dark:border-white/10">
+                        {onResetDemo && (
                         <button
                           type="button"
                           onClick={() => {
@@ -506,6 +507,7 @@ export function BentoShell<TView extends string>({
                           <RotateCcw className="h-3.5 w-3.5" />
                           Reset demo
                         </button>
+                        )}
                         {onLogout && (
                           <button
                             type="button"

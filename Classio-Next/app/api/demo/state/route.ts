@@ -2,8 +2,10 @@ import type { NextRequest } from "next/server";
 import { db } from "../../../../lib/db";
 import { initializeSession, readSession, sameOrigin } from "../../../../lib/session";
 import { BodyTooLarge, json, limitedBody } from "../../../../lib/http";
+import { isExplicitDemoMode } from "../../../../lib/supabase/config";
 
 export async function GET(request: NextRequest) {
+  if (!isExplicitDemoMode()) return json({ error: "Demo endpoints are disabled" }, 403);
   try {
     const session = initializeSession(request);
     const result = await db().query(
@@ -16,6 +18,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
+  if (!isExplicitDemoMode()) return json({ error: "Demo endpoints are disabled" }, 403);
   if (!sameOrigin(request)) return json({ error: "Origin denied" }, 403);
   try {
     const id = readSession(request);

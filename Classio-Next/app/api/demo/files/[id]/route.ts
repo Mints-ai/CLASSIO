@@ -2,10 +2,12 @@ import type { NextRequest } from "next/server";
 import { db } from "../../../../../lib/db";
 import { readSession, sameOrigin } from "../../../../../lib/session";
 import { BodyTooLarge, json, limitedBody } from "../../../../../lib/http";
+import { isExplicitDemoMode } from "../../../../../lib/supabase/config";
 
 type Context = { params: Promise<{id: string}> };
 const validId = /^[a-z0-9-]{1,100}$/i;
 export async function GET(request: NextRequest, context: Context) {
+  if (!isExplicitDemoMode()) return json({ error: "Demo endpoints are disabled" }, 403);
   try {
     const demo = readSession(request);
     const {id} = await context.params;
@@ -23,6 +25,7 @@ export async function GET(request: NextRequest, context: Context) {
 }
 
 export async function PUT(request: NextRequest, context: Context) {
+  if (!isExplicitDemoMode()) return json({ error: "Demo endpoints are disabled" }, 403);
   if (!sameOrigin(request)) return json({ error: "Origin denied" }, 403);
   try {
     const demo = readSession(request);

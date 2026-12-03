@@ -1,0 +1,20 @@
+# CLASSIO Local Reference Configuration (Phase 1.1)
+# IMPORTANT:
+#   - Local config.toml does NOT automatically configure a hosted Supabase Cloud project.
+#   - Hosted settings (disabling public signups, enabling OTP, enforcing TOTP MFA,
+#     and exposing only ["public", "storage"] schemas) must be configured explicitly
+#     in the Supabase Cloud Dashboard during Phase 2.
+#   - Local Docker / Supabase CLI runtime is NOT required.
+
+project_id = "classio-backend"
+
+[api]
+enabled = true
+schemas = ["public", "storage"]
+
+[db]
+major_version = 15
+
+[auth]
+enable_signup = false
+enable_anonymous_sign_ins = false

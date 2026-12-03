@@ -1,0 +1,46 @@
+# CLASSIO interim team handover
+
+**Checkpoint from 3 December 2026.** The working branch is `feature/family-backend-integration`. The reported pushed baseline is `88bd059`. The Phase 3 web code, Phase 3.3 harness and these notes are in the working tree. Team members need an approved source handoff before they can check out this implementation from the shared repository.
+
+**`classio-dev` is the owner's personal Supabase development project.** It holds synthetic development fixtures and is used for controlled validation. Production project ownership, configuration, data, permissions and deployment will be established separately. Treat this branch as an interim development handoff. Phase 3 acceptance is pending.
+
+## Start here
+
+| Need | Reference |
+| --- | --- |
+| Environment variables and local setup | [Environment template](.env.example) and setup below |
+| Complete application schema and ERD | [Database schema](database.md) |
+| Staff identity, MFA, RLS and RPC contracts | [Authentication and authorization](security.md) |
+| Mobile integration and remaining development | [Mobile contract and roadmap](mobile-roadmap.md) |
+| Security evidence, review findings and pending cases | [Validation checkpoint](validation.md) |
+| Team ownership, migration review and staging | [Team workflow](team-workflow.md) |
+
+## Current implementation
+
+- Next.js App Router, React and TypeScript live under [Classio-Next](../../Classio-Next). Staff sign in through Supabase using individual accounts. The server resolves the school, active profile, active staff row and role. School administrators need verified MFA at AAL2. Teachers use the authorized teacher route at AAL1.
+- `demo` mode preserves the existing school management, teacher and pupil workspaces and their browser-local workflows. The local dashboards cover classes and staff, pupils, timetable, attendance, approvals, lesson recaps, notices, messaging, observations, reports, fees and transport.
+- `supabase` mode serves a verified staff shell with school, staff role and assurance level. Live operational data and family sign-in are pending. Demo state and file endpoints are blocked in Supabase mode at both the proxy and route layers.
+- The shared database foundation covers tenancy, staff and assignments, academic history, family links, invitations and device metadata. Optional prototype PostgreSQL under `Classio-Next/database` uses its own schema and serves development demo endpoints only.
+
+## Connect and run locally
+
+1. Obtain access to the CLASSIO repository and the reviewed branch snapshot from the owner. Use Node.js 24 and npm to match this handover's verification.
+2. Start in demo mode to review the existing UI. From the repository root, enter `Classio-Next`. Create `.env.local` from the template only if the file is absent.
+
+   ```powershell
+   Set-Location Classio-Next
+   if (-not (Test-Path '.env.local')) {
+     Copy-Item '../docs/handover/.env.example' '.env.local'
+   }
+   npm ci
+   npm run dev
+   ```
+
+   Open [the local app](http://localhost:3000). The demo login exposes the fictional sample sign-in choices. The dashboards can run without a database. Use disposable browser profiles for demo data and for each staff role under test.
+
+3. For live web development, ask the owner to provide access to a chosen development project and provision an individual test account for the appropriate role. For access to `classio-dev`, use the owner's explicit permission. A teammate can use a separate development project when validating migrations or needing an independent test tenant.
+4. Get the project HTTPS URL and **publishable** key from that project's dashboard. In your own ignored `Classio-Next/.env.local`, set `NEXT_PUBLIC_CLASSIO_AUTH_MODE=supabase`, `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Restart the dev server and use `/login`. Check `git check-ignore Classio-Next/.env.local` from the repo root before staging. Keep the private environment file, any invitations, passwords, Auth cookies and TOTP material local.
+5. Development staff provisioning requires an Auth account, one matching `user_profiles` row and a linked `school_staff` row with the same tenant and role. Both records and the school must be active. Follow the authorized project provisioning procedure. An administrator completes the authenticator enrollment or challenge after password sign-in. A teacher lands on `/teacher`. The worktree has no staff provisioning UI.
+6. The project owner configures hosted Auth signup controls, callback allowlists and TOTP settings. Keep public and anonymous signup disabled for invite-only access. If a flow uses the Auth code callback, register the exact application callback such as `http://localhost:3000/auth/callback` for the approved development environment. Local `supabase/config.toml` is a reference and cannot change hosted configuration.
+
+The reviewer's current local process remains in **Supabase mode** for E06. Teammates can run demo mode in their own checkout. Use [the validation checkpoint](validation.md) before initiating live probes or changing fixtures in the personal project.

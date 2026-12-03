@@ -1,22 +1,45 @@
-"use client";
+import { redirect } from "next/navigation";
+import { getAuthMode } from "../../lib/supabase/config";
+import { loadLiveTimetable } from "../../lib/academics/live-timetable";
+import { loadLiveOperations } from "../../lib/academics/live-operations";
+import { loadLiveAcademics } from "../../lib/academics/live-academics";
+import { resolveAuthenticatedStaff } from "../../lib/auth/server-auth";
+import TeacherClient from "./teacher-client";
+import { ServiceUnavailableView } from "../components/shared/ServiceUnavailableView";
 
-import { useRouter } from "next/navigation";
-import { clearAuthSession } from "../../lib/auth";
-import TeacherDashboard from "../components/teacher-dashboard/TeacherDashboard";
+export const dynamic = "force-dynamic";
 
-export default function TeacherPage() {
-  const router = useRouter();
+export default async function TeacherPage() {
+  const mode = getAuthMode();
 
-  return (
-    <TeacherDashboard
-      onSwitchRole={(role) => router.push(`/${role}`)}
-      onLogout={() => {
-        try {
-          window.sessionStorage.setItem("classio-signed-out", "1");
-        } catch {}
-        clearAuthSession();
-        router.push("/login");
-      }}
-    />
-  );
+  if (mode === "demo") {
+    return <TeacherClient authMode="demo" />;
+  }
+
+  const auth = await resolveAuthenticatedStaff();
+
+  if (auth.status === "service_unavailable") {
+    return <ServiceUnavailableView retryHref="/teacher" />;
+  }
+
+  if (auth.status === "unauthenticated") {
+    redirect("/login");
+  }
+  if (auth.status === "denied") {
+    redirect(`/login?error=${encodeURIComponent(auth.reason)}`);
+  }
+  if (auth.status === "mfa_required") {
+    redirect("/mfa");
+  }
+  if (auth.status === "authorized" && auth.staff.role !== "teacher") {
+    redirect("/management");
+  }
+
+  if (auth.status !== "authorized") {
+    redirect("/login");
+  }
+
+  const academics = await loadLiveAcademics(auth.staff);
+  const [operations,timetable] = await Promise.all([loadLiveOperations(auth.staff,academics),loadLiveTimetable(auth.staff.schoolId,academics.status==="ready"?academics.data.year?.id??null:null)]);
+  return <TeacherClient authMode="supabase" staff={auth.staff} academics={academics} operations={operations} timetable={timetable} />;
 }
