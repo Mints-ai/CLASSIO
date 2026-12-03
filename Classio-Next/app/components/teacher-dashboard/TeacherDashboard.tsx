@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import {
   Award,
+  Bell,
   BookOpen,
   BusFront,
   CalendarCheck,
@@ -39,6 +40,7 @@ import { DEMO_DAY, DEMO_TEACHER_ID, SCHOOL_WEEK, getTimetableTeacher, toLesson, 
 import { TeacherTransport } from "../transport/TransportWorkspace";
 import { ObservationWorkspace } from "./ObservationWorkspace";
 import { REPORT_TEACHER, useReportReminders } from "../shared/report-reminders";
+import { useEnrolmentNotices } from "../shared/useEnrolmentNotices";
 import { readSchoolNotices } from "../shared/school-notices";
 
 const TIME_FORMATTER = new Intl.DateTimeFormat("en-IN", {
@@ -131,6 +133,7 @@ interface TeacherState {
   recapDraft: string;
   recapStatus: "idle" | "draft" | "submitted";
   register: { id: string; name: string; grade: string; status: PupilAttendance }[];
+  enrolledAttendance?: Record<string, PupilAttendance>;
   absenceReports: { id: string; pupil: string; date: string; reason: string; ack: boolean }[];
   tasks: TeacherTask[];
   threads: ParentThread[];
@@ -308,17 +311,29 @@ export default function TeacherDashboard({
     !search || [period.title, period.subject, period.description, period.grade].some((text) => text.toLowerCase().includes(search))
   );
 
+  const { notices: enrolments, syncState } = useEnrolmentNotices(DEMO_TEACHER_ID);
+  const register = useMemo(() => {
+    const activeIds = new Set(enrolments.map((item) => item.pupilId));
+    const base = state.register.filter((pupil) =>
+      !/^(p-adm-|p-[0-9]{13}$)/.test(pupil.id) || activeIds.has(pupil.id));
+    const existing = new Set(base.map((pupil) => pupil.id));
+    return [...base, ...enrolments.flatMap((item) =>
+      item.pupilId && !existing.has(item.pupilId)
+        ? [{ id: item.pupilId, name: item.name, grade: item.grade, status: state.enrolledAttendance?.[item.pupilId] ?? "Not marked" as const }]
+        : [])];
+  }, [state.register, state.enrolledAttendance, enrolments]);
+
   const { markedCount, attendancePct, recapPct, pulseMetrics } = useMemo(() => {
-    const marked = state.register.filter((r) => r.status !== "Not marked").length;
-    const attPct = Math.round((marked / state.register.length) * 100);
+    const marked = register.filter((r) => r.status !== "Not marked").length;
+    const attPct = Math.round((marked / register.length) * 100);
     const recPct = state.recapStatus === "submitted" ? 100 : state.recapStatus === "draft" ? 75 : 40;
     const metrics: CircularRingItem[] = [
       {
         id: "attendance",
         label: "Register Marked",
-        subtitle: `${marked} of ${state.register.length} pupils`,
+        subtitle: `${marked} of ${register.length} pupils`,
         percent: attPct,
-        delta: marked === state.register.length ? "All marked" : "1 pending",
+        delta: marked === register.length ? "All marked" : "1 pending",
         stroke: "#10B981",
         track: "#E2F7EC",
         badgeBg: "bg-[#D1F2DB]",
@@ -364,20 +379,19 @@ export default function TeacherDashboard({
       },
     ];
     return { markedCount: marked, attendancePct: attPct, recapPct: recPct, pulseMetrics: metrics };
-  }, [state.register, state.recapStatus]);
+  }, [register, state.recapStatus]);
 
   const markPupil = (id: string, status: PupilAttendance) => {
-    const baseRegister = state.register.some((p) => p.grade === "1A")
-      ? state.register
-      : [...state.register, ...CLASS_1A_MOCK_PUPILS];
+    const baseRegister = register.some((p) => p.grade === "1A")
+      ? register
+      : [...register, ...CLASS_1A_MOCK_PUPILS];
     setState((prev) => {
+      if (enrolments.some((item) => item.pupilId === id)) {
+        return { ...prev, enrolledAttendance: { ...prev.enrolledAttendance, [id]: status } };
+      }
       const prevBase = prev.register.some((p) => p.grade === "1A")
-        ? prev.register
-        : [...prev.register, ...CLASS_1A_MOCK_PUPILS];
-      return {
-        ...prev,
-        register: prevBase.map((p) => (p.id === id ? { ...p, status } : p)),
-      };
+        ? prev.register : [...prev.register, ...CLASS_1A_MOCK_PUPILS];
+      return { ...prev, register: prevBase.map((p) => p.id === id ? { ...p, status } : p) };
     });
     const pupil = baseRegister.find((p) => p.id === id);
     if (pupil) showToast(`${pupil.name} marked ${status}.`);
@@ -516,7 +530,17 @@ export default function TeacherDashboard({
   );
 
   const reminders = useReportReminders();
+  const latestEnrolment = enrolments[0];
+  const [selectedEnrolmentId, setSelectedEnrolmentId] = useState<string | null>(null);
+  const selectedEnrolment = enrolments.find((item) => item.id === selectedEnrolmentId);
   const notifications: NotificationItem[] = [
+    ...enrolments.map((item) => ({
+      id: `enrolment-${item.id}`,
+      title: "New pupil enrolled",
+      description: `${item.name} · Class ${item.grade} — View pupil and guardian details`,
+      toneClass: "bg-[#D1F2DB]/80 text-[#065F46] dark:bg-emerald-500/15 dark:text-emerald-200",
+      onClick: () => setSelectedEnrolmentId(item.id),
+    })),
     ...reminders.filter((item) => item.teacher === REPORT_TEACHER).map((item) => ({
       id: `report-${item.id}`,
       title: "School follow-up requested",
@@ -569,6 +593,33 @@ export default function TeacherDashboard({
       >
         {activeView === "today" ? (
           <div className="flex min-h-0 flex-1 flex-col gap-5">
+            {syncState === "local_only" && (
+              <p className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300">
+                Enrolments are currently stored in this browser. <a className="font-medium text-indigo-700 underline dark:text-indigo-300" href="/signin-with-chatgpt?return_to=%2F" target="_top">Sign in with ChatGPT</a> to sync new enrolments across your demo sessions.
+              </p>
+            )}
+            {syncState === "unavailable" && (
+              <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">Shared enrolment storage is temporarily unavailable. Local enrolments are still visible.</p>
+            )}
+            {latestEnrolment && (
+              <section className="flex flex-wrap items-center gap-3 rounded-[20px] border border-emerald-200 bg-emerald-50 px-4 py-3 dark:border-emerald-700/50 dark:bg-emerald-950/40">
+                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-800 dark:text-emerald-100">
+                  <Bell className="h-5 w-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-emerald-900 dark:text-emerald-100">
+                    New pupil enrolled
+                  </p>
+                  <p className="mt-0.5 text-sm text-emerald-800 dark:text-emerald-200">
+                    {latestEnrolment.name} · Class {latestEnrolment.grade} · School Management
+                  </p>
+                </div>
+                <button type="button" onClick={() => setSelectedEnrolmentId(latestEnrolment.id)}
+                  className="rounded-full bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800">
+                  View enrolment details
+                </button>
+              </section>
+            )}
             {/* TOP ROW: Classroom Spotlight + Twin Gauges */}
             <div className="grid shrink-0 grid-cols-1 items-stretch gap-5 lg:grid-cols-12">
               {/* Active Lesson Spotlight + Horizontal Timeline */}
@@ -692,7 +743,7 @@ export default function TeacherDashboard({
                       Quick Attendance Register
                     </h2>
                     <p className="text-[12px] text-[#94A3B8]">
-                      {markedCount} of {state.register.length} pupils marked today · Filter or tap to mark
+                      {markedCount} of {register.length} pupils marked today · Filter or tap to mark
                     </p>
                   </div>
                   <div className="flex h-9 items-center gap-2 rounded-full bg-[#F5F6FA] pr-1.5 pl-3.5 dark:bg-white/5">
@@ -708,7 +759,7 @@ export default function TeacherDashboard({
                 </div>
 
                 <div className="classio-scroll mt-4 grid min-h-0 flex-1 grid-cols-1 content-start gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2">
-                  {state.register
+                  {register
                     .filter(
                       (p) =>
                         !query.trim() ||
@@ -1143,9 +1194,9 @@ export default function TeacherDashboard({
           (() => {
             const HOME_CLASS = "4A";
             const classOptions = [HOME_CLASS, "3A", "2A", "1A"];
-            const registerWith1A = state.register.some((p) => p.grade === "1A")
-              ? state.register
-              : [...state.register, ...CLASS_1A_MOCK_PUPILS];
+            const registerWith1A = register.some((p) => p.grade === "1A")
+              ? register
+              : [...register, ...CLASS_1A_MOCK_PUPILS];
             const visibleRegister = registerWith1A.filter((p) => p.grade === attendanceClass);
             const visibleMarked = visibleRegister.filter((p) => p.status !== "Not marked").length;
 
@@ -1592,6 +1643,36 @@ export default function TeacherDashboard({
           </div>
         )}
       </BentoShell>
+
+      {selectedEnrolment && (
+        <SharedModalBackdrop
+          title="New pupil enrolled"
+          subtitle={`Class ${selectedEnrolment.grade} · ${selectedEnrolment.reference}`}
+          onClose={() => setSelectedEnrolmentId(null)}
+        >
+          <div className="mb-4 rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-200">
+            <CheckCircle2 className="mr-2 inline h-4 w-4" /> Admission confirmed by School Management.
+          </div>
+          <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {[
+              ["Pupil name", selectedEnrolment.name],
+              ["Assigned class", selectedEnrolment.grade],
+              ["Guardian name", selectedEnrolment.guardian],
+              ["Guardian contact", selectedEnrolment.contact || "Not provided"],
+              ["Admission reference", selectedEnrolment.reference],
+              ["Application received", selectedEnrolment.received || "Not recorded"],
+              ["Enrolment date", selectedEnrolment.enrolledAt ? new Date(selectedEnrolment.enrolledAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }) : "Not recorded"],
+              ["Status", "Enrolled"],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded-2xl border border-slate-200 p-3 dark:border-white/10">
+                <dt className="text-sm text-slate-500 dark:text-slate-400">{label}</dt>
+                <dd className="mt-1 break-words text-sm font-medium text-slate-900 dark:text-white">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <button type="button" onClick={() => setSelectedEnrolmentId(null)} className="mt-4 w-full rounded-full bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white">Done</button>
+        </SharedModalBackdrop>
+      )}
 
       {activeView === "timetable" && selectedPeriod && (
         <SharedModalBackdrop
