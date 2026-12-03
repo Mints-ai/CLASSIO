@@ -37,3 +37,28 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
 The Moodle endpoint currently returns a configuration-required status. See the [security review](../SECURITY-README.md) for deployment considerations.
+
+
+## Admissions and enrolment notifications
+
+In **School Management → Admissions**, record an application, offer a place and
+confirm enrolment. Alternatively, add a pupil through **Pupils & Guardians**.
+Both paths create an enrolment record, update the directory and notify the
+assigned class teacher. The pupil appears in the teacher's register with
+attendance initially unmarked. Only actual enrolments generate alerts.
+
+Local sessions share updates across roles in the same browser. The hosted
+demo additionally supports new notification syncing across sessions signed in
+to the same ChatGPT account. The server stores only teacher-relevant fields
+and isolates records by account; it does not sync fee balances or internal
+admission notes. Existing local records are not migrated automatically.
+Separate production teacher accounts and school-wide access controls still
+need the production backend. Use fictional pupil data only.
+
+## Hosted demo build
+
+The Worker adapter is included for the hosted demo, without a personal Site
+project ID or credentials. Configure the deployment's own Site identity and
+D1 binding (`DB`), and apply the schema in `drizzle/`. Run
+`npm run build:sites` to generate the Worker bundle under `dist/server/`.
+The standard Next.js development and production build commands remain unchanged.
