@@ -34,7 +34,12 @@ export function RouteForm({ route, editing, onClose, onSaved }: {
     const data = new FormData(event.currentTarget);
     const field = (name: string) => String(data.get(name) ?? "");
     const draft = {
-      ...route, name: field("name"), vehicle: field("vehicle"), driver: field("driver"), capacity: Number(data.get("capacity")),
+      ...route,
+      name: field("name"),
+      vehicle: field("vehicle"),
+      driver: field("driver"),
+      driverPhone: field("driverPhone"),
+      capacity: Number(data.get("capacity")),
       stops: stops.map(({ id }) => ({
         id, name: field(`name-${id}`), morning: field(`morning-${id}`), afternoon: field(`afternoon-${id}`),
       })),
@@ -52,7 +57,16 @@ export function RouteForm({ route, editing, onClose, onSaved }: {
           <label>Vehicle<input className={transportField} name="vehicle" defaultValue={route.vehicle} required maxLength={40} /></label>
           <label>Capacity<input className={transportField} type="number" name="capacity" min={1} max={100} defaultValue={route.capacity} required /></label>
         </div>
-        <label className="block">Driver<input className={transportField} name="driver" defaultValue={route.driver} required maxLength={60} /></label>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label>Driver<input className={transportField} name="driver" defaultValue={route.driver} required maxLength={60} /></label>
+          <div>
+            <label>Driver phone number (optional)
+              <input className={transportField} type="tel" name="driverPhone" defaultValue={route.driverPhone ?? ""}
+                maxLength={32} aria-describedby="driver-phone-help" />
+            </label>
+            <p id="driver-phone-help" className="mt-1 text-slate-600 dark:text-slate-300">Visible to parents assigned to this route.</p>
+          </div>
+        </div>
         {stops.map((stop, index) => (
           <fieldset className="space-y-2 rounded-xl border border-slate-200 p-3 dark:border-white/15" key={stop.id}>
             <legend className="px-1 font-medium">Stop {index + 1}</legend>
