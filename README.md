@@ -22,7 +22,7 @@ School administrators can record full or partial payments in **Fees**, see the u
 
 - **Timetable.** School administrators can assign weekly periods for Classes 1A–4A with class, teacher, and room conflict checks. Teachers and families see the applicable schedules.
 - **Reports & Analytics.** Compare assessment checkpoints by class, subject, pupil, or score range. Review attendance by class and month, student growth, and teacher follow-ups. Open individual reports, export filtered results as CSV, or print and save to PDF. Assessment and attendance figures are sample data.
-- **Transport.** Administrators manage routes and stops, assign pupils, and post trip notices. Teachers mark boarding and drop-off, and families can view their child’s status and report travel changes. Demo updates are shared across roles in the same browser.
+- **Transport.** Administrators manage routes and stops, assign pupils, and post trip notices. School administrators can also update driver contact numbers. Teachers mark boarding and drop-off, and families can call their assigned driver, view their child’s status, and report travel changes. Demo updates are shared across roles in the same browser.
 - **School Notices.** Administrators post notices that teachers and families can view from their portals.
 
 ## Getting started

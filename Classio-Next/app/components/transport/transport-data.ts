@@ -10,7 +10,7 @@ export type RideStatus = (typeof RIDE_STATUSES)[number];
 export type FamilyUpdateType = (typeof FAMILY_UPDATES)[number];
 
 export type Stop = { id: string; name: string; morning: string; afternoon: string };
-export type Route = { id: string; name: string; vehicle: string; driver: string; capacity: number; stops: Stop[] };
+export type Route = { id: string; name: string; vehicle: string; driver: string; driverPhone?: string; capacity: number; stops: Stop[] };
 export type Assignment = { routeId: string; stopId: string };
 export type FamilyUpdate = { kind: FamilyUpdateType; note: string };
 export type RideRecord = Assignment & { status: RideStatus };
@@ -83,14 +83,23 @@ export function countAssignments(state: TransportState, routeId: string) {
 
 export type TransportResult = TransportState | string;
 
+export function driverPhoneHref(phone?: string) {
+  const value = phone?.trim();
+  if (!value || !/^\+?[0-9(). -]+$/.test(value)) return null;
+  const dial = value.replace(/[(). -]/g, "");
+  return /^\+?[0-9]{7,15}$/.test(dial) ? `tel:${dial}` : null;
+}
+
 export function saveRoute(state: TransportState, draft: Route, original?: Route): TransportResult {
   const route: Route = {
     ...draft, name: draft.name.trim(), vehicle: draft.vehicle.trim(), driver: draft.driver.trim(),
+    driverPhone: draft.driverPhone?.trim() || undefined,
     stops: draft.stops.map((stop) => ({ ...stop, name: stop.name.trim() })),
   };
   const current = state.routes.find((item) => item.id === route.id);
   if (original && JSON.stringify(current) !== JSON.stringify(original)) return "This route changed. Reopen the latest version.";
   if (!route.name || !route.vehicle || !route.driver) return "Enter a route name, vehicle and driver.";
+  if (route.driverPhone && !driverPhoneHref(route.driverPhone)) return "Enter a valid driver phone number with 7–15 digits.";
   if (state.routes.some((item) => item.id !== route.id && item.name.toLowerCase() === route.name.toLowerCase())) return "That route name is already in use.";
   if (!Number.isInteger(route.capacity) || route.capacity < 1 || route.capacity > 100) return "Enter a capacity from 1 to 100.";
   if (route.capacity < countAssignments(state, route.id)) return "Capacity cannot be lower than the number of assigned pupils.";
