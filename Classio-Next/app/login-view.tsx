@@ -45,6 +45,7 @@ export default function LoginView({
   const [remember, setRemember] = useState(false);
   const [error, setError] = useState(initialError);
   const [submitting, setSubmitting] = useState(false);
+  const [notice,setNotice]=useState("");
 
   useEffect(() => {
     if (isSupabaseMode && clearExistingSession) {
@@ -63,6 +64,7 @@ export default function LoginView({
   function selectRole(nextRole: Role) {
     if (nextRole === role) return;
     setRole(nextRole);
+    setNotice("");
     setError("");
     setShowPassword(false);
 
@@ -98,17 +100,12 @@ export default function LoginView({
     event.preventDefault();
 
     if (isSupabaseMode) {
-      if (role === "student") {
-        setError("Parent & family login will be enabled in Phase 6 via invitation OTP.");
-        return;
-      }
-
       const trimmedEmail = identifier.trim().toLowerCase();
       if (!trimmedEmail || !trimmedEmail.includes("@")) {
         setError("Enter a valid school email address.");
         return;
       }
-      if (password.length < 12) {
+      if (role !== "student" && password.length < 12) {
         setError("Password must be at least 12 characters.");
         return;
       }
@@ -118,6 +115,13 @@ export default function LoginView({
 
       try {
         const supabase = createSupabaseBrowserClient();
+        if(role==="student"){
+          const {error:otpError}=await supabase.auth.signInWithOtp({email:trimmedEmail,options:{shouldCreateUser:false,emailRedirectTo: window.location.origin+"/auth/callback?next=/student"}});
+          setSubmitting(false);
+          if(otpError)setError("Unable to send the sign-in link. Check your verified family account or contact the school.");
+          else setNotice("Check your email for the secure sign-in link. Only existing verified family accounts can use the portal.");
+          return;
+        }
         const { error: signInError } = await supabase.auth.signInWithPassword({
           email: trimmedEmail,
           password,
@@ -235,6 +239,7 @@ export default function LoginView({
               ))}
             </div>
 
+            {notice&&<p role="status" className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
             {error && (
               <div
                 className="animate-pop-in mt-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700"
@@ -244,15 +249,7 @@ export default function LoginView({
               </div>
             )}
 
-            {isSupabaseMode && isStudent ? (
-              <div className="mt-5 rounded-2xl border border-slate-200/90 bg-[#FAFBFD] p-4 text-xs leading-relaxed text-[#475569]">
-                <p className="font-semibold text-[#0F172A]">Family Login Unavailable in Phase 3</p>
-                <p className="mt-1">
-                  Passwordless family OTP authentication and invitation redemption will be enabled in Phase 6.
-                  Use School Admin or Teacher credentials to sign in.
-                </p>
-              </div>
-            ) : (
+            {(
               <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
                 {!isSupabaseMode && isStudent && (
                   <div>
@@ -308,7 +305,7 @@ export default function LoginView({
                   />
                 </div>
 
-                <div>
+                {!(isSupabaseMode&&isStudent)&&<div>
                   <label htmlFor="login-password" className="block text-xs font-medium text-[#64748B]">
                     Password
                   </label>
@@ -336,7 +333,7 @@ export default function LoginView({
                       {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
                   </div>
-                </div>
+                </div>}
 
                 {!isSupabaseMode && (
                   <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium text-[#64748B]">
@@ -355,7 +352,7 @@ export default function LoginView({
                   disabled={submitting}
                   className="flex w-full items-center justify-between rounded-full bg-[#18181B] px-5 py-3 text-sm font-medium text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-slate-800 active:scale-[0.985] disabled:opacity-60"
                 >
-                  <span>{submitting ? "Signing in…" : `Sign in as ${ROLE_LABELS[role]}`}</span>
+                  <span>{submitting ? "Signing in…" : isSupabaseMode&&isStudent?"Send secure sign-in link":`Sign in as ${ROLE_LABELS[role]}`}</span>
                   <ArrowRight className="h-4 w-4" />
                 </button>
               </form>

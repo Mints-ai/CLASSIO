@@ -62,3 +62,44 @@ project ID or credentials. Configure the deployment's own Site identity and
 D1 binding (`DB`), and apply the schema in `drizzle/`. Run
 `npm run build:sites` to generate the Worker bundle under `dist/server/`.
 The standard Next.js development and production build commands remain unchanged.
+
+## Phase 4 — live academic read views
+
+In Supabase mode the verified staff workspace reads the current academic
+year, classes, teacher assignments and active pupil enrolments directly
+using the signed-in staff session. Administrators at AAL2 can view the
+school-wide staff and class directory; teachers see their own assignments
+and class rosters. These views are read-only and do not substitute fictional
+data on error. The existing demo workflows remain separate. Use Refresh
+records to re-read the current database.
+
+The hosted Classio app requires a server-capable Next.js deployment for
+Supabase mode; use the standard Next.js build rather than the static
+demo export. SQL migration changes are not required for these read views.
+
+## Live Supabase mode (phases 5–7)
+
+Set these environment variable names in your local or approved hosting environment:
+
+```dotenv
+NEXT_PUBLIC_CLASSIO_AUTH_MODE=supabase
+NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<publishable-key>
+```
+
+Do not commit environment files, service-role keys, or login credentials. The
+school admin retains MFA; teachers and verified families use RLS-scoped reads.
+School administrators manage admissions, timetables, fees, routes and reports;
+teachers receive enrollment notices and record attendance, boarding and scores.
+Verified parents with existing accounts see only their linked current child's
+timetable, attendance, fee balance, transport and results. Configure the Supabase
+Auth redirect allowlist for the approved server origin's /auth/callback route.
+The demonstration mode remains separate and is never substituted for failed live
+queries.
+
+The three operational migrations were applied manually to classio-dev. See
+the [phase 5 checkpoint](../docs/handover/phase5-integration.md),
+[phase 6 timetable](../docs/handover/phase6-timetable.md), and
+[phase 7 operations](../docs/handover/phase7-operations.md). Do not re-run
+already-applied migrations; reconcile the migration history first. A standard
+Next.js deployment is required, not the static hosted demo build.
