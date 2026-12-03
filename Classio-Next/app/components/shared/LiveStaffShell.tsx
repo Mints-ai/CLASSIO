@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import {
   Building2,
   CalendarCheck,
@@ -15,12 +14,12 @@ import {
 } from "lucide-react";
 import { BentoShell, type NavTabItem, type RailNavItem } from "./BentoShell";
 import type { AuthenticatedStaffContext } from "../../../lib/auth/server-auth";
-import { createSupabaseBrowserClient } from "../../../lib/supabase/client";
+import { useStaffLogout } from "../../../lib/auth/useStaffLogout";
 
 type LiveTab = "overview" | "classes" | "people" | "operations";
 
 export function LiveStaffShell({ staff }: { staff: AuthenticatedStaffContext }) {
-  const router = useRouter();
+  const { signOut, signingOut, logoutError } = useStaffLogout();
   const [activeView, setActiveView] = useState<LiveTab>("overview");
   const [darkMode, setDarkMode] = useState(false);
 
@@ -44,22 +43,6 @@ export function LiveStaffShell({ staff }: { staff: AuthenticatedStaffContext }) 
     },
   ];
 
-  async function handleLogout() {
-    try {
-      await fetch("/api/auth/logout", { method: "POST" });
-    } catch {
-      // Proceed to client signOut fallback.
-    }
-    try {
-      const supabase = createSupabaseBrowserClient();
-      await supabase.auth.signOut();
-    } catch {
-      // Ignore if already signed out.
-    }
-    router.replace("/login");
-    router.refresh();
-  }
-
   const initials = staff.fullName
     .split(/\s+/)
     .filter(Boolean)
@@ -82,7 +65,8 @@ export function LiveStaffShell({ staff }: { staff: AuthenticatedStaffContext }) 
       darkMode={darkMode}
       onToggleDarkMode={setDarkMode}
       onResetDemo={() => {}}
-      onLogout={handleLogout}
+      onLogout={signOut}
+      signingOut={signingOut}
       roleBadge={isAdmin ? `School Admin · ${staff.schoolCode}` : `Teacher · ${staff.schoolCode}`}
       avatarInitials={initials}
       profileName={staff.fullName}
@@ -93,6 +77,11 @@ export function LiveStaffShell({ staff }: { staff: AuthenticatedStaffContext }) 
       toast={null}
     >
       <div className="classio-scroll grid min-h-0 flex-1 grid-cols-1 content-start gap-5 overflow-y-auto pr-1 md:grid-cols-2">
+        {logoutError && (
+          <p role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700 md:col-span-2 dark:border-rose-500/30 dark:bg-rose-950/40 dark:text-rose-200">
+            {logoutError}
+          </p>
+        )}
         <section className="rounded-[24px] border border-white/95 bg-white p-6 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] dark:border-white/10 dark:bg-[#181A2A]">
           <div className="flex items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#D6F3DF] text-[#065F46]">

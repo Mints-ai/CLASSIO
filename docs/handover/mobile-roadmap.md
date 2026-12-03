@@ -24,11 +24,13 @@ CLASSIO owns the shared Supabase schema, policies and backend contracts. The mob
 
 | Order | Deliverable |
 | --- | --- |
-| Phase 3.3 closeout | Finish E06 normal logout, server and fallback failure cases, any approved targeted correction and post-patch demo regression. Reconfirm fixture cleanup before Phase 3 acceptance. |
+| Phase 3.3 closeout | Accepted on the tested local snapshot. The operator confirmed the restored-mode smoke and fixture cleanup. Reconcile the newer remote work before sharing the follow-up commit. |
 | Phase 4 | Reconnect existing Classes & Staff and assigned teacher class views to live school, year and staff records. Provide staff provisioning and scoped assignment workflows. |
 | Phase 5 | Student registration, permanent records and enrollment history, guardian contact management and approved invitation issuance. |
 | Phase 6 | Family OTP, recipient-bound redemption, child selection, additional links and revocation. Define the web and mobile family acceptance matrix. |
 | Proposed operations sequence | Shared timetable, official attendance and absence queues, and scoped observations. Then hardened posts, approvals, class notices, homework progress, messaging and private attachments. |
 | After data dependencies | Assessment reports and exports, manual fee ledger, transport and any approved event/club features. Live payment processing stays outside V1. |
 
-Reuse the existing dashboard layouts, forms and navigation when connecting live data. Prefer tenant-scoped records, deliberate transactional operations and cross-role acceptance cases over persisting demo browser snapshots. [Deferred SQL](../../supabase/drafts/deferred_operations_messaging_storage.sql)
+This sequence lists dependencies from the accepted foundation. The newer remote branch already contains operational and family-facing implementation candidates. Review and validate those modules against the shared contracts before scheduling additional implementation. UI regression coverage, isolated CI and test tooling, and mobile contract/prototype work with synthetic data can proceed in parallel.
+
+Preserve the existing dashboard layouts, navigation, forms and role-specific workflows when connecting live data. Use tenant-scoped records, transactional operations and cross-role acceptance cases. [Deferred SQL](../../supabase/drafts/deferred_operations_messaging_storage.sql)

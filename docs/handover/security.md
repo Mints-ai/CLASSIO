@@ -1,12 +1,14 @@
 # Authentication, authorization and RPCs
 
+This reference describes the accepted Phase 3.3 snapshot. Review the newer remote family and operational paths separately against these authorization boundaries. [Closeout and remote review](phase33-closeout.md)
+
 ## Web identity and MFA
 
 1. [Login](../../Classio-Next/app/login-view.tsx) calls Supabase Auth password sign-in. The selected teacher or administrator tab is a presentation choice. Server resolution determines the authorized role.
 2. The [Next.js proxy](../../Classio-Next/proxy.ts) delegates to the [Supabase cookie proxy](../../Classio-Next/lib/supabase/proxy.ts). The proxy checks the auth mode, denies demo APIs in Supabase mode, verifies claims, propagates refreshed cookies and sets private no-store response headers. The demo API handlers have their own explicit mode checks.
 3. The [staff resolver](../../Classio-Next/lib/auth/server-auth.ts) verifies the user with Auth, loads their profile and matching staff/school rows, and checks active states and role agreement. Temporary upstream errors have a service-unavailable path. The role pages redirect based on the resolved identity. The family role is deferred.
 4. An AAL1 school administrator goes to [MFA](../../Classio-Next/app/mfa/mfa-client.tsx). The client challenges a verified TOTP factor or enrolls a new one. It removes abandoned unverified TOTP factors when initializing enrollment without a verified factor. After verification, it refreshes the session. The resolver requires AAL2 and confirms authorization with the database `is_school_admin` RPC. The database checks `aal2` independently of the UI, so hosted factor settings are part of enforcing the TOTP requirement.
-5. [The Auth callback](../../Classio-Next/app/auth/callback/route.ts) exchanges a code for a session and uses an internal redirect allowlist. [Logout](../../Classio-Next/lib/auth/logout-handler.ts) is a same-origin POST and returns `503` on server-side Auth sign-out failure. The live shell and MFA client also attempt browser SDK sign-out. Their current failure handling is documented in [the validation checkpoint](validation.md).
+5. [The Auth callback](../../Classio-Next/app/auth/callback/route.ts) exchanges a code for a session and uses an internal redirect allowlist. [Logout](../../Classio-Next/lib/auth/logout-handler.ts) is a same-origin POST and returns `503` on server-side Auth sign-out failure. The live shell and MFA client use a [shared logout action](../../Classio-Next/lib/auth/client-logout.ts) that confirms server success or checks the browser SDK fallback. It navigates to a fresh login page on success and leaves the screen retryable on dual failure. [Validation checkpoint](validation.md)
 
 The public configuration is a project URL and publishable key. SSR and browser clients carry the authenticated user session. Platform login state is independent of the demo role stored in the browser. Treat cookies, bearer tokens, TOTP QR images and factor secrets as credentials.
 

@@ -1,8 +1,8 @@
-# CLASSIO interim team handover
+# CLASSIO Phase 3 foundation handover
 
-**Checkpoint from 3 December 2026.** The working branch is `feature/family-backend-integration`. The reported pushed baseline is `88bd059`. The Phase 3 web code, Phase 3.3 harness and these notes are in the working tree. Team members need an approved source handoff before they can check out this implementation from the shared repository.
+**Checkpoint from 3 December 2026.** Phase 3.3 is accepted for development on local `feature/family-backend-integration` at `8a22604` plus the reviewed logout patch. The remote has advanced to `6e48d64` and overlaps the local shell changes. Review the closeout and reconcile the changes before sharing the foundation follow-up. [Closeout checklist](phase33-closeout.md)
 
-**`classio-dev` is the owner's personal Supabase development project.** It holds synthetic development fixtures and is used for controlled validation. Production project ownership, configuration, data, permissions and deployment will be established separately. Treat this branch as an interim development handoff. Phase 3 acceptance is pending.
+**`classio-dev` is the owner's personal Supabase development and testing project.** It holds synthetic fixtures for controlled validation. Production project ownership, configuration, data, permissions and deployment will be established separately.
 
 ## Start here
 
@@ -13,13 +13,14 @@
 | Staff identity, MFA, RLS and RPC contracts | [Authentication and authorization](security.md) |
 | Mobile integration and remaining development | [Mobile contract and roadmap](mobile-roadmap.md) |
 | Security evidence, review findings and pending cases | [Validation checkpoint](validation.md) |
+| Phase 3.3 smoke test, fixture cleanup and team handoff | [Closeout checklist](phase33-closeout.md) |
 | Team ownership, migration review and staging | [Team workflow](team-workflow.md) |
 
-## Current implementation
+## Accepted snapshot
 
 - Next.js App Router, React and TypeScript live under [Classio-Next](../../Classio-Next). Staff sign in through Supabase using individual accounts. The server resolves the school, active profile, active staff row and role. School administrators need verified MFA at AAL2. Teachers use the authorized teacher route at AAL1.
 - `demo` mode preserves the existing school management, teacher and pupil workspaces and their browser-local workflows. The local dashboards cover classes and staff, pupils, timetable, attendance, approvals, lesson recaps, notices, messaging, observations, reports, fees and transport.
-- `supabase` mode serves a verified staff shell with school, staff role and assurance level. Live operational data and family sign-in are pending. Demo state and file endpoints are blocked in Supabase mode at both the proxy and route layers.
+- `supabase` mode serves a verified staff shell with school, staff role and assurance level. Demo state and file endpoints are blocked in Supabase mode at both the proxy and route layers. The newer remote operational and family-facing changes require separate verification.
 - The shared database foundation covers tenancy, staff and assignments, academic history, family links, invitations and device metadata. Optional prototype PostgreSQL under `Classio-Next/database` uses its own schema and serves development demo endpoints only.
 
 ## Connect and run locally
@@ -43,4 +44,4 @@
 5. Development staff provisioning requires an Auth account, one matching `user_profiles` row and a linked `school_staff` row with the same tenant and role. Both records and the school must be active. Follow the authorized project provisioning procedure. An administrator completes the authenticator enrollment or challenge after password sign-in. A teacher lands on `/teacher`. The worktree has no staff provisioning UI.
 6. The project owner configures hosted Auth signup controls, callback allowlists and TOTP settings. Keep public and anonymous signup disabled for invite-only access. If a flow uses the Auth code callback, register the exact application callback such as `http://localhost:3000/auth/callback` for the approved development environment. Local `supabase/config.toml` is a reference and cannot change hosted configuration.
 
-The reviewer's current local process remains in **Supabase mode** for E06. Teammates can run demo mode in their own checkout. Use [the validation checkpoint](validation.md) before initiating live probes or changing fixtures in the personal project.
+The operator restored **Supabase mode** after E11 and confirmed the staff smoke passed 7/7. Preserve the existing web dashboards, navigation and workflows during future backend integration. Teammates can run demo mode in their own checkout. See the [closeout checklist](phase33-closeout.md) before initiating live probes or changing fixtures in the personal project.
