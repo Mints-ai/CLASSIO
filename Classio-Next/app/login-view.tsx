@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { ArrowRight, BookOpen, Eye, EyeOff, Heart } from "lucide-react";
 import {
   STAFF_DEMO_ACCOUNTS,
@@ -8,6 +9,8 @@ import {
   writeAuthSession,
   type AuthSession,
 } from "../lib/auth";
+import { createSupabaseBrowserClient } from "../lib/supabase/client";
+import type { ClassioAuthMode } from "../lib/supabase/config";
 
 const ROLES = ["management", "teacher", "student"] as const;
 type Role = (typeof ROLES)[number];
@@ -17,13 +20,38 @@ const ROLE_LABELS = {
   student: "Parents",
 };
 
-export default function LoginView({ onLogin }: { onLogin: () => void }) {
-  const [role, setRole] = useState<Role>("student");
-  const [identifier, setIdentifier] = useState<string>(STUDENT_DEMO_ACCOUNTS[0].id);
-  const [password, setPassword] = useState<string>(STUDENT_DEMO_ACCOUNTS[0].password);
+export default function LoginView({
+  onLogin,
+  authMode = "demo",
+  initialError = "",
+  clearExistingSession = false,
+}: {
+  onLogin?: () => void;
+  authMode?: ClassioAuthMode;
+  initialError?: string;
+  clearExistingSession?: boolean;
+}) {
+  const router = useRouter();
+  const isSupabaseMode = authMode === "supabase";
+
+  const [role, setRole] = useState<Role>(isSupabaseMode ? "management" : "student");
+  const [identifier, setIdentifier] = useState<string>(
+    isSupabaseMode ? "" : STUDENT_DEMO_ACCOUNTS[0].id
+  );
+  const [password, setPassword] = useState<string>(
+    isSupabaseMode ? "" : STUDENT_DEMO_ACCOUNTS[0].password
+  );
   const [showPassword, setShowPassword] = useState(false);
   const [remember, setRemember] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(initialError);
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (isSupabaseMode && clearExistingSession) {
+      const supabase = createSupabaseBrowserClient();
+      void supabase.auth.signOut();
+    }
+  }, [isSupabaseMode, clearExistingSession]);
 
   function selectStudent(student: (typeof STUDENT_DEMO_ACCOUNTS)[number]) {
     setIdentifier(student.id);
@@ -35,17 +63,26 @@ export default function LoginView({ onLogin }: { onLogin: () => void }) {
   function selectRole(nextRole: Role) {
     if (nextRole === role) return;
     setRole(nextRole);
+    setError("");
+    setShowPassword(false);
+
+    if (isSupabaseMode) {
+      if (nextRole === "student") {
+        setIdentifier("");
+        setPassword("");
+      }
+      return;
+    }
+
     if (nextRole === "student") {
       selectStudent(STUDENT_DEMO_ACCOUNTS[0]);
       return;
     }
     setIdentifier(STAFF_DEMO_ACCOUNTS[nextRole].email);
     setPassword(STAFF_DEMO_ACCOUNTS[nextRole].password);
-    setError("");
-    setShowPassword(false);
   }
 
-  function signIn(session: AuthSession) {
+  function signInDemo(session: AuthSession) {
     try {
       window.sessionStorage.removeItem("classio-signed-out");
     } catch { }
@@ -54,11 +91,54 @@ export default function LoginView({ onLogin }: { onLogin: () => void }) {
       return;
     }
     setError("");
-    onLogin();
+    onLogin?.();
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    if (isSupabaseMode) {
+      if (role === "student") {
+        setError("Parent & family login will be enabled in Phase 6 via invitation OTP.");
+        return;
+      }
+
+      const trimmedEmail = identifier.trim().toLowerCase();
+      if (!trimmedEmail || !trimmedEmail.includes("@")) {
+        setError("Enter a valid school email address.");
+        return;
+      }
+      if (password.length < 12) {
+        setError("Password must be at least 12 characters.");
+        return;
+      }
+
+      setSubmitting(true);
+      setError("");
+
+      try {
+        const supabase = createSupabaseBrowserClient();
+        const { error: signInError } = await supabase.auth.signInWithPassword({
+          email: trimmedEmail,
+          password,
+        });
+
+        if (signInError) {
+          setSubmitting(false);
+          setError("Invalid email or password.");
+          return;
+        }
+
+        // Route via server-side identity & role resolution (never trust client tab).
+        router.replace("/");
+        router.refresh();
+      } catch {
+        setSubmitting(false);
+        setError("Unable to reach authentication service.");
+      }
+      return;
+    }
+
     if (role === "student") {
       const id = identifier.trim().toUpperCase();
       const student = STUDENT_DEMO_ACCOUNTS.find(
@@ -68,7 +148,7 @@ export default function LoginView({ onLogin }: { onLogin: () => void }) {
         setError("Use a demo School ID and password, or choose a demo student.");
         return;
       }
-      signIn({ role, pupilId: student.pupilId });
+      signInDemo({ role, pupilId: student.pupilId });
       return;
     }
 
@@ -81,7 +161,7 @@ export default function LoginView({ onLogin }: { onLogin: () => void }) {
       setError("Password must be at least 4 characters.");
       return;
     }
-    signIn({ role });
+    signInDemo({ role });
   }
 
   const isStudent = role === "student";
@@ -106,7 +186,7 @@ export default function LoginView({ onLogin }: { onLogin: () => void }) {
             </span>
           </div>
           <span className="rounded-full bg-white px-3.5 py-1.5 text-[11px] font-medium tracking-wider text-[#64748B] shadow-2xs">
-            SCHOOL PORTAL
+            {isSupabaseMode ? "SCHOOL PORTAL" : "DEMO PORTAL"}
           </span>
         </header>
 
@@ -127,7 +207,9 @@ export default function LoginView({ onLogin }: { onLogin: () => void }) {
                   Welcome back.
                 </h1>
                 <p className="mt-0.5 text-[12.5px] text-[#64748B]">
-                  Sunrise Public School · Classes 1–4
+                  {isSupabaseMode
+                    ? "Sign in with your school staff account"
+                    : "Sunrise Public School · Classes 1–4"}
                 </p>
               </div>
             </div>
@@ -162,109 +244,122 @@ export default function LoginView({ onLogin }: { onLogin: () => void }) {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
-              {isStudent && (
-                <div>
-                  <label htmlFor="demo-student" className="block text-xs font-medium text-[#64748B]">
-                    Demo student
-                  </label>
-                  <select
-                    id="demo-student"
-                    value={
-                      STUDENT_DEMO_ACCOUNTS.find(
-                        (account) =>
-                          account.id === selectedStudentId ||
-                          account.label.toUpperCase() === selectedStudentId
-                      )?.id ?? ""
-                    }
-                    onChange={(event) => {
-                      const student = STUDENT_DEMO_ACCOUNTS.find(
-                        (account) => account.id === event.target.value
-                      );
-                      if (student) selectStudent(student);
-                    }}
-                    className="mt-1.5 w-full rounded-2xl border border-slate-200/90 bg-[#FAFBFD] px-3.5 py-2.5 text-sm text-[#0F172A] focus:border-[#18181B] focus:outline-none"
-                  >
-                    <option value="" disabled>
-                      Choose a demo student
-                    </option>
-                    {STUDENT_DEMO_ACCOUNTS.map((student) => (
-                      <option key={student.id} value={student.id}>
-                        {student.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              <div>
-                <label htmlFor="login-identifier" className="block text-xs font-medium text-[#64748B]">
-                  {isStudent ? "School ID" : "Your email address"}
-                </label>
-                <input
-                  id="login-identifier"
-                  name={isStudent ? "school-id" : "email"}
-                  type={isStudent ? "text" : "email"}
-                  autoComplete="username"
-                  value={identifier}
-                  onChange={(event) => {
-                    setIdentifier(event.target.value);
-                    setError("");
-                  }}
-                  placeholder={isStudent ? "CLASS-401" : "name@sunrisepublic.edu"}
-                  required
-                  className="mt-1.5 w-full rounded-2xl border border-slate-200/90 bg-[#FAFBFD] px-3.5 py-2.5 text-sm text-[#0F172A] focus:border-[#18181B] focus:outline-none"
-                />
+            {isSupabaseMode && isStudent ? (
+              <div className="mt-5 rounded-2xl border border-slate-200/90 bg-[#FAFBFD] p-4 text-xs leading-relaxed text-[#475569]">
+                <p className="font-semibold text-[#0F172A]">Family Login Unavailable in Phase 3</p>
+                <p className="mt-1">
+                  Passwordless family OTP authentication and invitation redemption will be enabled in Phase 6.
+                  Use School Admin or Teacher credentials to sign in.
+                </p>
               </div>
+            ) : (
+              <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
+                {!isSupabaseMode && isStudent && (
+                  <div>
+                    <label htmlFor="demo-student" className="block text-xs font-medium text-[#64748B]">
+                      Demo student
+                    </label>
+                    <select
+                      id="demo-student"
+                      value={
+                        STUDENT_DEMO_ACCOUNTS.find(
+                          (account) =>
+                            account.id === selectedStudentId ||
+                            account.label.toUpperCase() === selectedStudentId
+                        )?.id ?? ""
+                      }
+                      onChange={(event) => {
+                        const student = STUDENT_DEMO_ACCOUNTS.find(
+                          (account) => account.id === event.target.value
+                        );
+                        if (student) selectStudent(student);
+                      }}
+                      className="mt-1.5 w-full rounded-2xl border border-slate-200/90 bg-[#FAFBFD] px-3.5 py-2.5 text-sm text-[#0F172A] focus:border-[#18181B] focus:outline-none"
+                    >
+                      <option value="" disabled>
+                        Choose a demo student
+                      </option>
+                      {STUDENT_DEMO_ACCOUNTS.map((student) => (
+                        <option key={student.id} value={student.id}>
+                          {student.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
-              <div>
-                <label htmlFor="login-password" className="block text-xs font-medium text-[#64748B]">
-                  Password
-                </label>
-                <div className="mt-1.5 flex items-center gap-2">
+                <div>
+                  <label htmlFor="login-identifier" className="block text-xs font-medium text-[#64748B]">
+                    {!isSupabaseMode && isStudent ? "School ID" : "Your email address"}
+                  </label>
                   <input
-                    id="login-password"
-                    name="password"
-                    type={showPassword ? "text" : "password"}
-                    autoComplete="current-password"
-                    value={password}
+                    id="login-identifier"
+                    name={!isSupabaseMode && isStudent ? "school-id" : "email"}
+                    type={!isSupabaseMode && isStudent ? "text" : "email"}
+                    autoComplete="username"
+                    value={identifier}
                     onChange={(event) => {
-                      setPassword(event.target.value);
+                      setIdentifier(event.target.value);
                       setError("");
                     }}
-                    placeholder="Enter your password"
+                    placeholder={!isSupabaseMode && isStudent ? "CLASS-401" : "name@school.edu"}
                     required
-                    className="min-w-0 flex-1 rounded-2xl border border-slate-200/90 bg-[#FAFBFD] px-3.5 py-2.5 text-sm text-[#0F172A] focus:border-[#18181B] focus:outline-none"
+                    className="mt-1.5 w-full rounded-2xl border border-slate-200/90 bg-[#FAFBFD] px-3.5 py-2.5 text-sm text-[#0F172A] focus:border-[#18181B] focus:outline-none"
                   />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((previous) => !previous)}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-slate-200/90 bg-[#FAFBFD] text-[#64748B] transition hover:bg-slate-100 hover:text-[#0F172A]"
-                  >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
                 </div>
-              </div>
 
-              <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium text-[#64748B]">
-                <input
-                  type="checkbox"
-                  checked={remember}
-                  onChange={(event) => setRemember(event.target.checked)}
-                  className="h-4 w-4 rounded accent-[#18181B]"
-                />
-                <span>Keep me signed in on this browser</span>
-              </label>
+                <div>
+                  <label htmlFor="login-password" className="block text-xs font-medium text-[#64748B]">
+                    Password
+                  </label>
+                  <div className="mt-1.5 flex items-center gap-2">
+                    <input
+                      id="login-password"
+                      name="password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={(event) => {
+                        setPassword(event.target.value);
+                        setError("");
+                      }}
+                      placeholder="Enter your password"
+                      required
+                      className="min-w-0 flex-1 rounded-2xl border border-slate-200/90 bg-[#FAFBFD] px-3.5 py-2.5 text-sm text-[#0F172A] focus:border-[#18181B] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((previous) => !previous)}
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-slate-200/90 bg-[#FAFBFD] text-[#64748B] transition hover:bg-slate-100 hover:text-[#0F172A]"
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                </div>
 
-              <button
-                type="submit"
-                className="flex w-full items-center justify-between rounded-full bg-[#18181B] px-5 py-3 text-sm font-medium text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-slate-800 active:scale-[0.985]"
-              >
-                <span>Sign in as {ROLE_LABELS[role]}</span>
-                <ArrowRight className="h-4 w-4" />
-              </button>
-            </form>
+                {!isSupabaseMode && (
+                  <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium text-[#64748B]">
+                    <input
+                      type="checkbox"
+                      checked={remember}
+                      onChange={(event) => setRemember(event.target.checked)}
+                      className="h-4 w-4 rounded accent-[#18181B]"
+                    />
+                    <span>Keep me signed in on this browser</span>
+                  </label>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="flex w-full items-center justify-between rounded-full bg-[#18181B] px-5 py-3 text-sm font-medium text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-slate-800 active:scale-[0.985] disabled:opacity-60"
+                >
+                  <span>{submitting ? "Signing in…" : `Sign in as ${ROLE_LABELS[role]}`}</span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </form>
+            )}
           </section>
         </main>
       </div>

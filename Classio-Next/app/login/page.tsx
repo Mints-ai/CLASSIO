@@ -1,41 +1,53 @@
-"use client";
-
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { BookOpen } from "lucide-react";
-import { readAuthSession } from "../../lib/auth";
+import { redirect } from "next/navigation";
+import { getAuthMode } from "../../lib/supabase/config";
+import { resolveAuthenticatedStaff } from "../../lib/auth/server-auth";
+import DemoLoginGate from "./demo-login-gate";
 import LoginView from "../login-view";
+import { ServiceUnavailableView } from "../components/shared/ServiceUnavailableView";
 
-export default function LoginPage() {
-  const router = useRouter();
-  const [ready, setReady] = useState(false);
+export const dynamic = "force-dynamic";
 
-  useEffect(() => {
-    if (readAuthSession()) router.replace("/");
-    else setReady(true);
-  }, [router]);
+const DENIED_MESSAGES: Record<string, string> = {
+  family_unavailable: "Family portal authentication is not yet enabled. Please wait for Phase 6.",
+  inactive_or_missing_staff: "Your staff profile is inactive or not provisioned for this school.",
+  suspended_school: "This school account is currently suspended or archived.",
+  mfa_db_check_failed: "Administrator MFA verification failed.",
+  missing_code: "Authentication callback code was missing.",
+  auth_callback_failed: "Authentication callback could not be completed.",
+};
 
-  if (!ready) {
-    return (
-      <div
-        className="flex min-h-screen flex-col items-center justify-center gap-3"
-        role="status"
-        style={{
-          background: "linear-gradient(135deg, #F4F1FF 0%, #ECE6FE 50%, #E3DCFE 100%)",
-        }}
-      >
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-[#18181B] text-white">
-            <BookOpen className="h-4.5 w-4.5 stroke-[2]" />
-          </span>
-          <span className="text-[20px] font-semibold tracking-[-0.02em] text-[#0F172A]">
-            classio<span className="text-indigo-500">.</span>
-          </span>
-        </div>
-        <p className="text-xs font-medium text-[#64748B]">Loading Classio…</p>
-      </div>
-    );
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const mode = getAuthMode();
+
+  if (mode === "demo") {
+    return <DemoLoginGate />;
   }
 
-  return <LoginView onLogin={() => router.replace("/")} />;
+  const params = await searchParams;
+  const auth = await resolveAuthenticatedStaff();
+
+  if (auth.status === "service_unavailable") {
+    return <ServiceUnavailableView retryHref="/login" />;
+  }
+  if (auth.status === "authorized") {
+    redirect(auth.staff.role === "school_admin" ? "/management" : "/teacher");
+  }
+  if (auth.status === "mfa_required") {
+    redirect("/mfa");
+  }
+
+  const errorKey = auth.status === "denied" ? auth.reason : params.error;
+  const initialError = errorKey ? DENIED_MESSAGES[errorKey] ?? "Access denied." : undefined;
+
+  return (
+    <LoginView
+      authMode="supabase"
+      initialError={initialError}
+      clearExistingSession={auth.status === "denied"}
+    />
+  );
 }
