@@ -1,11 +1,11 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { BusFront, Clock, MapPin, Plus, Users } from "lucide-react";
+import { BusFront, Clock, MapPin, Phone, Plus, Users } from "lucide-react";
 import type { PupilRecord } from "../shared/demo-pupil-records";
 import {
   DEFAULT_NOTICE, DEMO_TRIP, FAMILY_UPDATES, RIDE_STATUSES, TRAVEL_LEGS,
-  countAssignments, getRideAssignment, getStop, getTrip, setFamilyUpdate, setRideStatus,
+  countAssignments, driverPhoneHref, getRideAssignment, getStop, getTrip, setFamilyUpdate, setRideStatus,
   type FamilyUpdate, type FamilyUpdateType, type Leg, type RideStatus, type Route, type RouteNotice, type TripSelection,
 } from "./transport-data";
 import {
@@ -199,6 +199,7 @@ export function ParentTransport({ pupilId, pupilName }: { pupilId: string; pupil
   const assignment = getRideAssignment(state, trip, pupilId);
   const route = state.routes.find((item) => item.id === assignment?.routeId);
   const stop = route && assignment ? getStop(route, assignment.stopId) : undefined;
+  const phoneHref = driverPhoneHref(route?.driverPhone);
   const notice = (route && trip.notices[route.id]) || DEFAULT_NOTICE;
   const status = trip.rides[pupilId]?.status ?? "Not marked";
   const update = trip.updates[pupilId];
@@ -227,11 +228,15 @@ export function ParentTransport({ pupilId, pupilName }: { pupilId: string; pupil
             </div>
             {selection.date && <TripNotice notice={notice} />}
           </div>
-          <dl className="mt-4 grid gap-3 sm:grid-cols-3">
+          <dl className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {[
               { icon: MapPin, label: "Your stop", value: stop.name },
               { icon: Clock, label: "Scheduled time", value: stop[selection.leg] },
               { icon: BusFront, label: "Boarding status", value: selection.date ? status : "Choose a date" },
+              {
+                icon: Phone, label: "Driver phone number",
+                value: phoneHref ? <a href={phoneHref} className="text-indigo-700 underline underline-offset-4 dark:text-indigo-300">{route.driverPhone}</a> : "Not provided",
+              },
             ].map(({ icon: Icon, label, value }) => (
               <div key={label} className="rounded-xl bg-slate-50 p-3 dark:bg-white/5">
                 <dt className={`flex items-center gap-2 text-sm ${muted}`}><Icon className="h-4 w-4" aria-hidden="true" />{label}</dt>
