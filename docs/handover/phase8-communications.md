@@ -1,7 +1,8 @@
 # Phase 8 — communication, learning, and family onboarding
 
-Status: locally implemented and tested; pending the approved hosted migrations
-and actual authenticated-role and Storage API tests.
+Status: applied successfully to classio-dev on 3 December 2026 after
+explicit approval and a successful rollback-only trial. Actual authenticated-role
+and managed Storage API tests remain pending.
 
 The live-mode workflows use the same school-scoped Supabase authorization
 foundation as phases 5–7. Demo/local-storage messaging remains separate.
@@ -35,8 +36,18 @@ foundation as phases 5–7. Demo/local-storage messaging remains separate.
   storage RLS with a provider-schema fixture. Managed Storage API and real-role
   browser tests have not yet been run.
 
-The migrations in drafts must be applied in sequence (communications before
-learning storage), following a successful live rollback-only trial. Review any
-other policies on storage.objects so existing permissive policies cannot widen
-access. Do not re-run previously applied SQL migrations; coordinate migration
-history reconciliation with the owner. Vercel hosting remains deferred.
+The two canonical migration files are
+`202612030004_family_communications_learning.sql` and
+`202612030005_private_learning_storage.sql` in `supabase/migrations`.
+They are byte-identical copies of the previously committed candidate drafts,
+which are retained as historical validation artifacts, not additional migrations.
+Both were applied together in one transaction through the Supabase SQL Editor
+on 3 December 2026. Verification returned five new RLS-enabled tables, no
+anonymous SELECT privilege on any of them, three storage.objects policies, and
+a private classio-learning bucket (25 MiB, PDF/MP4/WebM). The attachment table
+has no direct client policy; access is via scoped RPCs. Only the boolean
+invitation check is callable anonymously among the inspected invitation/learning
+RPCs. The migration ledger is not reconciled; do not re-run applied scripts.
+Coordinate the history reconciliation with the owner before using CLI migration
+push. No real pupils, invitations, posts, messages or files were created during
+this migration. Vercel hosting remains deferred.
