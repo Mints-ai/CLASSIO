@@ -13,11 +13,17 @@ import {
   LayoutGrid,
   ShieldCheck,
   Users,
+  MessageCircle,
+  BookOpen,
+  UserRoundPlus,
 } from "lucide-react";
 import { SharedModalBackdrop, BentoShell, type NavTabItem, type RailNavItem } from "./BentoShell";
 import type { AuthenticatedStaffContext } from "../../../lib/auth/server-auth";
 import type { AcademicResult } from "../../../lib/academics/live-academics";
 import type { LiveEnrollmentNotice, LiveOperations } from "../../../lib/academics/live-operations";
+import {LiveMessagesWorkspace} from "./LiveMessagesWorkspace";
+import {LiveLearningWorkspace} from "./LiveLearningWorkspace";
+import {LiveFamilyManagement} from "./LiveFamilyManagement";
 import { LiveExtendedWorkspace } from "./LiveExtendedWorkspace";
 import { LiveTimetableWorkspace } from "./LiveTimetableWorkspace";
 import type {TimetableResult} from "../../../lib/academics/live-timetable";
@@ -25,7 +31,7 @@ import { LiveOperationsWorkspace } from "./LiveOperationsWorkspace";
 import { LiveAcademicWorkspace } from "./LiveAcademicWorkspace";
 import { createSupabaseBrowserClient } from "../../../lib/supabase/client";
 
-type LiveTab = "overview" | "classes" | "people" | "admissions" | "operations" | "timetable" | "fees" | "transport" | "reports";
+type LiveTab = "overview" | "classes" | "people" | "admissions" | "operations" | "timetable" | "fees" | "transport" | "reports" | "messages" | "learning" | "families";
 
 export function LiveStaffShell({ staff, academics, operations, timetable }: { staff: AuthenticatedStaffContext; academics: AcademicResult; operations: LiveOperations; timetable: TimetableResult }) {
   const router = useRouter();
@@ -63,6 +69,8 @@ export function LiveStaffShell({ staff, academics, operations, timetable }: { st
     ...(isAdmin?[{id:"fees" as const,label:"Fees"}]:[]),
     {id:"transport",label:"Transport"},
     {id:"reports",label:"Reports"},
+    {id:"learning",label:"Learning & Notices"},
+    ...(isAdmin?[{id:"families" as const,label:"Families"}]:[{id:"messages" as const,label:"Messages"}]),
   ];
 
   const railItems: RailNavItem<LiveTab>[] = [
@@ -75,6 +83,8 @@ export function LiveStaffShell({ staff, academics, operations, timetable }: { st
     ...(isAdmin?[{id:"fees" as const,label:"Fees",icon:Wallet}]:[]),
     {id:"transport",label:"Transport",icon:Bus},
     {id:"reports",label:"Reports",icon:BarChart3},
+    {id:"learning",label:"Learning & Notices",icon:BookOpen},
+    ...(isAdmin?[{id:"families" as const,label:"Families & invitations",icon:UserRoundPlus}]:[{id:"messages" as const,label:"Messages",icon:MessageCircle}]),
   ];
 
   async function handleLogout() {
@@ -171,9 +181,9 @@ export function LiveStaffShell({ staff, academics, operations, timetable }: { st
         {!isAdmin&&activeView==="overview"&&unread.length>0&&<section className="rounded-[20px] border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-800 dark:bg-emerald-950">
           <h2 className="font-semibold">New pupil enrolled</h2><p className="text-sm">{unread[0].pupilName} · {unread[0].className}</p><button className="mt-2 rounded-full bg-emerald-700 px-4 py-2 text-sm text-white" onClick={()=>void openNotice(unread[0])}>View enrolment details</button>
         </section>}
-        {activeView==="fees"||activeView==="transport"||activeView==="reports"?<LiveExtendedWorkspace key={activeView} view={activeView} academics={academics} schoolId={staff.schoolId} isAdmin={isAdmin}/> : activeView==="timetable"?<LiveTimetableWorkspace result={timetable} academics={academics} schoolId={staff.schoolId} staffId={staff.staffId} isAdmin={isAdmin} onRefresh={()=>router.refresh()}/> : activeView==="admissions"||activeView==="operations"
+        {activeView==="families"&&isAdmin?<LiveFamilyManagement schoolId={staff.schoolId} academics={academics}/>:activeView==="messages"&&!isAdmin?<LiveMessagesWorkspace/>:activeView==="learning"?<LiveLearningWorkspace schoolId={staff.schoolId} staffId={staff.staffId} isAdmin={isAdmin} academics={academics}/>:activeView==="fees"||activeView==="transport"||activeView==="reports"?<LiveExtendedWorkspace key={activeView} view={activeView} academics={academics} schoolId={staff.schoolId} isAdmin={isAdmin}/> : activeView==="timetable"?<LiveTimetableWorkspace result={timetable} academics={academics} schoolId={staff.schoolId} staffId={staff.staffId} isAdmin={isAdmin} onRefresh={()=>router.refresh()}/> : activeView==="admissions"||activeView==="operations"
           ?<LiveOperationsWorkspace view={activeView} result={operations} academics={academics} schoolId={staff.schoolId} isAdmin={isAdmin} onRefresh={()=>router.refresh()}/>
-          :<LiveAcademicWorkspace result={academics} view={activeView} isAdmin={isAdmin} onRefresh={() => router.refresh()} />}
+          :<LiveAcademicWorkspace result={academics} view={activeView==="messages"||activeView==="families"?"overview":activeView} isAdmin={isAdmin} onRefresh={() => router.refresh()} />}
         {!isAdmin&&activeView==="overview"&&notices.length>0&&<section className="rounded-[24px] border border-white/90 bg-white p-5 dark:border-white/10 dark:bg-[#181A2A]"><h2 className="font-semibold">Enrolment notifications</h2>{notices.slice(0,20).map(n=><button key={n.id} onClick={()=>void openNotice(n)} className="mt-2 flex w-full justify-between gap-3 rounded-xl bg-slate-50 p-3 text-left text-sm dark:bg-white/5"><span>{n.pupilName} · {n.className}</span><span>{n.readAt?"Read":"New"}</span></button>)}</section>}
         {selectedNotice&&<SharedModalBackdrop title="New pupil enrolled" subtitle={selectedNotice.className} onClose={()=>setSelectedNoticeId(null)}>
           <dl className="space-y-3 text-sm"><div><dt className="text-slate-500">Pupil name</dt><dd className="font-medium">{selectedNotice.pupilName}</dd></div><div><dt className="text-slate-500">Assigned class</dt><dd>{selectedNotice.className}</dd></div><div><dt className="text-slate-500">Roll number</dt><dd>{selectedNotice.rollNumber}</dd></div><div><dt className="text-slate-500">Notification received</dt><dd>{new Date(selectedNotice.createdAt).toLocaleString("en-IN")}</dd></div></dl>
