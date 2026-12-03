@@ -35,6 +35,9 @@ import { CLASS_STAFF } from "../shared/school-timetable";
 import { TimetableManagement } from "./TimetableManagement";
 import { StaffTransport } from "../transport/TransportWorkspace";
 import { ProgressReports } from "./ProgressReports";
+import { AdmissionsWorkspace } from "./AdmissionsWorkspace";
+import { INITIAL_ADMISSIONS, enrolAdmission, newAdmission, saveAdmission, type Admission } from "./admissions-data";
+import { saveSyncedEnrolment, useSyncedEnrolments } from "../shared/demo-enrolment-sync";
 import { FeePaymentDialog } from "./FeePaymentDialog";
 
 type ManagementView =
@@ -45,6 +48,7 @@ type ManagementView =
   | "reports"
   | "transport"
   | "people"
+  | "admissions"
   | "attendance"
   | "fees"
   | "events"
@@ -72,6 +76,7 @@ interface ManagementState {
   staff: { id: string; name: string; role: string }[];
   classTeachers: Record<string, string>;
   pupils: PupilRecord[];
+  admissions: Admission[];
   approvals: ApprovalItem[];
   notices: { id: string; title: string; body: string; audience: string; date: string }[];
   activity: string[];
@@ -95,6 +100,7 @@ const RAIL_ITEMS: RailNavItem<ManagementView>[] = [
   { id: "approvals", label: "Pending Approvals", icon: FileCheck2 },
   { id: "classes", label: "Classes & Staff", icon: Building2 },
   { id: "timetable", label: "Timetable", icon: CalendarDays },
+  { id: "admissions", label: "Admissions", icon: UserPlus },
   { id: "people", label: "Pupils & Guardians", icon: Users },
   { id: "reports", label: "Reports & Analytics", icon: ChartColumn },
   { id: "transport", label: "Transport", icon: BusFront },
@@ -117,6 +123,7 @@ function createInitialManagementState(): ManagementState {
     staff: CLASS_STAFF,
     classTeachers: { "1A": "m1", "2A": "m2", "3A": "m3", "4A": "m4" },
     pupils: DEMO_PUPIL_RECORDS.map((pupil) => ({ ...pupil })),
+    admissions: INITIAL_ADMISSIONS.map((item) => ({ ...item, documents: [...item.documents] })),
     approvals: [
       {
         id: "ap-1",
@@ -194,6 +201,8 @@ export default function ManagementDashboard({
     0
   );
   const { toast, showToast } = useToastMessage();
+  const { state: syncState } = useSyncedEnrolments();
+  const [addingPupil, setAddingPupil] = useState(false);
   const [timetableGrade, setTimetableGrade] = useState("4A");
   const [query, setQuery] = useState("");
   const [gradeFilter, setGradeFilter] = useState("all");
@@ -208,6 +217,7 @@ export default function ManagementDashboard({
   const [newPupilName, setNewPupilName] = useState("");
   const [newPupilGrade, setNewPupilGrade] = useState("4A");
   const [newPupilGuardian, setNewPupilGuardian] = useState("");
+  const [newPupilContact, setNewPupilContact] = useState("");
 
   const {
     pendingApprovals,
@@ -359,6 +369,37 @@ export default function ManagementDashboard({
     showToast("School Management demo reset.");
   };
 
+  function recordApplication(draft: Admission, original?: Admission) {
+    const result = saveAdmission(state, draft, original);
+    if (typeof result === "string") return result;
+    setState((previous) => {
+      const next = saveAdmission(previous, draft, original);
+      return typeof next === "string" ? previous : { ...previous, ...next };
+    });
+    showToast("Admission application saved.");
+    return null;
+  }
+
+  async function publishEnrolment(result: { admissions: Admission[]; pupils: PupilRecord[] }, id: string) {
+    const admission = result.admissions.find((item) => item.id === id)!;
+    const sync = await saveSyncedEnrolment(admission, syncState);
+    if (sync === "connected") showToast("Pupil enrolled. Teacher notified across your demo sessions.");
+    else if (sync === "unavailable") showToast("Pupil enrolled locally. Shared notification storage is unavailable.");
+    else showToast("Pupil enrolled. Teacher notification recorded in this browser.");
+  }
+
+  async function enrolApplication(id: string, fee: number) {
+    const enrolledAt = new Date().toISOString();
+    const result = enrolAdmission(state, id, fee, enrolledAt);
+    if (typeof result === "string") return result;
+    setState((previous) => {
+      const next = enrolAdmission(previous, id, fee, enrolledAt);
+      return typeof next === "string" ? previous : { ...previous, ...next };
+    });
+    await publishEnrolment(result, id);
+    return null;
+  }
+
   const pageMeta: Record<ManagementView, { title: string; subtitle: string }> = {
     today: {
       title: "School overview",
@@ -376,6 +417,7 @@ export default function ManagementDashboard({
       title: "Timetable Management",
       subtitle: "Manage weekly periods for Classes 1A–4A. Changes apply across demo views in this browser.",
     },
+    admissions: { title: "Admissions", subtitle: "Manage applications and enrolment for Classes 1–4" },
     transport: { title: "Transport Management", subtitle: "Manage bus routes, pupil assignments, trip notices and boarding records" },
     reports: {
       title: "Reports & Analytics",
@@ -815,6 +857,8 @@ export default function ManagementDashboard({
               </div>
             ))}
           </div>
+        ) : activeView === "admissions" ? (
+          <AdmissionsWorkspace syncState={syncState} admissions={state.admissions} onSave={recordApplication} onEnrol={enrolApplication} onPupils={() => setActiveView("people")} />
         ) : activeView === "transport" ? (
           <StaffTransport pupils={state.pupils} management />
         ) : activeView === "reports" ? (
@@ -1179,37 +1223,41 @@ export default function ManagementDashboard({
         <SharedModalBackdrop
           title="Add Pupil"
           subtitle="Enrol a pupil and match their parent or guardian"
-          onClose={() => setPupilModalOpen(false)}
+          onClose={() => { if (!addingPupil) setPupilModalOpen(false); }}
         >
           <form
-            onSubmit={(e: FormEvent) => {
+            onSubmit={async (e: FormEvent) => {
               e.preventDefault();
-              if (!newPupilName.trim() || !newPupilGuardian.trim()) return;
-              setState((prev) => ({
-                ...prev,
-                pupils: [
-                  ...prev.pupils,
-                  {
-                    id: `p-${Date.now()}`,
-                    name: newPupilName.trim(),
-                    grade: newPupilGrade,
-                    guardian: newPupilGuardian.trim(),
-                    attendance: "Not marked",
-                    annualFee: 48000,
-                    paidFee: 24000,
-                  },
-                ],
-              }));
-              setNewPupilName("");
-              setNewPupilGuardian("");
-              setPupilModalOpen(false);
-              showToast("Pupil added to directory.");
+              if (addingPupil || !newPupilName.trim() || !newPupilGuardian.trim()) return;
+              const draft: Admission = {
+                ...newAdmission(), name: newPupilName.trim(), grade: newPupilGrade,
+                guardian: newPupilGuardian.trim(), contact: newPupilContact.trim(), status: "Offered",
+              };
+              const enrolledAt = new Date().toISOString();
+              const saved = saveAdmission(state, draft);
+              if (typeof saved === "string") { showToast(saved); return; }
+              const enrolled = enrolAdmission({ ...state, ...saved }, draft.id, 48000, enrolledAt);
+              if (typeof enrolled === "string") { showToast(enrolled); return; }
+              setAddingPupil(true);
+              setState((prev) => {
+                const latest = saveAdmission(prev, draft);
+                if (typeof latest === "string") return prev;
+                const next = enrolAdmission({ ...prev, ...latest }, draft.id, 48000, enrolledAt);
+                return typeof next === "string" ? prev : { ...prev, ...next };
+              });
+              try {
+                await publishEnrolment(enrolled, draft.id);
+                setNewPupilName("");
+                setNewPupilGuardian("");
+                setNewPupilContact("");
+                setPupilModalOpen(false);
+              } finally { setAddingPupil(false); }
             }}
             className="space-y-4"
           >
             <div>
-              <label className="block text-xs font-medium text-[#64748B]">Pupil name</label>
-              <input
+              <label htmlFor="new-pupil-name" className="block text-xs font-medium text-[#64748B]">Pupil name</label>
+              <input id="new-pupil-name"
                 type="text"
                 required
                 value={newPupilName}
@@ -1219,8 +1267,8 @@ export default function ManagementDashboard({
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-[#64748B]">Class</label>
-                <select
+                <label htmlFor="new-pupil-class" className="block text-xs font-medium text-[#64748B]">Class</label>
+                <select id="new-pupil-class"
                   value={newPupilGrade}
                   onChange={(e) => setNewPupilGrade(e.target.value)}
                   className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
@@ -1232,8 +1280,8 @@ export default function ManagementDashboard({
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#64748B]">Guardian name</label>
-                <input
+                <label htmlFor="new-pupil-guardian" className="block text-xs font-medium text-[#64748B]">Guardian name</label>
+                <input id="new-pupil-guardian"
                   type="text"
                   required
                   value={newPupilGuardian}
@@ -1242,11 +1290,17 @@ export default function ManagementDashboard({
                 />
               </div>
             </div>
+            <label className="block text-sm text-slate-600 dark:text-slate-300">
+              Guardian contact (optional)
+              <input type="text" value={newPupilContact} onChange={(e) => setNewPupilContact(e.target.value)}
+                placeholder="Phone or email" className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm dark:border-white/10 dark:bg-white/5" />
+            </label>
             <button
               type="submit"
-              className="w-full rounded-full bg-[#18181B] px-4 py-2.5 text-xs font-medium text-white"
+              disabled={addingPupil}
+              className="w-full rounded-full bg-[#18181B] px-4 py-2.5 text-xs font-medium text-white disabled:opacity-50"
             >
-              Add to Directory
+              {addingPupil ? "Enrolling…" : "Add to Directory"}
             </button>
           </form>
         </SharedModalBackdrop>
