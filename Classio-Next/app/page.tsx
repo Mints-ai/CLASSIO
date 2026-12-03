@@ -22,6 +22,7 @@ export default async function Home() {
   if (auth.status === "unauthenticated") {
     redirect("/login");
   }
+  if(auth.status==="denied"&&auth.reason==="family_unavailable")redirect("/student");
   if (auth.status === "denied") {
     redirect(`/login?error=${encodeURIComponent(auth.reason)}`);
   }
