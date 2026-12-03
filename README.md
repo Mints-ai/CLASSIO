@@ -12,14 +12,15 @@ Classio brings daily school operations, classroom activity, and child-specific p
 
 | Workspace | What it covers |
 | --- | --- |
-| **School administration** | Oversee classes and staff, review teacher submissions, publish notices, and manage pupil records, attendance, fees, class timetables, progress reports, and transport. |
-| **Teachers** | View teaching schedules, mark attendance, draft lesson recaps, organise learning materials, and record pupil observations, track support actions, and manage the transport boarding register. |
+| **School administration** | Oversee classes and staff, review teacher submissions, publish notices, and manage admissions, pupil records, attendance, fees, class timetables, progress reports, and transport. |
+| **Teachers** | View teaching schedules, receive class-specific enrolment notifications, mark attendance, draft lesson recaps, organise learning materials, and record pupil observations, track support actions, and manage the transport boarding register. |
 | **Parents and guardians** | Follow a child’s school day, timetable, learning materials, homework, attendance, fees, shared progress updates, school notices, activities, and their child’s transport updates. |
 
 Teachers can save observations as drafts, share selected updates with the pupil’s family, and track follow-up actions. Families see shared updates in the child’s **Progress** workspace.
 
 School administrators can record full or partial payments in **Fees**, see the updated balance, and review dated payment history. The demo saves fee records in the current browser.
 
+- **Admissions.** Track applications and offers by class, confirm enrolment, create pupil directory and fee records, and automatically notify the assigned class teacher. Direct pupil additions follow the same workflow. The new pupil is immediately available in the teacher’s register. No placeholder enrolment notifications are generated.
 - **Timetable.** School administrators can assign weekly periods for Classes 1A–4A with class, teacher, and room conflict checks. Teachers and families see the applicable schedules.
 - **Reports & Analytics.** Compare assessment checkpoints by class, subject, pupil, or score range. Review attendance by class and month, student growth, and teacher follow-ups. Open individual reports, export filtered results as CSV, or print and save to PDF. Assessment and attendance figures are sample data.
 - **Transport.** Administrators manage routes and stops, assign pupils, and post trip notices. School administrators can also update driver contact numbers. Teachers mark boarding and drop-off, and families can call their assigned driver, view their child’s status, and report travel changes. Demo updates are shared across roles in the same browser.
@@ -40,7 +41,7 @@ Open [http://localhost:3000](http://localhost:3000). The local application uses 
 
 ## Architecture
 
-The application uses **Next.js App Router**, **React**, **TypeScript**, and **Tailwind CSS**. The workspace UI saves local state in the browser. The optional PostgreSQL endpoints can be exercised separately in development.
+The application uses **Next.js App Router**, **React**, **TypeScript**, and **Tailwind CSS**. The workspace UI saves local state in the browser. The optional PostgreSQL endpoints can be exercised separately in development. The hosted demo optionally syncs new teacher enrolment alerts through an account-scoped D1 store; local data and production school authentication remain separate.
 
 ```mermaid
 flowchart LR
@@ -48,6 +49,8 @@ flowchart LR
     Workspaces --> Browser["Browser storage"]
     App --> API["Development API"]
     API --> Database["Local PostgreSQL"]
+    Workspaces --> Hosted["Hosted notification API"]
+    Hosted --> D1["Account-scoped D1 alerts"]
 ```
 
 | Path | Purpose |
@@ -57,6 +60,7 @@ flowchart LR
 | [`Classio-Next/app/api/`](Classio-Next/app/api/) | Experimental persistence endpoints and a Moodle integration entry point |
 | [`Classio-Next/lib/`](Classio-Next/lib/) | Session, HTTP, and database utilities |
 | [`Classio-Next/database/`](Classio-Next/database/) | PostgreSQL schema for local development |
+| [`Classio-Next/worker/`](Classio-Next/worker/) and [`Classio-Next/drizzle/`](Classio-Next/drizzle/) | Hosted demo Worker and D1 notification schema |
 
 ## Development status
 
