@@ -2,20 +2,22 @@
 
 ## Work from the reviewed snapshot
 
-1. Wait for owner approval and an agreed way to share the interim commit. Give each teammate repository access and a scoped development account. Share the project origin and publishable configuration through the approved team channel. Keep account enrollment and private credentials individual.
+1. Wait for owner approval and an agreed way to share the foundation follow-up. Reconcile the known remote changes and rerun affected tests before sharing. Give each teammate repository access and a scoped development account. Share the project origin and publishable configuration through the approved team channel. Keep account enrollment and private credentials individual. [Closeout and remote review](phase33-closeout.md)
 2. Use separate feature branches for web, backend migrations and mobile follow-up. Coordinate shared contract changes with the CLASSIO owner. A mobile change that needs schema, RPC or policy work should reference the corresponding CLASSIO change and its migration baseline.
 3. Prefer synthetic data and isolated development environments. Check demo and Supabase modes independently. For changes affecting authorization, exercise the real user token path with at least two schools, correct and incorrect class/child relationships, AAL1/AAL2 and relevant lifecycle changes. Record positive controls and separate empty RLS results from permission errors and missing fixtures.
 4. Keep environment files, fixture exports, Supabase project-link metadata containing local details, generated build output, browser recordings and tokens out of staging. Review exact paths and content before sharing.
 
 ## Forward migration process
 
-- Keep the three applied migration files immutable. Create a new timestamped migration under `supabase/migrations/` for each reviewed schema, trigger, policy or RPC change. Review tenant-aware relationships, lifecycle constraints, grants and indexes together.
+- Keep the three Phase 3 foundation migrations immutable. The newer remote contains three additional files whose hosted status was not verified during closeout. Create a new timestamped migration under `supabase/migrations/` for each reviewed schema, trigger, policy or RPC change. Review tenant-aware relationships, lifecycle constraints, grants and indexes together.
 - Reconcile the target project's migration ledger before any apply. Record discrepancies between the repository and hosted history for owner review. Never infer hosted readiness from the local `config.toml` or from successful web login. Test changes against a clean local or isolated development database and, when applicable, a copy representing the previous deployed shape.
 - Treat [the development seed](../../supabase/seed/dev_seed.sql) as synthetic foundation test data. Do not use it as the existing personal project's staff-account provisioning workflow. Use [the SQL tests](../../supabase/tests) with isolated fixtures and supplement policy tests with actual authenticated sessions when validating hosted access.
 - Agree who applies a migration, the precise target and applied versions, validation checks and recovery procedure. Use the team-approved Supabase CLI or an explicitly reviewed operator procedure. Never run the legacy bridge as automatic setup. It is conditional on verified legacy state and a reviewed backup plan.
 - Refresh shared API types after contract changes. The current [web type definitions](../../Classio-Next/lib/types/database.ts) are a small hand-maintained staff-auth subset. The migration chain is authoritative for complete schema and RPC signatures.
 
-## Proposed Git staging after approval
+## Historical interim staging
+
+The allowlist below was used for the reviewed interim checkpoint. See the [Phase 3.3 closeout checklist](phase33-closeout.md) for the proposed foundation follow-up.
 
 Run in PowerShell from the **CLASSIO repository root**. The explicit allowlist covers the reviewed Phase 3 implementation, test sources and handover. The ignored local environment and fixture JSON are outside the list. First use dry-run, then stage and review only after approval.
 
@@ -93,4 +95,4 @@ Proposed commit command after the staged review and explicit approval:
 git commit -m "feat(auth): hand over Phase 3 staff authentication and security validation"
 ```
 
-The commit is an interim handoff with E06 pending. Sharing the branch, merging and deploying are separate approvals.
+That historical interim commit was prepared while E06 was pending. Sharing the foundation follow-up, merging and deploying are separate approvals.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Building2,
@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { SharedModalBackdrop, BentoShell, type NavTabItem, type RailNavItem } from "./BentoShell";
 import type { AuthenticatedStaffContext } from "../../../lib/auth/server-auth";
+import { useStaffLogout } from "../../../lib/auth/useStaffLogout";
 import type { AcademicResult } from "../../../lib/academics/live-academics";
 import type { LiveEnrollmentNotice, LiveOperations } from "../../../lib/academics/live-operations";
 import {LiveMessagesWorkspace} from "./LiveMessagesWorkspace";
@@ -35,6 +36,8 @@ type LiveTab = "overview" | "classes" | "people" | "admissions" | "operations" |
 
 export function LiveStaffShell({ staff, academics, operations, timetable }: { staff: AuthenticatedStaffContext; academics: AcademicResult; operations: LiveOperations; timetable: TimetableResult }) {
   const router = useRouter();
+  const { signOut, signingOut, logoutError } = useStaffLogout();
+  const logoutInProgress = useRef(false);
   const [activeView, setActiveView] = useState<LiveTab>("overview");
   const [darkMode, setDarkMode] = useState(false);
 
@@ -44,20 +47,35 @@ export function LiveStaffShell({ staff, academics, operations, timetable }: { st
   const notices=operations.status==="ready"?operations.notices:[];
   const unread=notices.filter(n=>!n.readAt);
   const selectedNotice=notices.find(n=>n.id===selectedNoticeId);
+
+  const refreshWorkspace = useCallback(() => {
+    if (!logoutInProgress.current && !signingOut) router.refresh();
+  }, [router, signingOut]);
+
+  async function handleSignOut() {
+    if (logoutInProgress.current || signingOut) return;
+    logoutInProgress.current = true;
+    if (!(await signOut())) {
+      logoutInProgress.current = false;
+    }
+  }
+
   async function openNotice(notice:LiveEnrollmentNotice){
     setSelectedNoticeId(notice.id);setNotificationError("");
     if(notice.readAt)return;
     try{
       const {data,error}=await createSupabaseBrowserClient().rpc("mark_enrollment_notification_read",{p_notification_id:notice.id});
       if(error||!data)setNotificationError("Could not mark this alert as read.");
-      else router.refresh();
+      else refreshWorkspace();
     }catch{setNotificationError("Could not mark this alert as read.");}
   }
-  useEffect(()=>{
-    if(isAdmin)return;
-    const timer=window.setInterval(()=>{if(!document.hidden)router.refresh();},15000);
-    return()=>window.clearInterval(timer);
-  },[isAdmin,router]);
+  useEffect(() => {
+    if (isAdmin || signingOut) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden) refreshWorkspace();
+    }, 15000);
+    return () => window.clearInterval(timer);
+  }, [isAdmin, refreshWorkspace, signingOut]);
 
   const topTabs: NavTabItem<LiveTab>[] = [
     { id: "overview", label: "Overview" },
@@ -87,22 +105,6 @@ export function LiveStaffShell({ staff, academics, operations, timetable }: { st
     ...(isAdmin?[{id:"families" as const,label:"Families & invitations",icon:UserRoundPlus}]:[{id:"messages" as const,label:"Messages",icon:MessageCircle}]),
   ];
 
-  async function handleLogout() {
-    try {
-      await fetch("/api/auth/logout", { method: "POST" });
-    } catch {
-      // Proceed to client signOut fallback.
-    }
-    try {
-      const supabase = createSupabaseBrowserClient();
-      await supabase.auth.signOut();
-    } catch {
-      // Ignore if already signed out.
-    }
-    router.replace("/login");
-    router.refresh();
-  }
-
   const initials = staff.fullName
     .split(/\s+/)
     .filter(Boolean)
@@ -124,7 +126,8 @@ export function LiveStaffShell({ staff, academics, operations, timetable }: { st
       pageSubtitle={`${staff.fullName}${staff.title ? ` · ${staff.title}` : ""} (${staff.email ?? ""})`}
       darkMode={darkMode}
       onToggleDarkMode={setDarkMode}
-      onLogout={handleLogout}
+      onLogout={handleSignOut}
+      signingOut={signingOut}
       roleBadge={isAdmin ? `School Admin · ${staff.schoolCode}` : `Teacher · ${staff.schoolCode}`}
       avatarInitials={initials}
       profileName={staff.fullName}
@@ -135,6 +138,11 @@ export function LiveStaffShell({ staff, academics, operations, timetable }: { st
       toast={null}
     >
       <div className="classio-scroll grid min-h-0 flex-1 grid-cols-1 content-start gap-5 overflow-y-auto pr-1">
+        {logoutError && (
+          <p role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700 dark:border-rose-500/30 dark:bg-rose-950/40 dark:text-rose-200">
+            {logoutError}
+          </p>
+        )}
         <section className="rounded-[24px] border border-white/95 bg-white p-6 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] dark:border-white/10 dark:bg-[#181A2A]">
           <div className="flex items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#D6F3DF] text-[#065F46]">
@@ -181,9 +189,21 @@ export function LiveStaffShell({ staff, academics, operations, timetable }: { st
         {!isAdmin&&activeView==="overview"&&unread.length>0&&<section className="rounded-[20px] border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-800 dark:bg-emerald-950">
           <h2 className="font-semibold">New pupil enrolled</h2><p className="text-sm">{unread[0].pupilName} · {unread[0].className}</p><button className="mt-2 rounded-full bg-emerald-700 px-4 py-2 text-sm text-white" onClick={()=>void openNotice(unread[0])}>View enrolment details</button>
         </section>}
-        {activeView==="families"&&isAdmin?<LiveFamilyManagement schoolId={staff.schoolId} academics={academics}/>:activeView==="messages"&&!isAdmin?<LiveMessagesWorkspace/>:activeView==="learning"?<LiveLearningWorkspace schoolId={staff.schoolId} staffId={staff.staffId} isAdmin={isAdmin} academics={academics}/>:activeView==="fees"||activeView==="transport"||activeView==="reports"?<LiveExtendedWorkspace key={activeView} view={activeView} academics={academics} schoolId={staff.schoolId} isAdmin={isAdmin}/> : activeView==="timetable"?<LiveTimetableWorkspace result={timetable} academics={academics} schoolId={staff.schoolId} staffId={staff.staffId} isAdmin={isAdmin} onRefresh={()=>router.refresh()}/> : activeView==="admissions"||activeView==="operations"
-          ?<LiveOperationsWorkspace view={activeView} result={operations} academics={academics} schoolId={staff.schoolId} isAdmin={isAdmin} onRefresh={()=>router.refresh()}/>
-          :<LiveAcademicWorkspace result={academics} view={activeView==="messages"||activeView==="families"?"overview":activeView} isAdmin={isAdmin} onRefresh={() => router.refresh()} />}
+        {activeView === "families" && isAdmin ? (
+          <LiveFamilyManagement schoolId={staff.schoolId} academics={academics} />
+        ) : activeView === "messages" && !isAdmin ? (
+          <LiveMessagesWorkspace pollingPaused={signingOut} />
+        ) : activeView === "learning" ? (
+          <LiveLearningWorkspace schoolId={staff.schoolId} staffId={staff.staffId} isAdmin={isAdmin} academics={academics} />
+        ) : activeView === "fees" || activeView === "transport" || activeView === "reports" ? (
+          <LiveExtendedWorkspace key={activeView} view={activeView} academics={academics} schoolId={staff.schoolId} isAdmin={isAdmin} />
+        ) : activeView === "timetable" ? (
+          <LiveTimetableWorkspace result={timetable} academics={academics} schoolId={staff.schoolId} staffId={staff.staffId} isAdmin={isAdmin} onRefresh={refreshWorkspace} />
+        ) : activeView === "admissions" || activeView === "operations" ? (
+          <LiveOperationsWorkspace view={activeView} result={operations} academics={academics} schoolId={staff.schoolId} isAdmin={isAdmin} onRefresh={refreshWorkspace} />
+        ) : (
+          <LiveAcademicWorkspace result={academics} view={activeView === "messages" || activeView === "families" ? "overview" : activeView} isAdmin={isAdmin} onRefresh={refreshWorkspace} />
+        )}
         {!isAdmin&&activeView==="overview"&&notices.length>0&&<section className="rounded-[24px] border border-white/90 bg-white p-5 dark:border-white/10 dark:bg-[#181A2A]"><h2 className="font-semibold">Enrolment notifications</h2>{notices.slice(0,20).map(n=><button key={n.id} onClick={()=>void openNotice(n)} className="mt-2 flex w-full justify-between gap-3 rounded-xl bg-slate-50 p-3 text-left text-sm dark:bg-white/5"><span>{n.pupilName} · {n.className}</span><span>{n.readAt?"Read":"New"}</span></button>)}</section>}
         {selectedNotice&&<SharedModalBackdrop title="New pupil enrolled" subtitle={selectedNotice.className} onClose={()=>setSelectedNoticeId(null)}>
           <dl className="space-y-3 text-sm"><div><dt className="text-slate-500">Pupil name</dt><dd className="font-medium">{selectedNotice.pupilName}</dd></div><div><dt className="text-slate-500">Assigned class</dt><dd>{selectedNotice.className}</dd></div><div><dt className="text-slate-500">Roll number</dt><dd>{selectedNotice.rollNumber}</dd></div><div><dt className="text-slate-500">Notification received</dt><dd>{new Date(selectedNotice.createdAt).toLocaleString("en-IN")}</dd></div></dl>

@@ -7,7 +7,7 @@ const button="rounded-full bg-indigo-700 px-4 py-2 text-sm font-medium text-whit
 const field="mt-1 block w-full rounded-xl border border-slate-200 bg-white p-2.5 text-sm dark:border-white/15 dark:bg-[#171725]";
 type Contact={key:string;label:string;school_id:string;enrollment_id:string;family_id:string;teacher_id:string};
 type Message=Pick<FamilyMessage,"id"|"sender_role"|"body"|"created_at">;
-export function LiveMessagesWorkspace({child}:{child?:FamilyChild}){
+export function LiveMessagesWorkspace({child,pollingPaused=false}:{child?:FamilyChild;pollingPaused?:boolean}){
  const [threads,setThreads]=useState<Conversation[]>([]),[contacts,setContacts]=useState<Contact[]>([]),[selected,setSelected]=useState(""),[contact,setContact]=useState(""),[messages,setMessages]=useState<Message[]>([]),[loadedThread,setLoadedThread]=useState(""),[draft,setDraft]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[loaded,setLoaded]=useState(false),[epoch,setEpoch]=useState(0);
  const attempt=useRef<{thread:string;body:string;id:string}|null>(null);
  const isFamily=!!child;
@@ -21,7 +21,7 @@ export function LiveMessagesWorkspace({child}:{child?:FamilyChild}){
  }catch{if(!ignore){setLoaded(true);setError("Messages unavailable. Please retry when the database is connected.");}}})();
  return()=>{ignore=true;};},[child]);
  const thread=threads.find(t=>t.id===selected);
- useEffect(()=>{let active=true;const db=createSupabaseBrowserClient();async function refresh(){try{
+ useEffect(()=>{if(pollingPaused)return;let active=true;const db=createSupabaseBrowserClient();async function refresh(){if(!active)return;try{
  const list=await db.rpc("list_my_conversations");if(!active)return;if(list.error){setError("Could not refresh messaging access.");setThreads([]);setMessages([]);setLoadedThread("");return;}
  const next=(list.data??[]).filter(t=>!child||t.enrollment_id===child.enrollment_id);setThreads(next);
  if(!selected||!next.some(t=>t.id===selected)){setMessages([]);setLoadedThread("");if(selected)setSelected("");return;}
@@ -29,7 +29,7 @@ export function LiveMessagesWorkspace({child}:{child?:FamilyChild}){
  if(!active)return;if(reply.error){setMessages([]);setLoadedThread("");setError("Could not read this conversation.");return;}
  setMessages((reply.data??[]).reverse());setLoadedThread(selected);
  }catch{if(active){setMessages([]);setLoadedThread("");setError("Connection unavailable.");}}}
- void refresh();const timer=window.setInterval(()=>{if(!document.hidden)void refresh();},10000);return()=>{active=false;clearInterval(timer);};},[selected,child,epoch]);
+ void refresh();const timer=window.setInterval(()=>{if(!document.hidden)void refresh();},10000);return()=>{active=false;window.clearInterval(timer);};},[selected,child,epoch,pollingPaused]);
  const open=async()=>{const c=contacts.find(t=>t.key===contact);if(!c||busy)return;setBusy(true);setError("");try{const r=await createSupabaseBrowserClient().rpc("open_family_teacher_thread",{p_school_id:c.school_id,p_enrollment_id:c.enrollment_id,p_family_id:c.family_id,p_teacher_id:c.teacher_id});if(r.error||!r.data)throw Error();
  setSelected(r.data);setContact("");setDraft("");setEpoch(v=>v+1);
  }catch{setError("Could not open this conversation.");}finally{setBusy(false);}};

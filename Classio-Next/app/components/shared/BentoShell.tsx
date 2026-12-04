@@ -109,6 +109,7 @@ export function BentoShell<TView extends string>({
   onToggleDarkMode,
   onResetDemo,
   onLogout,
+  signingOut = false,
   onOpenSearch,
   roleBadge,
   avatarInitials,
@@ -133,6 +134,7 @@ export function BentoShell<TView extends string>({
   onToggleDarkMode: (dark: boolean) => void;
   onResetDemo?: () => void;
   onLogout?: () => void;
+  signingOut?: boolean;
   onOpenSearch?: () => void;
   roleBadge: string;
   avatarInitials: string;
@@ -512,10 +514,11 @@ export function BentoShell<TView extends string>({
                           <button
                             type="button"
                             onClick={onLogout}
-                            className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#18181B] px-3 py-1.5 text-xs font-medium text-white transition hover:bg-slate-800 dark:bg-white dark:text-[#18181B]"
+                            disabled={signingOut}
+                            className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#18181B] px-3 py-1.5 text-xs font-medium text-white transition hover:bg-slate-800 disabled:opacity-60 dark:bg-white dark:text-[#18181B]"
                           >
                             <LogOut className="h-3.5 w-3.5" />
-                            Sign out
+                            {signingOut ? "Signing out…" : "Sign out"}
                           </button>
                         )}
                       </div>

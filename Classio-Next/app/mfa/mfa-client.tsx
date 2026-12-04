@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, BookOpen, LogOut, RefreshCw, ShieldCheck } from "lucide-react";
 import { createSupabaseBrowserClient } from "../../lib/supabase/client";
 import type { AuthenticatedStaffContext } from "../../lib/auth/server-auth";
+import { useStaffLogout } from "../../lib/auth/useStaffLogout";
 import {
   classifyMfaVerifyError,
   isValidTotpCode,
@@ -20,6 +21,7 @@ type MfaState =
 
 export default function MfaClient({ staff }: { staff: AuthenticatedStaffContext }) {
   const router = useRouter();
+  const { signOut, signingOut, logoutError } = useStaffLogout();
   const initializedRef = useRef(false);
   const [mfaState, setMfaState] = useState<MfaState>({ kind: "loading" });
   const [code, setCode] = useState("");
@@ -79,6 +81,7 @@ export default function MfaClient({ staff }: { staff: AuthenticatedStaffContext 
 
   async function handleVerify(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (signingOut || submitting) return;
     if (mfaState.kind !== "enroll" && mfaState.kind !== "challenge") return;
 
     const trimmed = code.replace(/\s+/g, "");
@@ -112,23 +115,6 @@ export default function MfaClient({ staff }: { staff: AuthenticatedStaffContext 
     router.refresh();
   }
 
-  async function handleLogout() {
-    setSubmitting(true);
-    try {
-      await fetch("/api/auth/logout", { method: "POST" });
-    } catch {
-      // Proceed to client signOut fallback.
-    }
-    try {
-      const supabase = createSupabaseBrowserClient();
-      await supabase.auth.signOut();
-    } catch {
-      // Ignore if already signed out.
-    }
-    router.replace("/login");
-    router.refresh();
-  }
-
   return (
     <div
       className="flex min-h-screen w-full flex-col"
@@ -149,12 +135,12 @@ export default function MfaClient({ staff }: { staff: AuthenticatedStaffContext 
           </div>
           <button
             type="button"
-            onClick={handleLogout}
-            disabled={submitting}
+            onClick={signOut}
+            disabled={submitting || signingOut}
             className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-[11px] font-medium tracking-wider text-[#64748B] shadow-2xs transition hover:text-[#0F172A]"
           >
             <LogOut className="h-3.5 w-3.5" />
-            <span>SIGN OUT</span>
+            <span>{signingOut ? "SIGNING OUT…" : "SIGN OUT"}</span>
           </button>
         </header>
 
@@ -174,6 +160,12 @@ export default function MfaClient({ staff }: { staff: AuthenticatedStaffContext 
               </div>
             </div>
 
+            {logoutError && (
+              <p role="alert" className="mt-5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
+                {logoutError}
+              </p>
+            )}
+
             {mfaState.kind === "loading" && (
               <p className="mt-6 text-xs font-medium text-[#64748B]">
                 Checking authenticator status…
@@ -188,7 +180,7 @@ export default function MfaClient({ staff }: { staff: AuthenticatedStaffContext 
                 <button
                   type="button"
                   onClick={() => void loadOrEnrollMfa()}
-                  disabled={submitting}
+                  disabled={submitting || signingOut}
                   className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#18181B] px-5 py-3 text-sm font-medium text-white"
                 >
                   <RefreshCw className="h-4 w-4" />
@@ -204,7 +196,8 @@ export default function MfaClient({ staff }: { staff: AuthenticatedStaffContext 
                 </div>
                 <button
                   type="button"
-                  onClick={handleLogout}
+                  onClick={signOut}
+                  disabled={submitting || signingOut}
                   className="w-full rounded-full bg-[#18181B] px-5 py-3 text-sm font-medium text-white"
                 >
                   Return to Sign In
@@ -269,7 +262,7 @@ export default function MfaClient({ staff }: { staff: AuthenticatedStaffContext 
 
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || signingOut}
                   className="flex w-full items-center justify-between rounded-full bg-[#18181B] px-5 py-3 text-sm font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-60"
                 >
                   <span>{submitting ? "Verifying…" : "Verify & Continue"}</span>
