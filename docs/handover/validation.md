@@ -1,6 +1,25 @@
 # Security validation checkpoint
 
-**Phase 3.3 accepted for the development milestone.** Post-fix logout, E10 demo enrolment API isolation, E11 core demo workflows, restored-mode staff smoke and fixture cleanup are complete on the tested snapshot. The newer remote branch and product release have separate gates. [Closeout checklist](phase33-closeout.md)
+**Phase 3.3 accepted for the development milestone.** Post-fix logout, E10 demo enrolment API isolation, E11 core demo workflows, restored-mode staff smoke and fixture cleanup are complete on the foundation snapshot. The separate `f81acf0` integration evidence follows below. [Closeout checklist](phase33-closeout.md)
+
+## Combined integration acceptance for f81acf0
+
+The open merge on `feature/family-backend-integration` combines `a3fc334` and `f81acf0`. Acceptance covers the following evidence. It does not extend to newer Phase 8 changes.
+
+| Evidence | Result and scope |
+| --- | --- |
+| Automated local validation | **32/32** passed (15 Phase 3, 12 Phase 3.3, five live-academics). TypeScript and whitespace checks passed. The Webpack production build passed with loopback backend settings. Pending teacher logout polling suppression is covered by the mocked regression test. |
+| Hosted catalog · operator verified | Both required PostgreSQL extensions were installed. All 24 expected tables were present with RLS enabled. Expected constraints, indexes, policies, grants and function signatures were verified. The migration ledger was absent. These observations verify catalog state and leave runtime authorization and function-body correctness open. |
+| Hosted fixtures · operator verified | Synthetic fixtures and the post-cleanup assignment baseline were preserved. |
+| Live browser · operator verified | Teacher AAL1 and administrator AAL2 workspaces rendered. Normal logout, browser fallback, dual-failure handling and successful retry were verified for both staff roles. Teacher refresh recovery was observed. Polling suppression during an in-flight logout was not separately observed in the browser. |
+| Demo browser · operator verified | Two-way parent–teacher messages, role switching and persistence passed. Demo network isolation was manually confirmed. Same-origin mode switching and live logout preserved demo messages. Supabase mode was restored on `localhost:3000`. |
+
+Supplementary route restrictions, intermediate MFA challenge behavior and other uncaptured per-request status, header or navigation evidence are unverified in this combined run. Earlier foundation evidence remains scoped to its original snapshot. Full live operational testing, hosted ledger reconciliation and the [UI parity review](phase33-closeout.md#subsequent-live-validation-and-visual-parity) remain open.
+
+### Known demo defects
+
+- Reset demo resets dashboard state while retaining `classio-shared-messages-v1`. The mount/event sync is append-only and dashboard snapshots retain copies, so messages can reappear. The exact trigger in the observed sidebar run was not captured.
+- The demo teacher inbox groups by pupil. Replies copy the latest parent message's teacher ID while using the hardcoded author Meera Joseph. This can put a Meera reply in Rohan's conversation. Both defects are confined to demo messaging in this checkpoint. Corrections are deferred until the Phase 8 changes are reviewed.
 
 ## Automated checks run for this handover
 

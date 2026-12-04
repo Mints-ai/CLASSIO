@@ -26,6 +26,17 @@ School administrators can record full or partial payments in **Fees**, see the u
 - **Transport.** Administrators manage routes and stops, assign pupils, and post trip notices. School administrators can also update driver contact numbers. Teachers mark boarding and drop-off, and families can call their assigned driver, view their child’s status, and report travel changes. Demo updates are shared across roles in the same browser.
 - **School Notices.** Administrators post notices that teachers and families can view from their portals.
 
+## Supabase integration
+
+The integration branch has a separate authenticated live mode. The classio-dev
+database has the admissions, attendance, enrollment notifications, timetable,
+fee ledger, transport and assessment schemas. Local live staff and parent views
+are connected to these contracts. See
+[application setup](Classio-Next/README.md#live-supabase-mode-phases-57)
+and the [integration checkpoint](docs/handover/phase7-operations.md).
+The existing prototype remains separate; website deployment and end-to-end
+role testing are not complete.
+
 ## Getting started
 
 Use **Node.js 22 or newer** and npm.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   Award,
   Bell,
@@ -42,6 +42,12 @@ import { ObservationWorkspace } from "./ObservationWorkspace";
 import { REPORT_TEACHER, useReportReminders } from "../shared/report-reminders";
 import { useEnrolmentNotices } from "../shared/useEnrolmentNotices";
 import { readSchoolNotices } from "../shared/school-notices";
+import {
+  SHARED_MESSAGES_EVENT,
+  SHARED_MESSAGES_KEY,
+  appendSharedMessage,
+  readSharedMessages,
+} from "../shared/shared-messages";
 
 const TIME_FORMATTER = new Intl.DateTimeFormat("en-IN", {
   hour: "2-digit",
@@ -148,6 +154,11 @@ const CLASS_1A_MOCK_PUPILS: TeacherState["register"] = [
   { id: "p1a-5", name: "Vivaan Joshi", grade: "1A", status: "Absent" },
 ];
 
+const familyDisplayName = (name: string) => {
+  const match = name.match(/\(([^)]+)\)\s*$/);
+  return match ? match[1].trim() : name;
+};
+
 function createInitialTeacherState(): TeacherState {
   return {
     online: true,
@@ -207,7 +218,7 @@ function createInitialTeacherState(): TeacherState {
     threads: [
       {
         id: "anaya",
-        family: "Priya Nair (Anaya’s family)",
+        family: "Anaya’s family",
         pupil: "Anaya Nair",
         grade: "4A",
         initials: "PN",
@@ -223,7 +234,7 @@ function createInitialTeacherState(): TeacherState {
       },
       {
         id: "p8",
-        family: "Leena Thomas (Kabir’s family)",
+        family: "Kabir’s family",
         pupil: "Kabir Thomas",
         grade: "4A",
         initials: "LT",
@@ -433,6 +444,11 @@ export default function TeacherDashboard({
 
   const sendParentReply = (threadId: string, text: string) => {
     const now = TIME_FORMATTER.format(new Date());
+    const id = `tm-${Date.now()}`;
+    const sharedForThread = readSharedMessages().filter((m) => m.threadId === threadId);
+    const latestParentMsg = [...sharedForThread].reverse().find((m) => m.sender === "student");
+    const targetTeacherId = latestParentMsg?.teacherId || "rohan";
+
     setState((prev) => ({
       ...prev,
       threads: prev.threads.map((th) =>
@@ -441,14 +457,59 @@ export default function TeacherDashboard({
               ...th,
               messages: [
                 ...th.messages,
-                { id: `tm-${Date.now()}`, sender: "teacher", text, time: now },
+                { id, sender: "teacher", text, time: now },
               ],
             }
           : th
       ),
     }));
+    appendSharedMessage({
+      id,
+      threadId,
+      teacherId: targetTeacherId,
+      sender: "teacher",
+      author: "Ms. Meera Joseph",
+      text,
+      timestamp: now,
+    });
     showToast("Reply sent to parent.");
   };
+
+  useEffect(() => {
+    const syncShared = () => {
+      const shared = readSharedMessages();
+      if (shared.length === 0) return;
+      setState((prev) => {
+        let changed = false;
+        const nextThreads = prev.threads.map((th) => {
+          const existingIds = new Set(th.messages.map((m) => m.id));
+          const incoming = shared
+            .filter((m) => m.threadId === th.id && !existingIds.has(m.id))
+            .map((m) => ({
+              id: m.id,
+              sender: (m.sender === "teacher" ? "teacher" : "parent") as "teacher" | "parent",
+              text: m.text,
+              time: m.timestamp,
+            }));
+          if (incoming.length === 0) return th;
+          changed = true;
+          return { ...th, messages: [...th.messages, ...incoming] };
+        });
+        return changed ? { ...prev, threads: nextThreads } : prev;
+      });
+    };
+
+    syncShared();
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === SHARED_MESSAGES_KEY) syncShared();
+    };
+    window.addEventListener("storage", onStorage);
+    window.addEventListener(SHARED_MESSAGES_EVENT, syncShared);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener(SHARED_MESSAGES_EVENT, syncShared);
+    };
+  }, [setState]);
 
   const ackAbsence = (id: string) => {
     setState((prev) => ({
@@ -831,7 +892,7 @@ export default function TeacherDashboard({
                   <div className="rounded-2xl border border-slate-100 bg-[#F6F4FF] p-3.5 dark:border-white/10 dark:bg-white/[0.04]">
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-semibold text-[#0F172A] dark:text-white">
-                        {state.threads[0].family}
+                        {familyDisplayName(state.threads[0].family)}
                       </span>
                       <span className="text-[#94A3B8]">
                         {state.threads[0].messages.at(-1)?.time}
@@ -1347,7 +1408,7 @@ export default function TeacherDashboard({
                       {th.initials}
                     </span>
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">{th.family}</p>
+                      <p className="truncate text-sm font-medium">{familyDisplayName(th.family)}</p>
                       <p className="truncate text-xs opacity-75">Class {th.grade}</p>
                     </div>
                   </button>
@@ -1359,17 +1420,17 @@ export default function TeacherDashboard({
               <div className="flex shrink-0 items-center justify-between border-b border-slate-100 pb-3 dark:border-white/10">
                 <div>
                   <h3 className="text-base font-medium text-[#0F172A] dark:text-white">
-                    {activeThread.family}
+                    {familyDisplayName(activeThread.family)}
                   </h3>
                   <p className="text-xs text-[#94A3B8]">Pupil: {activeThread.pupil}</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => showToast(`Calling ${activeThread.family}…`)}
+                    onClick={() => showToast(`Calling ${familyDisplayName(activeThread.family)}…`)}
                     className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-[#0F172A] shadow-2xs transition hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-700 dark:border-white/15 dark:bg-white/10 dark:text-white dark:hover:bg-emerald-500/20"
-                    title={`Call ${activeThread.family}`}
-                    aria-label={`Call ${activeThread.family}`}
+                    title={`Call ${familyDisplayName(activeThread.family)}`}
+                    aria-label={`Call ${familyDisplayName(activeThread.family)}`}
                   >
                     <Phone className="h-3.5 w-3.5" />
                   </button>
@@ -1560,7 +1621,7 @@ export default function TeacherDashboard({
                   type="text"
                   value={replyDraft}
                   onChange={(e) => setReplyDraft(e.target.value)}
-                  placeholder={`Reply to ${activeThread.family}...`}
+                  placeholder={`Reply to ${familyDisplayName(activeThread.family)}...`}
                   className="flex-1 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-sm text-[#0F172A] focus:outline-none dark:border-white/15 dark:bg-white/5 dark:text-white"
                 />
                 <button

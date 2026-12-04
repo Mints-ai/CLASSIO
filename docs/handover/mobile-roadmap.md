@@ -24,13 +24,13 @@ CLASSIO owns the shared Supabase schema, policies and backend contracts. The mob
 
 | Order | Deliverable |
 | --- | --- |
-| Phase 3.3 closeout | Accepted on the tested local snapshot. The operator confirmed the restored-mode smoke and fixture cleanup. Reconcile the newer remote work before sharing the follow-up commit. |
-| Phase 4 | Reconnect existing Classes & Staff and assigned teacher class views to live school, year and staff records. Provide staff provisioning and scoped assignment workflows. |
-| Phase 5 | Student registration, permanent records and enrollment history, guardian contact management and approved invitation issuance. |
-| Phase 6 | Family OTP, recipient-bound redemption, child selection, additional links and revocation. Define the web and mobile family acceptance matrix. |
-| Proposed operations sequence | Shared timetable, official attendance and absence queues, and scoped observations. Then hardened posts, approvals, class notices, homework progress, messaging and private attachments. |
-| After data dependencies | Assessment reports and exports, manual fee ledger, transport and any approved event/club features. Live payment processing stays outside V1. |
+| Phase 3.3 closeout | Accepted on `a3fc334`. The team snapshot is combined in a merge open for review. Record fresh live checks for the combined app separately. |
+| Academic workspaces | The team snapshot implements live current-year staff and class reads and assigned teacher rosters. Staff provisioning and assignment management remain pending. |
+| Admissions and attendance | Live admissions, enrolment, teacher notifications and daily attendance are implemented. Validate the combined flow and permissions. Permanent records, historical enrollment rules and guardian management still need review. |
+| Existing-family access | Email sign-in for existing verified accounts, current-child selection, and timetable, attendance, fees, transport and progress views are implemented. Validate role rejection and child-link lifecycle. Invitation provisioning, issuance, delivery, redemption UI and recovery remain pending. |
+| Operational modules | The team snapshot implements timetable, manual fees, transport and assessments. Combined role-based and workflow validation remains pending. Live payment processing stays outside V1. |
+| Deferred operations | Secure live messaging and private attachments, learning materials, posts and approvals, homework, activity and reporting extensions depend on reviewed contracts. Demo messages remain browser-local. |
 
-This sequence lists dependencies from the accepted foundation. The newer remote branch already contains operational and family-facing implementation candidates. Review and validate those modules against the shared contracts before scheduling additional implementation. UI regression coverage, isolated CI and test tooling, and mobile contract/prototype work with synthetic data can proceed in parallel.
+Review these implementations against the shared contracts before scheduling more work. UI regression coverage, isolated CI and test tooling, and mobile contract/prototype work with synthetic data can proceed in parallel. [Combined live validation](phase33-closeout.md#combined-live-validation)
 
 Preserve the existing dashboard layouts, navigation, forms and role-specific workflows when connecting live data. Use tenant-scoped records, transactional operations and cross-role acceptance cases. [Deferred SQL](../../supabase/drafts/deferred_operations_messaging_storage.sql)

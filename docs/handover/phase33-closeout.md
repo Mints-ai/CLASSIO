@@ -2,11 +2,30 @@
 
 **Accepted for the Phase 3.3 development milestone on 3 December 2026.** The verification target is the native Next.js web app on local `feature/family-backend-integration` at `8a22604` plus the reviewed logout patch. The interim handover is `ff93778`. `classio-dev` is the owner's personal Supabase development and testing environment with synthetic data. Team projects and production require separately approved configuration, data and credentials.
 
-## Remote branch review
+## Controlled integration acceptance
 
-A read-only GitHub query confirmed `origin/feature/family-backend-integration` at `6e48d64` and `origin/main` at `f81acf0`. The local base is two commits behind the feature tip and three behind main. The two remote tips have identical file trees. The newer work includes parent/teacher messaging changes and live admissions, attendance, timetable, fees, transport, assessments and family-facing changes. It touches both `BentoShell.tsx` and `LiveStaffShell.tsx`, which the local logout patch also changes.
+The local foundation commit is `a3fc334`. The single merge incorporates `origin/main` at `f81acf0`, which contains `origin/feature/family-backend-integration` at `6e48d64`, and remains open for review. The team work includes browser-local parent/teacher messaging and live academic, admissions, attendance, timetable, fees, transport, assessment and family-facing changes.
 
-The scoped Phase 3.3 acceptance applies to the tested worktree. Before sharing the commit on the feature branch, reconcile both shell changes with the newer remote work, preserve its workflows and rerun the relevant auth, demo and integration checks. The three original migrations match the reviewed baseline locally and at both remote tips. The remote adds three later migration files. Their hosted application status and behavior remain unverified in this closeout.
+The combined staff shell retains the incoming views, notifications and refreshes, and uses the accepted staff logout flow. It pauses periodic teacher refreshes during sign-out, blocks refresh callbacks while the request is pending, and resumes after failure. Live staff workspaces omit Reset demo. Both the three original migrations and the three incoming migrations are preserved. Team handover notes report the new migrations were applied manually to `classio-dev` outside the standard ledger. Reconcile the target ledger and schema before any migration command. This integration did not run database commands.
+
+**Accepted for development on 4 December 2026.** The operator confirmed hosted catalog and fixture preservation checks, live staff AAL1/AAL2 workspace and logout checks, and core demo messaging and live/demo isolation. The local combined code passed 32 offline tests, TypeScript, whitespace checks and a Webpack production build. The open merge still requires a separate commit decision. [Acceptance evidence and limitations](validation.md#combined-integration-acceptance-for-f81acf0)
+
+## Combined live validation
+
+The combined run observed teacher refresh recovery after logout failure. In-flight polling suppression is covered by the automated test. Intermediate MFA challenge behavior, supplementary route restrictions, and other uncaptured route and request evidence remain unverified for this run. Demo reset persistence and teacher identity mapping are known defects with investigated causes. Defer corrections until the latest Phase 8 work is reviewed.
+
+## Subsequent live validation and visual parity
+
+1. With approved synthetic fixtures, verify admissions through enrolment, teacher notification read state and attendance. Verify timetable conflicts, manual fees, transport and progress with positive controls and cross-school and unassigned denials.
+2. Validate existing-family email sign-in, inactive or unlinked account denial, and cross-child and cross-school denial. Recheck revoked access with fresh requests. The family dashboard redirects after the SDK sign-out call without checking its returned error. Address that separately before family rollout.
+3. Use the existing demo UI as the live integration reference. Preserve layouts, Bento containers, dashboards, navigation, calendars, forms, modals, typography, spacing, responsive behavior and themes wherever applicable. Compare the live family shell, staff workspace panels, calendars and timetable, form and modal interactions, and loading, empty and error states at desktop and mobile widths in light and dark themes. Record outstanding differences and reuse the demo layouts and interactions where the workflow matches. Backend integration should avoid unrelated redesign.
+4. Use an isolated database for the SQL suites and a separately reviewed test plan for hosted operations. The operator found no hosted migration ledger. Product release still requires reconciliation, team CI production build validation and the [security gates](mobile-roadmap.md).
+
+### Fetched Phase 8 work
+
+The 4 December fetch moved `origin/main` to `48227c6`. It contains 16 commits beyond `f81acf0`. The remote feature ref remains `6e48d64`. These commits are outside the accepted merge. They add live verified-family onboarding and invitations, scoped parent–teacher messaging, approved learning and notices, private learning attachment storage, tests and two canonical migrations.
+
+A read-only merge preview found one overlapping render block in `LiveStaffShell.tsx`. A later integration should retain the role-specific Phase 8 workspaces and keep the accepted guarded refresh callbacks and staff logout path. The fetched changes do not touch the demo message persistence files, so the two known demo defects remain separate. Before accepting Phase 8, verify invitation email and redirect behavior, actual-role messaging and child scoping, learning approval and access revocation, and managed Storage API restrictions. The remote handover reports manual application of the two new migrations. Verify hosted history separately before any migration command.
 
 ## Minimal live smoke after restoration
 
@@ -47,13 +66,14 @@ The default `npm.cmd run build` failed when Turbopack started its CSS worker on 
 - [x] Repository migration chain reviewed from the core school/staff/academic schema through family links and invitation/device RPCs. The three migration files match the prior reviewed baseline. The hosted migration ledger still needs reconciliation against the repository for each new target. [Database contract](database.md) · [Migration workflow](team-workflow.md)
 - [x] Operator confirmed the restored-mode smoke 7/7, approved fixture cleanup, independent zero-row verification and preservation of the earlier primary assignment. The ignored manifest was refreshed and verified locally.
 - [x] Reran 27 offline tests, TypeScript and Git whitespace checks. Reviewed the exact candidate set for credentials and private or generated files. Accepted the previously verified Webpack build for this milestone. [Validation](validation.md)
-- [ ] Reconcile the remote changes and rerun tests on the combined branch before sharing. Confirm the target migration ledger before any future migration apply and require a successful team CI production build before release.
-- [ ] Verify school, staff, year, class and assignment contracts before building on remote operational work. Staff provisioning, guardian workflows, invitation issuance and recovery, and family OTP and child-link lifecycle still need review and implementation where incomplete. Preserve existing dashboard layouts, navigation, role-specific behavior and end-to-end workflows during integration. [Roadmap and policy gates](mobile-roadmap.md)
+- [x] Recorded acceptance of the `f81acf0` development checkpoint, including the hosted catalog and fixture checks, the staff and demo browser results, and evidence limits.
+- [ ] Finalize the open merge separately. Confirm the target migration ledger before any future migration apply and require a successful team CI production build before release.
+- [ ] Complete the remaining live and visual parity validation. Existing-family email sign-in is present in this checkpoint. Invitation issuance and activation appear in the fetched Phase 8 work and require separate integration and verification. Preserve existing dashboards and workflows. [Roadmap and policy gates](mobile-roadmap.md)
 - [ ] Parallel work can cover dashboard regression and UI against mock contracts, isolated test and CI tooling, and mobile contract/prototype work with synthetic data. Live integration depends on agreed schema, RLS and RPC contracts. Production readiness includes MFA recovery, concurrent enrollment and session revocation. Family rollout also needs guardian-contact privacy, historical authorization, child revocation and a live device fixture.
 
-## Proposed foundation commit contents
+## Historical foundation commit contents
 
-These 15 paths are the reviewed delta from local `8a22604`. The interim commit already contains the Phase 3 auth baseline and the environment template. Any reconciliation with the remote can change this list and requires a new review. Keep local environment files, manifests, browser captures and build output outside Git.
+These 15 paths were committed in `a3fc334`. The open merge has a separate staged review. Keep local environment files, manifests, browser captures and build output outside Git.
 
 ```text
 Classio-Next/app/components/shared/BentoShell.tsx

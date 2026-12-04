@@ -156,8 +156,8 @@ const componentReact = {
   useEffect: () => {},
 };
 
-// Evaluate the actual component JSX with a controlled hook and no DOM or effects.
-function loadComponent(path, modules) {
+// Evaluate the actual component JSX with controlled hooks and browser APIs.
+function loadComponent(path, modules, browser = {}) {
   const { code } = transformSync(readFileSync(new URL(path, import.meta.url), "utf8"), {
     filename: path,
     jsc: {
@@ -168,7 +168,9 @@ function loadComponent(path, modules) {
   });
   const exports = {};
   const load = name => modules[name] ?? require(name);
-  new Function("require", "exports", code)(load, exports);
+  new Function("require", "exports", "window", "document", code)(
+    load, exports, browser.window, browser.document,
+  );
   return exports;
 }
 
@@ -183,6 +185,10 @@ for (const screen of ["staff", "MFA"]) {
     let status = "idle";
     let navigated = 0;
     let requests = 0;
+    let refreshes = 0;
+    let timer;
+    const effects = [];
+    const logoutRef = { current: false };
     const errorMessage = "Sign-out could not be completed. Your session may still be active. Please try again.";
     const signOut = createLogoutAction({
       requestServerLogout: async () => ++requests === 1 ? serverFailure() : serverSuccess(),
@@ -199,9 +205,32 @@ for (const screen of ["staff", "MFA"]) {
     };
     const component = screen === "staff"
       ? loadComponent("../../app/components/shared/LiveStaffShell.tsx", {
-        react: componentReact,
+        react: {
+          ...componentReact,
+          useRef: () => logoutRef,
+          useEffect: effect => effects.push(effect),
+        },
+        "next/navigation": { useRouter: () => ({ refresh: () => { refreshes++; } }) },
         "./BentoShell": { BentoShell: "test-bento-shell" },
+        "./LiveAcademicWorkspace": { LiveAcademicWorkspace: "test-live-academics" },
+        "./LiveExtendedWorkspace": { LiveExtendedWorkspace: "test-live-extended" },
+        "./LiveOperationsWorkspace": { LiveOperationsWorkspace: "test-live-operations" },
+        "./LiveTimetableWorkspace": { LiveTimetableWorkspace: "test-live-timetable" },
         "../../../lib/auth/useStaffLogout": logoutModule,
+        "../../../lib/supabase/client": { createSupabaseBrowserClient: () => assert.fail("Unexpected notification request") },
+      }, {
+        window: {
+          setInterval(callback, milliseconds) {
+            assert.equal(milliseconds, 15000);
+            timer = callback;
+            return 1;
+          },
+          clearInterval(id) {
+            assert.equal(id, 1);
+            timer = undefined;
+          },
+        },
+        document: { hidden: false },
       }).LiveStaffShell
       : loadComponent("../../app/mfa/mfa-client.tsx", {
         react: {
@@ -218,26 +247,62 @@ for (const screen of ["staff", "MFA"]) {
         "../../lib/supabase/client": {},
         "../../lib/auth/mfa-helpers": {},
       }).default;
-    const render = () => component({
-      staff: { fullName: "Dev Staff", schoolName: "Test School", schoolCode: "TEST", role: "school_admin", aal: "aal1" },
-    });
+    const render = () => {
+      effects.length = 0;
+      return component({
+        staff: { fullName: "Dev Staff", schoolName: "Test School", schoolCode: "TEST", role: screen === "staff" ? "teacher" : "school_admin", aal: "aal1" },
+        academics: { status: "ready", data: { year: null, classes: [], staff: [] } },
+        operations: { status: "ready", admissions: [], notices: [], attendance: {}, today: "2026-12-03" },
+        timetable: { status: "ready", periods: [] },
+      });
+    };
     const control = tree => screen === "staff" ? tree : findElement(tree, node => node.type === "button");
     const handler = node => node.props[screen === "staff" ? "onLogout" : "onClick"];
     const disabled = node => node.props[screen === "staff" ? "signingOut" : "disabled"];
     const returnToSignIn = tree => findElement(tree, node => node.type === "button" && node.props.children === "Return to Sign In");
 
-    const first = handler(control(render()))();
+    const initial = render();
+    let stopTimer;
+    let refreshWorkspace;
+    if (screen === "staff") {
+      assert.equal(initial.props.onResetDemo, undefined);
+      stopTimer = effects[0]();
+      timer();
+      refreshWorkspace = findElement(initial, node => node.type === "test-live-academics").props.onRefresh;
+      assert.equal(refreshes, 1);
+    }
+    const first = handler(control(initial))();
+    if (screen === "staff") {
+      timer();
+      refreshWorkspace();
+      assert.equal(refreshes, 1);
+      stopTimer();
+    }
     const pending = render();
     assert.equal(disabled(control(pending)), true);
     if (screen === "MFA") assert.equal(returnToSignIn(pending).props.disabled, true);
+    if (screen === "staff") {
+      assert.equal(effects[0](), undefined);
+      assert.equal(timer, undefined);
+    }
     await first;
     const failed = render();
     assert.equal(navigated, 0);
     assert.equal(findElement(failed, node => node.props.role === "alert").props.children, errorMessage);
     assert.equal(disabled(control(failed)), false);
+    if (screen === "staff") {
+      stopTimer = effects[0]();
+      timer();
+      assert.equal(refreshes, 2);
+      stopTimer();
+    }
     const retry = screen === "MFA" ? returnToSignIn(failed) : control(failed);
     assert.equal(disabled(retry), false);
     await handler(retry)();
     assert.equal(navigated, 1);
+    if (screen === "staff") {
+      refreshWorkspace();
+      assert.equal(refreshes, 2);
+    }
   });
 }

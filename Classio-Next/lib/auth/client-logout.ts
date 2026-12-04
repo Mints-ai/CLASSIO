@@ -33,10 +33,11 @@ export function createLogoutAction(actions: LogoutActions) {
 
     if (await confirmLogout(actions)) {
       actions.navigateToLogin();
-      return;
+      return true;
     }
 
     pending = false;
     actions.setStatus("failed");
+    return false;
   };
 }
