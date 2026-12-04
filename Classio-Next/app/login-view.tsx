@@ -355,6 +355,7 @@ export default function LoginView({
                   <span>{submitting ? "Signing in…" : isSupabaseMode&&isStudent?"Send secure sign-in link":`Sign in as ${ROLE_LABELS[role]}`}</span>
                   <ArrowRight className="h-4 w-4" />
                 </button>
+                {isSupabaseMode&&isStudent&&<a href="/family/invite" className="block text-center text-sm font-medium text-indigo-700 underline">Activate a new family invitation</a>}
               </form>
             )}
           </section>

@@ -2,9 +2,22 @@
 
 **Phase 3.3 accepted for the development milestone.** Post-fix logout, E10 demo enrolment API isolation, E11 core demo workflows, restored-mode staff smoke and fixture cleanup are complete on the foundation snapshot. The separate `f81acf0` integration evidence follows below. [Closeout checklist](phase33-closeout.md)
 
+## Phase 8 development acceptance for 48227c6
+
+The open merge combines `1a62701` and pinned Phase 8 commit `48227c6`. Acceptance is limited to the development checkpoint and the evidence below. [Phase 8 handover and release gates](phase8-communications.md#development-integration-acceptance)
+
+| Evidence | Confirmed result |
+| --- | --- |
+| Local automated validation | **33/33** offline tests passed (15 Phase 3, 13 Phase 3.3, five live-academics). TypeScript, Webpack production build, Git whitespace and merge-marker checks passed. Incoming migration contents were preserved. |
+| Hosted catalog · operator verified | All **41 checks returned MATCH**. All **26** expected function signatures and inspected security settings matched. All **seven** policies were present, with no unexpected policies identified in the inspected scope. The attachment guard was present and enabled. The `classio-learning` bucket was private, with a **25 MiB** limit and PDF, MP4 and WebM support. |
+| Staff browser · operator verified | Teacher AAL1 sign-in passed. Administrator MFA/AAL2 sign-in and workspace checks were manually confirmed. Teacher Messages and Learning &amp; Notices rendered. The 10-second message poll and 15-second workspace refresh returned HTTP 200. Dual logout failure showed the expected error and stayed on the workspace. Both polls recovered, and successful logout responses returned HTTP 200. |
+| Demo and live isolation · operator verified | Demo parent-to-teacher messaging passed. Zero Supabase requests appeared in the 13 captured demo requests. `PHASE8-ISOLATION-TEST` was absent from live teacher Messages, and live Learning &amp; Notices displayed no demo records. The synthetic message persisted on return to demo. The operator restored Supabase mode on `localhost:3000`. |
+
+Prolonged pending-logout polling suppression has automated coverage only. Final profile-menu controls, administrator same-origin Families isolation and supplementary route-denial checks were not independently captured. The hosted check covers catalog state, leaving function-body correctness and real-role authorization unverified. SQL suites 08 and 09 were not rerun for this integration. The hosted migration ledger still requires reconciliation.
+
 ## Combined integration acceptance for f81acf0
 
-The open merge on `feature/family-backend-integration` combines `a3fc334` and `f81acf0`. Acceptance covers the following evidence. It does not extend to newer Phase 8 changes.
+Merge commit `1a62701` combines `a3fc334` and `f81acf0`. The following evidence applies to that earlier checkpoint.
 
 | Evidence | Result and scope |
 | --- | --- |
@@ -19,7 +32,7 @@ Supplementary route restrictions, intermediate MFA challenge behavior and other 
 ### Known demo defects
 
 - Reset demo resets dashboard state while retaining `classio-shared-messages-v1`. The mount/event sync is append-only and dashboard snapshots retain copies, so messages can reappear. The exact trigger in the observed sidebar run was not captured.
-- The demo teacher inbox groups by pupil. Replies copy the latest parent message's teacher ID while using the hardcoded author Meera Joseph. This can put a Meera reply in Rohan's conversation. Both defects are confined to demo messaging in this checkpoint. Corrections are deferred until the Phase 8 changes are reviewed.
+- The demo teacher inbox groups by pupil. Replies copy the latest parent message's teacher ID while using the hardcoded author Meera Joseph. This can put a Meera reply in Rohan's conversation. Both demo defects remain open and are outside this integration's acceptance.
 
 ## Automated checks run for this handover
 

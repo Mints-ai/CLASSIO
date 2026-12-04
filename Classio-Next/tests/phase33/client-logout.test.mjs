@@ -180,6 +180,57 @@ function findElement(node, match) {
   return match(node) ? node : findElement(node.props.children, match);
 }
 
+test("teacher message polling pauses during sign-out and resumes when sign-out fails", () => {
+  const effects = [];
+  let polls = 0;
+  let tick;
+  const { LiveMessagesWorkspace } = loadComponent("../../app/components/shared/LiveMessagesWorkspace.tsx", {
+    react: { ...componentReact, useEffect: effect => effects.push(effect) },
+    "../../../lib/supabase/client": {
+      createSupabaseBrowserClient: () => ({
+        rpc: async name => {
+          assert.equal(name, "list_my_conversations");
+          polls++;
+          return { data: [], error: null };
+        },
+      }),
+    },
+  }, {
+    window: {
+      setInterval(callback, delay) {
+        assert.equal(delay, 10000);
+        tick = callback;
+        return 1;
+      },
+      clearInterval(id) {
+        assert.equal(id, 1);
+        tick = undefined;
+      },
+    },
+    document: { hidden: false },
+  });
+  const startPollingEffect = pollingPaused => {
+    effects.length = 0;
+    LiveMessagesWorkspace({ pollingPaused });
+    return effects[1]();
+  };
+
+  const stopPolling = startPollingEffect(false);
+  assert.equal(polls, 1);
+  const queuedTick = tick;
+  queuedTick();
+  assert.equal(polls, 2);
+  stopPolling();
+  assert.equal(startPollingEffect(true), undefined);
+  assert.equal(tick, undefined);
+  queuedTick();
+  assert.equal(polls, 2);
+
+  const stopRecoveredPolling = startPollingEffect(false);
+  assert.equal(polls, 3);
+  stopRecoveredPolling();
+});
+
 for (const screen of ["staff", "MFA"]) {
   test(`${screen} renders the shared logout failure, disables pending action and can retry`, async () => {
     let status = "idle";
@@ -214,6 +265,9 @@ for (const screen of ["staff", "MFA"]) {
         "./BentoShell": { BentoShell: "test-bento-shell" },
         "./LiveAcademicWorkspace": { LiveAcademicWorkspace: "test-live-academics" },
         "./LiveExtendedWorkspace": { LiveExtendedWorkspace: "test-live-extended" },
+        "./LiveFamilyManagement": { LiveFamilyManagement: "test-live-families" },
+        "./LiveLearningWorkspace": { LiveLearningWorkspace: "test-live-learning" },
+        "./LiveMessagesWorkspace": { LiveMessagesWorkspace: "test-live-messages" },
         "./LiveOperationsWorkspace": { LiveOperationsWorkspace: "test-live-operations" },
         "./LiveTimetableWorkspace": { LiveTimetableWorkspace: "test-live-timetable" },
         "../../../lib/auth/useStaffLogout": logoutModule,

@@ -1,6 +1,6 @@
 # CLASSIO Phase 3 foundation handover
 
-**Integration checkpoint from 4 December 2026.** The `f81acf0` integration with foundation commit `a3fc334` is accepted for development at the recorded scope. The merge is open for final review. Full operational role validation and the newer Phase 8 changes are separate checkpoints. [Closeout checklist](phase33-closeout.md)
+**Integration checkpoint from 4 December 2026.** The pinned Phase 8 integration of `48227c6` into `1a62701` is accepted for the development milestone. The merge is open for review. Full operational authorization, Storage validation and production release remain separate. [Phase 8 handover](phase8-communications.md#development-integration-acceptance)
 
 **`classio-dev` is the owner's personal Supabase development and testing project.** It holds synthetic fixtures for controlled validation. Production project ownership, configuration, data, permissions and deployment will be established separately.
 
@@ -14,6 +14,7 @@
 | Mobile integration and remaining development | [Mobile contract and roadmap](mobile-roadmap.md) |
 | Security evidence, review findings and pending cases | [Validation checkpoint](validation.md) |
 | Phase 3.3 smoke test, fixture cleanup and team handoff | [Closeout checklist](phase33-closeout.md) |
+| Phase 8 implemented workflows, verified scope and release requirements | [Phase 8 handover](phase8-communications.md) |
 | Team ownership, migration review and staging | [Team workflow](team-workflow.md) |
 
 ## Foundation and team integration
@@ -21,7 +22,7 @@
 - Next.js App Router, React and TypeScript live under [Classio-Next](../../Classio-Next). Staff sign in through Supabase using individual accounts. The server resolves the school, active profile, active staff row and role. School administrators need verified MFA at AAL2. Teachers use the authorized teacher route at AAL1.
 - `demo` mode preserves the existing school management, teacher and pupil workspaces and their browser-local workflows. The local dashboards cover classes and staff, pupils, timetable, attendance, approvals, lesson recaps, notices, messaging, observations, reports, fees and transport.
 - `supabase` mode serves a verified staff shell with school, staff role and assurance level. Demo state and file endpoints are blocked in Supabase mode at both the proxy and route layers.
-- The team snapshot adds current-year school and roster views, admissions and enrolment notifications, attendance, timetable, manual fees, transport and assessments. Existing verified families can use an email sign-in link and read their linked children's records. Family account provisioning, invitation issuance and redemption UI, and secure live messaging remain pending. Browser-local demo messaging is separate. [Live validation checklist](phase33-closeout.md#combined-live-validation)
+- The team snapshot adds current-year staff and roster views, admissions and enrolment notifications, attendance, timetable, manual fees, transport and assessments. Phase 8 adds invitation issuance and activation, live parent–teacher messaging, learning and notices approval, and private attachments. Workspace rendering and targeted isolation were verified where recorded. The full hosted family, messaging, learning and Storage workflows still need real-role validation. Browser-local demo messaging remains separate. [Phase 8 validation](validation.md#phase-8-development-acceptance-for-48227c6)
 - The shared database foundation covers tenancy, staff and assignments, academic history, family links, invitations and device metadata. Optional prototype PostgreSQL under `Classio-Next/database` uses its own schema and serves development demo endpoints only.
 
 ## Demo reference and live UI parity

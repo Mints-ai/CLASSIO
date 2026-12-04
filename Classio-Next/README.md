@@ -77,7 +77,7 @@ The hosted Classio app requires a server-capable Next.js deployment for
 Supabase mode; use the standard Next.js build rather than the static
 demo export. SQL migration changes are not required for these read views.
 
-## Live Supabase mode (phases 5–7)
+## Live Supabase mode (phases 5–8)
 
 Set these environment variable names in your local or approved hosting environment:
 
@@ -92,14 +92,19 @@ school admin retains MFA; teachers and verified families use RLS-scoped reads.
 School administrators manage admissions, timetables, fees, routes and reports;
 teachers receive enrollment notices and record attendance, boarding and scores.
 Verified parents with existing accounts see only their linked current child's
-timetable, attendance, fee balance, transport and results. Configure the Supabase
+timetable, attendance, fee balance, transport and results. Live mode also includes
+verified family invitations, private parent–teacher messages, approved homework,
+learning materials, notices, activities, events and private PDF/video storage.
+Configure the Supabase
 Auth redirect allowlist for the approved server origin's /auth/callback route.
 The demonstration mode remains separate and is never substituted for failed live
 queries.
 
-The three operational migrations were applied manually to classio-dev. See
+The five operational and communications migrations were applied manually to
+classio-dev. See
 the [phase 5 checkpoint](../docs/handover/phase5-integration.md),
 [phase 6 timetable](../docs/handover/phase6-timetable.md), and
-[phase 7 operations](../docs/handover/phase7-operations.md). Do not re-run
+[phase 7 operations](../docs/handover/phase7-operations.md), and
+[phase 8 communications](../docs/handover/phase8-communications.md). Do not re-run
 already-applied migrations; reconcile the migration history first. A standard
 Next.js deployment is required, not the static hosted demo build.
