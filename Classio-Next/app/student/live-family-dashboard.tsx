@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useState} from "react";
-import {useRouter} from "next/navigation";
+import {useStaffLogout} from "../../lib/auth/useStaffLogout";
 import {createSupabaseBrowserClient} from "../../lib/supabase/client";
 import type {FamilyChild,TimetablePeriod,AttendanceStatus,FamilyFee,FamilyTransport,FamilyAssessment} from "../../lib/types/database";
 import {LiveMessagesWorkspace} from "../components/shared/LiveMessagesWorkspace";
@@ -12,7 +12,8 @@ type Tab="timetable"|"attendance"|"fees"|"transport"|"progress"|"messages"|"lear
 type RecordSet={tab:"timetable";rows:TimetablePeriod[]}|{tab:"attendance";rows:{attendance_date:string;status:AttendanceStatus}[]}|{tab:"fees";rows:FamilyFee[]}|{tab:"transport";rows:FamilyTransport[]}|{tab:"progress";rows:FamilyAssessment[]};
 type Load={key:string;data?:RecordSet;error?:boolean};
 export default function LiveFamilyDashboard({children:childrenList}:{children:FamilyChild[]}){
- const router=useRouter(),[selected,setSelected]=useState(childrenList[0]?.enrollment_id??""),[tab,setTab]=useState<Tab>("timetable"),[load,setLoad]=useState<Load>({key:""}),[epoch,setEpoch]=useState(0);
+ const [selected,setSelected]=useState(childrenList[0]?.enrollment_id??""),[tab,setTab]=useState<Tab>("timetable"),[load,setLoad]=useState<Load>({key:""}),[epoch,setEpoch]=useState(0);
+ const {signOut,signingOut,logoutError}=useStaffLogout();
  const child=childrenList.find(c=>c.enrollment_id===selected);
  const key=selected+":"+tab+":"+epoch;
  useEffect(()=>{let ignore=false;if(!child||tab==="messages"||tab==="learning")return;const db=createSupabaseBrowserClient();void(async()=>{try{
@@ -24,9 +25,9 @@ export default function LiveFamilyDashboard({children:childrenList}:{children:Fa
  else {const r=await db.rpc("get_my_child_progress",{p_enrollment_id:child.enrollment_id});if(r.error)throw Error();result={tab,rows:r.data??[]};}
  if(!ignore)setLoad({key,data:result});
  }catch{if(!ignore)setLoad({key,error:true});}})();return()=>{ignore=true;};},[child,tab,key]);
- const logout=async()=>{await createSupabaseBrowserClient().auth.signOut();router.replace("/login");router.refresh();};
  const record=load.key===key?load.data:undefined;
- return <main className="min-h-screen bg-[#F5F6FA] p-4 text-slate-900 sm:p-8"><div className="mx-auto max-w-4xl space-y-4"><header className="flex items-center justify-between rounded-3xl bg-white p-5 shadow-sm"><div><p className="text-sm text-emerald-700">Classio · Live family portal</p><h1 className="text-2xl font-semibold">My children</h1></div><button className="rounded-full border px-4 py-2 text-sm" onClick={()=>void logout()}>Sign out</button></header>
+ return <main className="min-h-screen bg-[#F5F6FA] p-4 text-slate-900 sm:p-8"><div className="mx-auto max-w-4xl space-y-4"><header className="flex items-center justify-between rounded-3xl bg-white p-5 shadow-sm"><div><p className="text-sm text-emerald-700">Classio · Live family portal</p><h1 className="text-2xl font-semibold">My children</h1></div><button type="button" disabled={signingOut} className="rounded-full border px-4 py-2 text-sm disabled:opacity-50" onClick={()=>void signOut()}>{signingOut?"Signing out…":"Sign out"}</button></header>
+ {logoutError&&<p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">{logoutError}</p>}
  {!child?<section className="rounded-3xl bg-white p-6">No current verified child enrollment is linked to your family. Contact your school.</section>:<>
  <section className="rounded-3xl bg-white p-5"><label className="block text-sm">Choose child<select value={selected} onChange={e=>setSelected(e.target.value)} className="mt-1 block w-full rounded-xl border p-3">{childrenList.map(c=><option key={c.enrollment_id} value={c.enrollment_id}>{c.pupil_name} · {c.class_name}</option>)}</select></label><p className="mt-3 text-sm text-slate-500">Roll number {child.roll_number}</p></section>
  <nav className="flex flex-wrap gap-2 rounded-3xl bg-white p-3">{(["timetable","attendance","fees","transport","progress","messages","learning"] as const).map(k=><button key={k} onClick={()=>setTab(k)} className={"rounded-full px-4 py-2 capitalize "+(tab===k?"bg-indigo-700 text-white":"bg-slate-100")}>{k}</button>)}</nav>

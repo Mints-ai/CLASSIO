@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { createSupabaseBrowserClient } from "../supabase/client";
 import { createLogoutAction, type LogoutStatus } from "./client-logout";
 
-export function useStaffLogout() {
+export function useStaffLogout(options?: { onSuccess?: () => void }) {
+  const onSuccessRef = useRef(options?.onSuccess);
+  onSuccessRef.current = options?.onSuccess;
   const [status, setStatus] = useState<LogoutStatus>("idle");
   const [signOut] = useState(() => createLogoutAction({
     requestServerLogout: () => fetch("/api/auth/logout", {
@@ -15,7 +17,14 @@ export function useStaffLogout() {
     }),
     signOutInBrowser: () => createSupabaseBrowserClient().auth.signOut(),
     // A fresh document starts from the updated Auth cookies and drops the old client.
-    navigateToLogin: () => window.location.replace("/login"),
+    navigateToLogin: () => {
+      if (onSuccessRef.current) {
+        onSuccessRef.current();
+      } else {
+        window.location.replace("/login");
+      }
+    },
+    resetOnSuccess: Boolean(options?.onSuccess),
     setStatus,
   }));
 
