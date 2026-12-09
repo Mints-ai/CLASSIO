@@ -20,7 +20,7 @@ import {
 import { SharedModalBackdrop, BentoShell, type NavTabItem, type RailNavItem } from "./BentoShell";
 import type { AuthenticatedStaffContext } from "../../../lib/auth/server-auth";
 import { useStaffLogout } from "../../../lib/auth/useStaffLogout";
-import type { AcademicResult } from "../../../lib/academics/live-academics";
+import type { AcademicResult, AdminAcademicManagementResult } from "../../../lib/academics/live-academics";
 import type { LiveEnrollmentNotice, LiveOperations } from "../../../lib/academics/live-operations";
 import {LiveMessagesWorkspace} from "./LiveMessagesWorkspace";
 import {LiveLearningWorkspace} from "./LiveLearningWorkspace";
@@ -36,7 +36,7 @@ import { createSupabaseBrowserClient } from "../../../lib/supabase/client";
 
 type LiveTab = "overview" | "classes" | "people" | "admissions" | "operations" | "timetable" | "fees" | "transport" | "reports" | "messages" | "learning" | "families";
 
-export function LiveStaffShell({ staff, academics, operations, timetable }: { staff: AuthenticatedStaffContext; academics: AcademicResult; operations: LiveOperations; timetable: TimetableResult }) {
+export function LiveStaffShell({ staff, academics, operations, timetable, adminManagement }: { staff: AuthenticatedStaffContext; academics: AcademicResult; operations: LiveOperations; timetable: TimetableResult; adminManagement?: AdminAcademicManagementResult }) {
   const router = useRouter();
   const { signOut, signingOut, logoutError } = useStaffLogout();
   const logoutInProgress = useRef(false);
@@ -198,7 +198,7 @@ export function LiveStaffShell({ staff, academics, operations, timetable }: { st
         ) : activeView === "learning" ? (
           <LiveLearningWorkspace schoolId={staff.schoolId} staffId={staff.staffId} isAdmin={isAdmin} academics={academics} />
         ) : activeView === "fees" || activeView === "transport" || activeView === "reports" ? (
-          <LiveExtendedWorkspace key={activeView} view={activeView} academics={academics} schoolId={staff.schoolId} isAdmin={isAdmin} />
+          <LiveExtendedWorkspace key={activeView} view={activeView} academics={academics} schoolId={staff.schoolId} isAdmin={isAdmin} adminManagement={adminManagement} />
         ) : activeView === "timetable" ? (
           isAdmin ? (
             <LiveTimetableWorkspace result={timetable} academics={academics} schoolId={staff.schoolId} staffId={staff.staffId} isAdmin onRefresh={refreshWorkspace} />
@@ -225,7 +225,7 @@ export function LiveStaffShell({ staff, academics, operations, timetable }: { st
         ) : activeView === "admissions" || activeView === "operations" ? (
           <LiveOperationsWorkspace view={activeView} result={operations} academics={academics} schoolId={staff.schoolId} isAdmin={isAdmin} onRefresh={refreshWorkspace} />
         ) : (
-          <LiveAcademicWorkspace result={academics} view={activeView === "messages" || activeView === "families" ? "overview" : activeView} isAdmin={isAdmin} onRefresh={refreshWorkspace} />
+          <LiveAcademicWorkspace result={academics} view={activeView === "messages" || activeView === "families" ? "overview" : activeView} isAdmin={isAdmin} onRefresh={refreshWorkspace} staffId={staff.staffId} adminManagement={adminManagement} />
         )}
         {!isAdmin&&activeView==="overview"&&notices.length>0&&<section className="rounded-[24px] border border-white/90 bg-white p-5 dark:border-white/10 dark:bg-[#181A2A]"><h2 className="font-semibold">Enrolment notifications</h2>{notices.slice(0,20).map(n=><button key={n.id} onClick={()=>void openNotice(n)} className="mt-2 flex w-full justify-between gap-3 rounded-xl bg-slate-50 p-3 text-left text-sm dark:bg-white/5"><span>{n.pupilName} · {n.className}</span><span>{n.readAt?"Read":"New"}</span></button>)}</section>}
         {selectedNotice&&<SharedModalBackdrop title="New pupil enrolled" subtitle={selectedNotice.className} onClose={()=>setSelectedNoticeId(null)}>

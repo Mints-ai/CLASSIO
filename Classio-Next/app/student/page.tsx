@@ -27,7 +27,7 @@ export default async function StudentPage() {
   }
   if (auth.status === "denied" && auth.reason==="family_unavailable") {
     const family=await resolveLiveFamily();
-    if(family.status==="ready")return <LiveFamilyDashboard children={family.children}/>;
+    if(family.status==="ready")return <LiveFamilyDashboard children={family.children} history={family.history}/>;
     if(family.status==="unavailable"||family.status==="migration_required")return <ServiceUnavailableView retryHref="/student"/>;
     redirect("/login?error=family_unavailable");
   }

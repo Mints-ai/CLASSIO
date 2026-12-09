@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { getAuthMode } from "../../lib/supabase/config";
 import { loadLiveTimetable } from "../../lib/academics/live-timetable";
 import { loadLiveOperations } from "../../lib/academics/live-operations";
-import { loadLiveAcademics } from "../../lib/academics/live-academics";
+import { loadLiveAcademics, loadAdminAcademicManagement } from "../../lib/academics/live-academics";
 import { resolveAuthenticatedStaff } from "../../lib/auth/server-auth";
 import ManagementClient from "./management-client";
 import { ServiceUnavailableView } from "../components/shared/ServiceUnavailableView";
@@ -40,6 +40,10 @@ export default async function ManagementPage() {
   }
 
   const academics = await loadLiveAcademics(auth.staff);
-  const [operations,timetable] = await Promise.all([loadLiveOperations(auth.staff,academics),loadLiveTimetable(auth.staff.schoolId,academics.status==="ready"?academics.data.year?.id??null:null)]);
-  return <ManagementClient authMode="supabase" staff={auth.staff} academics={academics} operations={operations} timetable={timetable} />;
+  const [operations, timetable, adminManagement] = await Promise.all([
+    loadLiveOperations(auth.staff, academics),
+    loadLiveTimetable(auth.staff.schoolId, academics.status === "ready" ? academics.data.year?.id ?? null : null),
+    loadAdminAcademicManagement(auth.staff),
+  ]);
+  return <ManagementClient authMode="supabase" staff={auth.staff} academics={academics} operations={operations} timetable={timetable} adminManagement={adminManagement} />;
 }

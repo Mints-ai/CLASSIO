@@ -3,7 +3,7 @@ import type { AuthenticatedStaffContext } from "../auth/server-auth";
 import type { AcademicResult } from "./live-academics";
 import type { AdmissionStatus, AttendanceStatus } from "../types/database";
 import { schoolAttendanceDate } from "./attendance-date";
-export type AdmissionRow = {id:string; class_id:string; application_reference:string; pupil_name:string; guardian_name:string; guardian_contact:string; received_on:string; status:AdmissionStatus};
+export type AdmissionRow = {id:string; class_id:string; application_reference:string; pupil_name:string; guardian_name:string; guardian_contact:string; received_on:string; status:AdmissionStatus; updated_at:string};
 export type LiveEnrollmentNotice = {id:string; pupilName:string; className:string; rollNumber:string; createdAt:string; readAt:string|null};
 export type LiveOperations = {status:"ready"; admissions:AdmissionRow[]; notices:LiveEnrollmentNotice[]; attendance:Record<string,AttendanceStatus>; today:string} | {status:"migration_required"|"unavailable"};
 type Client=Awaited<ReturnType<typeof createSupabaseServerClient>>;
@@ -23,7 +23,7 @@ export async function loadLiveOperations(staff:AuthenticatedStaffContext,academi
  try{
   const db=override??await createSupabaseServerClient(),today=schoolAttendanceDate(),school=staff.schoolId;
   const admissions=staff.role==="school_admin"&&academics.data.year
-   ?await readAll<AdmissionRow>((f,t)=>db.from("admission_applications").select("id,class_id,application_reference,pupil_name,guardian_name,guardian_contact,received_on,status")
+   ?await readAll<AdmissionRow>((f,t)=>db.from("admission_applications").select("id,class_id,application_reference,pupil_name,guardian_name,guardian_contact,received_on,status,updated_at")
       .eq("school_id",school).eq("academic_year_id",academics.data.year!.id).order("id").range(f,t)):[];
   const pupils=new Map(academics.data.classes.flatMap(c=>c.pupils.map(p=>[p.enrollmentId,{p,c}] as const)));
   const raw=staff.role==="teacher"?await readAll((f,t)=>db.from("enrollment_notifications").select("id,enrollment_id,created_at,read_at")

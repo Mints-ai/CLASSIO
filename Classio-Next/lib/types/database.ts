@@ -36,8 +36,49 @@ export type SchoolFamilyLink={family_id:string;family_name:string;family_status:
 export type FamilyChild={student_id:string;enrollment_id:string;school_id:string;academic_year_id:string;class_id:string;class_name:string;pupil_name:string;roll_number:string};
 export type TimetablePeriod = {id:string;school_id:string;academic_year_id:string;class_id:string;teacher_id:string;day_of_week:number;start_minute:number;end_minute:number;subject:string;title:string;room:string;description:string;updated_at:string};
 export type AttendanceStatus = "present" | "absent" | "not_marked";
+export type EnrollmentStatus = "active" | "transferred" | "promoted" | "completed" | "withdrawn";
 export type FamilyStatus = "pending" | "active" | "suspended" | "archived";
 export type FamilyStudentLinkStatus = "pending" | "verified" | "revoked";
+export type EnrollmentTransition = {
+  id: string;
+  transition_type: "transfer" | "promotion" | "completion";
+  student_id: string;
+  from_enrollment_id: string;
+  to_enrollment_id: string | null;
+  from_academic_year_id: string;
+  to_academic_year_id: string | null;
+  from_class_id: string;
+  to_class_id: string | null;
+  effective_date: string;
+  new_roll_number: string;
+  reason: string;
+  created_at: string;
+};
+export type FamilyEnrollmentHistory = {
+  enrollment_id: string;
+  student_id: string;
+  school_id: string;
+  academic_year_id: string;
+  academic_year_name: string;
+  is_current_year: boolean;
+  class_id: string;
+  class_name: string;
+  roll_number: string;
+  status: EnrollmentStatus;
+  enrolled_at: string;
+  ended_at: string | null;
+  pupil_name: string;
+};
+export type StaffProvisionResult = {
+  staff_id: string;
+  user_id: string | null;
+  staff_role: StaffRole;
+  full_name: string;
+  email: string;
+  title: string;
+  is_active: boolean;
+  linked: boolean;
+};
 
 // Phase 4 reads these existing migration-owned tables. Write contracts remain
 // deliberately unexposed until the relevant operations are reviewed.
@@ -154,8 +195,11 @@ export interface Database {
       }>;
       student_enrollments: ReadTable<{
         id: string; school_id: string; student_id: string; academic_year_id: string;
-        class_id: string; roll_number: string; status: "active" | "promoted" | "completed" | "withdrawn";
+        class_id: string; roll_number: string; status: EnrollmentStatus;
         enrolled_at: string; ended_at: string | null; created_at: string; updated_at: string;
+      }>;
+      enrollment_transitions: ReadTable<EnrollmentTransition & {
+        school_id: string; request_id: string; performed_by: string;
       }>;
       admission_applications: {
         Row: {
@@ -199,6 +243,7 @@ export interface Database {
       list_my_conversations:{Args:Record<string,never>;Returns:Conversation[]};
       send_family_teacher_message:{Args:{p_school_id:string;p_thread_id:string;p_body:string;p_request_id:string};Returns:string};
       save_learning_post:{Args:{p_school_id:string;p_year_id:string;p_class_id:string|null;p_kind:LearningKind;p_title:string;p_body:string;p_due_date:string|null;p_location:string;p_id?:string;p_expected_updated_at?:string};Returns:string};
+      save_learning_post_idempotent:{Args:{p_school_id:string;p_year_id:string;p_class_id:string|null;p_kind:LearningKind;p_title:string;p_body:string;p_due_date:string|null;p_location:string;p_request_id:string;p_id?:string;p_expected_updated_at?:string};Returns:string};
       transition_learning_post:{Args:{p_school_id:string;p_post_id:string;p_status:LearningStatus;p_note:string;p_expected_updated_at:string};Returns:boolean};
       get_my_child_learning_posts:{Args:{p_enrollment_id:string};Returns:FamilyLearningPost[]};
       set_family_learning_response:{Args:{p_post_id:string;p_enrollment_id:string;p_response:string};Returns:boolean};
@@ -207,6 +252,7 @@ export interface Database {
       cancel_learning_attachment:{Args:{p_attachment_id:string};Returns:boolean};
       get_learning_attachments:{Args:{p_school_id:string;p_post_id:string};Returns:LearningAttachment[]};
       create_fee_charge:{Args:{p_school_id:string;p_enrollment_id:string;p_label:string;p_due_date:string;p_amount_paise:number};Returns:string};
+      create_fee_charge_idempotent:{Args:{p_school_id:string;p_enrollment_id:string;p_label:string;p_due_date:string;p_amount_paise:number;p_request_id:string};Returns:string};
       record_fee_payment:{Args:{p_school_id:string;p_charge_id:string;p_amount_paise:number;p_paid_on:string;p_method:string;p_reference:string;p_request_id:string};Returns:string};
       save_transport_route:{Args:{p_school_id:string;p_name:string;p_vehicle:string;p_driver_name:string;p_driver_phone:string;p_trip_status:string;p_notice:string;p_id?:string;p_expected_updated_at?:string};Returns:string};
       assign_transport:{Args:{p_school_id:string;p_enrollment_id:string;p_route_id:string;p_stop_name:string;p_pickup_time:string|null;p_dropoff_time:string|null};Returns:boolean};
@@ -218,6 +264,17 @@ export interface Database {
       save_timetable_period: {Args:{p_school_id:string;p_year_id:string;p_class_id:string;p_teacher_id:string;p_day:number;p_start:number;p_end:number;p_subject:string;p_title:string;p_room:string;p_description:string;p_id?:string;p_expected_updated_at?:string};Returns:string};
       remove_timetable_period: {Args:{p_school_id:string;p_id:string;p_expected_updated_at:string};Returns:boolean};
       get_my_family_children:{Args:Record<string,never>;Returns:FamilyChild[]};
+      get_my_family_enrollment_history:{Args:Record<string,never>;Returns:FamilyEnrollmentHistory[]};
+      admin_provision_staff:{Args:{p_school_id:string;p_email:string;p_full_name:string;p_staff_role:StaffRole;p_title?:string;p_user_id?:string|null};Returns:StaffProvisionResult[]};
+      admin_set_staff_active:{Args:{p_school_id:string;p_staff_id:string;p_is_active:boolean};Returns:boolean};
+      admin_assign_teacher_class:{Args:{p_school_id:string;p_academic_year_id:string;p_class_id:string;p_staff_id:string;p_is_primary?:boolean};Returns:string};
+      admin_remove_teacher_class:{Args:{p_school_id:string;p_academic_year_id:string;p_class_id:string;p_staff_id:string};Returns:boolean};
+      admin_create_academic_year:{Args:{p_school_id:string;p_name:string;p_start_date:string;p_end_date:string;p_make_current?:boolean};Returns:string};
+      admin_set_current_academic_year:{Args:{p_school_id:string;p_academic_year_id:string};Returns:boolean};
+      admin_create_class:{Args:{p_school_id:string;p_academic_year_id:string;p_grade_code:string;p_name:string;p_subject_focus?:string};Returns:string};
+      admin_transfer_enrollment:{Args:{p_school_id:string;p_from_enrollment_id:string;p_to_class_id:string;p_new_roll_number:string;p_effective_date:string;p_request_id:string;p_reason?:string;p_carry_transport?:boolean};Returns:string};
+      admin_promote_enrollment:{Args:{p_school_id:string;p_from_enrollment_id:string;p_to_academic_year_id:string;p_to_class_id:string;p_new_roll_number:string;p_effective_date:string;p_request_id:string;p_reason?:string};Returns:string};
+      admin_complete_enrollment:{Args:{p_school_id:string;p_from_enrollment_id:string;p_effective_date:string;p_mark_graduated?:boolean;p_request_id?:string;p_reason?:string};Returns:boolean};
       get_my_child_attendance:{Args:{p_enrollment_id:string};Returns:{attendance_date:string;status:AttendanceStatus}[]};
       current_active_family_id:{Args:Record<string,never>;Returns:string|null};
       confirm_admission: {Args:{p_school_id:string;p_application_id:string;p_admission_code:string;p_roll_number:string};Returns:string};

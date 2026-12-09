@@ -11,8 +11,8 @@ const panel="rounded-[24px] border border-white/90 bg-white p-5 shadow-sm dark:b
 const field="mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-white/15 dark:bg-[#171725]";
 const btn="rounded-full bg-indigo-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-50";
 const labels:Record<AdmissionStatus,string>={new:"New",under_review:"Under review",offered:"Offered",waitlisted:"Waitlisted",not_admitted:"Not admitted",withdrawn:"Withdrawn",enrolled:"Enrolled"};
-type Draft={id?:string;class_id:string;application_reference:string;pupil_name:string;guardian_name:string;guardian_contact:string;received_on:string;status:Exclude<AdmissionStatus,"enrolled">};
-function dbError(code?:string){return code==="23505"?"That admission reference, admission code or roll number is already in use.":code==="42501"?"You no longer have permission for this action.":"The database did not save the change. Refresh and try again.";}
+type Draft={id?:string;updated_at?:string;class_id:string;application_reference:string;pupil_name:string;guardian_name:string;guardian_contact:string;received_on:string;status:Exclude<AdmissionStatus,"enrolled">};
+function dbError(code?:string){return code==="23505"?"That admission reference, admission code or roll number is already in use.":code==="42501"?"You no longer have permission for this action.":code==="40001"?"Record changed. Refresh and try again.":"The database did not save the change. Refresh and try again.";}
 
 export function LiveOperationsWorkspace({view,result,academics,schoolId,isAdmin,onRefresh}:{
   view:"admissions"|"operations";result:LiveOperations;academics:AcademicResult;schoolId:string;isAdmin:boolean;onRefresh:()=>void;
@@ -52,8 +52,15 @@ export function LiveOperationsWorkspace({view,result,academics,schoolId,isAdmin,
     const d=draft;
     const fields={class_id:d.class_id,pupil_name:d.pupil_name.trim(),guardian_name:d.guardian_name.trim(),guardian_contact:d.guardian_contact.trim(),received_on:d.received_on,status:d.status};
     if(!fields.pupil_name||!fields.guardian_name||!d.application_reference.trim()){setError("Complete the required fields.");return;}
-    const ok=await update(()=>d.id?createSupabaseBrowserClient().from("admission_applications").update({...fields,updated_at:new Date().toISOString()}).eq("school_id",schoolId).eq("id",d.id).select("id").single()
-      :createSupabaseBrowserClient().from("admission_applications").insert({...fields,school_id:schoolId,academic_year_id:year.id,application_reference:d.application_reference.trim()}).select("id").single(),"Application saved to Supabase.");
+    const ok=await update(async()=>{
+      const db=createSupabaseBrowserClient();
+      if(d.id){
+        const res=await db.from("admission_applications").update({...fields,updated_at:new Date().toISOString()}).eq("school_id",schoolId).eq("id",d.id).eq("updated_at",d.updated_at??"").select("id").maybeSingle();
+        if(!res.error&&!res.data)return {error:{code:"40001"},data:null};
+        return res;
+      }
+      return db.from("admission_applications").insert({...fields,school_id:schoolId,academic_year_id:year.id,application_reference:d.application_reference.trim()}).select("id").single();
+    },"Application saved to Supabase.");
     if(ok)setDraft(null);
   }
   async function enrol(e:FormEvent<HTMLFormElement>){

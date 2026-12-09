@@ -7,7 +7,7 @@ import type { ClassioAuthMode } from "../../lib/supabase/config";
 import ManagementDashboard from "../components/management-dashboard/ManagementDashboard";
 import type { TimetableResult } from "../../lib/academics/live-timetable";
 import type { LiveOperations } from "../../lib/academics/live-operations";
-import type { AcademicResult } from "../../lib/academics/live-academics";
+import type { AcademicResult, AdminAcademicManagementResult } from "../../lib/academics/live-academics";
 import { LiveStaffShell } from "../components/shared/LiveStaffShell";
 
 export default function ManagementClient({
@@ -16,17 +16,27 @@ export default function ManagementClient({
   academics,
   operations,
   timetable,
+  adminManagement,
 }: {
   authMode: ClassioAuthMode;
   staff?: AuthenticatedStaffContext;
   academics?: AcademicResult;
   operations?: LiveOperations;
   timetable?: TimetableResult;
+  adminManagement?: AdminAcademicManagementResult;
 }) {
   const router = useRouter();
 
   if (authMode === "supabase" && staff) {
-    return <LiveStaffShell staff={staff} academics={academics ?? {status:"unavailable"}} operations={operations ?? {status:"unavailable"}} timetable={timetable ?? {status:"unavailable"}} />;
+    return (
+      <LiveStaffShell
+        staff={staff}
+        academics={academics ?? { status: "unavailable" }}
+        operations={operations ?? { status: "unavailable" }}
+        timetable={timetable ?? { status: "unavailable" }}
+        adminManagement={adminManagement}
+      />
+    );
   }
 
   return (
