@@ -1,5 +1,6 @@
 -- Isolated synthetic database only; never run on shared classio-dev.
 begin;
+do $$ begin if to_regclass('public.deployment_settings') is not null then update public.deployment_settings set bool_value = false where key = 'staff_only_pilot'; end if; end $$;
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"10000000-0000-0000-0000-000000000004","role":"authenticated","aal":"aal1"}';
 do $$

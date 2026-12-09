@@ -171,6 +171,11 @@ function LearningFiles({ schoolId, postId, editable }: { schoolId: string; postI
   );
 }
 
+type EditingModal =
+  | { mode: "new" }
+  | { mode: "edit"; post: LearningPost }
+  | { mode: "replace"; target: LearningPost };
+
 export function LiveLearningWorkspace({
   schoolId,
   staffId,
@@ -185,12 +190,11 @@ export function LiveLearningWorkspace({
   const [posts, setPosts] = useState<LearningPost[]>([]);
   const [revisions, setRevisions] = useState<LearningPostRevision[]>([]);
   const [reviews, setReviews] = useState<LearningPostReview[]>([]);
-  const [responses, setResponses] = useState<{ post_id: string; response: string }[]>([]);
   const [opened, setOpened] = useState("");
   const [historyOpen, setHistoryOpen] = useState("");
   const [classFilter, setClassFilter] = useState("all");
   const [kindFilter, setKindFilter] = useState("all");
-  const [editing, setEditing] = useState<LearningPost | "new" | null>(null);
+  const [editing, setEditing] = useState<EditingModal | null>(null);
   const [draftRequestId, setDraftRequestId] = useState("");
   const [review, setReview] = useState<{ post: LearningPost; status: LearningStatus } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -205,7 +209,6 @@ export function LiveLearningWorkspace({
     setPosts([]);
     setRevisions([]);
     setReviews([]);
-    setResponses([]);
     if (!year) return;
     void fetch("/api/v1/recaps")
       .then(async (res) => {
@@ -214,7 +217,6 @@ export function LiveLearningWorkspace({
           posts?: LearningPost[];
           revisions?: LearningPostRevision[];
           reviews?: LearningPostReview[];
-          responses?: { post_id: string; response: string }[];
         };
       })
       .then((data) => {
@@ -222,7 +224,6 @@ export function LiveLearningWorkspace({
         setPosts(data.posts ?? []);
         setRevisions(data.revisions ?? []);
         setReviews(data.reviews ?? []);
-        setResponses(data.responses ?? []);
       })
       .catch(() => {
         if (!ignore) setError("Learning records unavailable.");
@@ -270,22 +271,26 @@ export function LiveLearningWorkspace({
     if (!editing) return;
     const f = new FormData(e.currentTarget);
     const v = (k: string) => String(f.get(k) ?? "");
-    const old = editing === "new" ? undefined : editing;
+    const old = editing.mode === "edit" ? editing.post : undefined;
+    const target = editing.mode === "replace" ? editing.target : undefined;
     const ok = await postRecapApi(
       {
         action: "save_draft",
         schoolId,
         yearId: year.id,
-        classId: old ? old.class_id : v("class") || null,
-        kind: old ? old.kind : (v("kind") as LearningKind),
+        classId: old ? old.class_id : target ? target.class_id : v("class") || null,
+        kind: old ? old.kind : target ? target.kind : (v("kind") as LearningKind),
         title: v("title"),
         body: v("body"),
         dueDate: v("date") || null,
         location: v("location"),
         requestId: draftRequestId || crypto.randomUUID(),
         ...(old ? { postId: old.id, expectedUpdatedAt: old.updated_at } : {}),
+        ...(target ? { replacesPostId: target.id } : {}),
       },
-      "Draft saved. Attach files if needed, then submit for approval."
+      target
+        ? "Replacement draft saved. The published recap stays live until management approves this replacement."
+        : "Draft saved. Attach files if needed, then submit for approval."
     );
     if (ok) setEditing(null);
   };
@@ -316,7 +321,7 @@ export function LiveLearningWorkspace({
           disabled={!isAdmin && !classes.length}
           onClick={() => {
             setDraftRequestId(crypto.randomUUID());
-            setEditing("new");
+            setEditing({ mode: "new" });
             setError("");
           }}
         >
@@ -368,6 +373,15 @@ export function LiveLearningWorkspace({
           .map((p) => {
             const postRevs = revisions.filter((r) => r.post_id === p.id);
             const postReviews = reviews.filter((rv) => rv.post_id === p.id);
+            const openReplacement =
+              p.status === "approved"
+                ? posts.find(
+                    (item) =>
+                      item.replaces_post_id === p.id &&
+                      ["draft", "pending_approval", "changes_requested"].includes(item.status)
+                  )
+                : undefined;
+            const replacedPost = p.replaces_post_id ? posts.find((item) => item.id === p.replaces_post_id) : undefined;
             return (
               <article key={p.id} className="rounded-xl border p-4 dark:border-white/10">
                 <div className="flex flex-wrap justify-between gap-2">
@@ -379,13 +393,20 @@ export function LiveLearningWorkspace({
                   </div>
                   <span className="rounded-full bg-slate-100 px-2 py-1 text-xs capitalize dark:bg-white/10">{label(p.status)}</span>
                 </div>
+                {p.replaces_post_id && (
+                  <p className="mt-1 text-xs font-medium text-indigo-700 dark:text-indigo-300">
+                    Replacement draft for &ldquo;{replacedPost?.title ?? "published recap"}&rdquo; (previous approved recap stays live until approved)
+                  </p>
+                )}
+                {openReplacement && (
+                  <p className="mt-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                    Live approved recap · Replacement &ldquo;{openReplacement.title}&rdquo; awaiting review ({label(openReplacement.status)})
+                  </p>
+                )}
                 <p className="mt-2 whitespace-pre-wrap break-words text-sm">{p.body}</p>
                 {p.due_date && <p className="mt-2 text-xs text-slate-500">Date: {p.due_date}</p>}
                 {p.event_location && <p className="text-xs">Location: {p.event_location}</p>}
                 {p.review_note && <p className="mt-2 text-xs text-amber-700">Review: {p.review_note}</p>}
-                {p.status === "approved" && (
-                  <p className="mt-2 text-xs text-slate-500">Responses: {responses.filter((r) => r.post_id === p.id).length}</p>
-                )}
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button className="rounded-full border px-3 py-1.5 text-sm" onClick={() => setOpened(opened === p.id ? "" : p.id)}>
                     {opened === p.id ? "Hide" : "Show"} attachments
@@ -399,7 +420,7 @@ export function LiveLearningWorkspace({
                         className="rounded-full border px-3 py-1.5 text-sm"
                         onClick={() => {
                           setDraftRequestId(crypto.randomUUID());
-                          setEditing(p);
+                          setEditing({ mode: "edit", post: p });
                         }}
                       >
                         Edit
@@ -408,6 +429,19 @@ export function LiveLearningWorkspace({
                         Submit for approval
                       </button>
                     </>
+                  )}
+                  {p.status === "approved" && !openReplacement && (isAdmin || (p.class_id && classes.some((c) => c.id === p.class_id))) && (
+                    <button
+                      className="rounded-full border px-3 py-1.5 text-sm"
+                      disabled={busy}
+                      onClick={() => {
+                        setDraftRequestId(crypto.randomUUID());
+                        setEditing({ mode: "replace", target: p });
+                        setError("");
+                      }}
+                    >
+                      Create replacement
+                    </button>
                   )}
                   {isAdmin && p.status === "pending_approval" && (
                     <>
@@ -465,9 +499,13 @@ export function LiveLearningWorkspace({
         {!posts.length && <p className="text-sm text-slate-500">No posts yet.</p>}
       </div>
       {editing && (
-        <SharedModalBackdrop title={editing === "new" ? "Create draft" : "Edit draft"} onClose={() => !busy && setEditing(null)}>
+        <SharedModalBackdrop
+          title={editing.mode === "new" ? "Create draft" : editing.mode === "replace" ? "Create replacement draft" : "Edit draft"}
+          subtitle={editing.mode === "replace" ? `Current approved recap "${editing.target.title}" remains visible until approved.` : undefined}
+          onClose={() => !busy && setEditing(null)}
+        >
           <form className="space-y-3 text-sm" onSubmit={save}>
-            {editing === "new" && (
+            {editing.mode === "new" && (
               <>
                 <label className="block">
                   Type
@@ -494,19 +532,41 @@ export function LiveLearningWorkspace({
             )}
             <label className="block">
               Title
-              <input className={field} name="title" required maxLength={150} defaultValue={editing === "new" ? "" : editing.title} />
+              <input
+                className={field}
+                name="title"
+                required
+                maxLength={150}
+                defaultValue={editing.mode === "edit" ? editing.post.title : editing.mode === "replace" ? editing.target.title : ""}
+              />
             </label>
             <label className="block">
               Content
-              <textarea className={field} name="body" rows={5} maxLength={12000} defaultValue={editing === "new" ? "" : editing.body} />
+              <textarea
+                className={field}
+                name="body"
+                rows={5}
+                maxLength={12000}
+                defaultValue={editing.mode === "edit" ? editing.post.body : editing.mode === "replace" ? editing.target.body : ""}
+              />
             </label>
             <label className="block">
               Due / event date
-              <input className={field} type="date" name="date" defaultValue={editing === "new" ? "" : editing.due_date ?? ""} />
+              <input
+                className={field}
+                type="date"
+                name="date"
+                defaultValue={editing.mode === "edit" ? editing.post.due_date ?? "" : editing.mode === "replace" ? editing.target.due_date ?? "" : ""}
+              />
             </label>
             <label className="block">
               Location (optional)
-              <input className={field} name="location" maxLength={200} defaultValue={editing === "new" ? "" : editing.event_location} />
+              <input
+                className={field}
+                name="location"
+                maxLength={200}
+                defaultValue={editing.mode === "edit" ? editing.post.event_location : editing.mode === "replace" ? editing.target.event_location : ""}
+              />
             </label>
             {error && (
               <p role="alert" className="text-red-600">

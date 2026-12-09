@@ -90,11 +90,11 @@ export async function handleV1AttendancePost(request: NextRequest, deps?: V1Atte
     return jsonNoStore({ error: classAuth.error }, classAuth.status);
   }
 
-  if (action === "save_draft") {
-    const baseVersion = typeof body.baseVersion === "number" ? Math.trunc(body.baseVersion) : 0;
+  if (action === "save_draft" || action === "reconcile_draft") {
+    const baseVersion = typeof body.baseVersion === "number" ? Math.trunc(body.baseVersion) : -1;
     const rawMarks = Array.isArray(body.marks) ? body.marks : null;
     if (!rawMarks || rawMarks.length > 500 || baseVersion < 0) {
-      return jsonNoStore({ error: "Valid draft marks array is required." }, 400);
+      return jsonNoStore({ error: "Valid baseVersion and draft marks array are required." }, 400);
     }
 
     const marks: { enrollment_id: string; status: string }[] = [];
@@ -114,6 +114,7 @@ export async function handleV1AttendancePost(request: NextRequest, deps?: V1Atte
       p_attendance_date: date,
       p_base_version: baseVersion,
       p_marks: marks,
+      p_reconcile: action === "reconcile_draft",
     });
 
     if (error || !data) {
@@ -121,7 +122,26 @@ export async function handleV1AttendancePost(request: NextRequest, deps?: V1Atte
       return jsonNoStore({ error: mapped.error }, mapped.status);
     }
 
-    return jsonNoStore({ ok: true, updatedAt: data });
+    return jsonNoStore({
+      ok: true,
+      updatedAt: data,
+      reconciled: action === "reconcile_draft",
+    });
+  }
+
+  if (action === "discard_draft") {
+    const { data, error } = await supabase.rpc("discard_class_attendance_draft", {
+      p_school_id: staff.schoolId,
+      p_class_id: classId,
+      p_attendance_date: date,
+    });
+
+    if (error) {
+      const mapped = mapPostgresError(error, "Could not discard attendance draft.");
+      return jsonNoStore({ error: mapped.error }, mapped.status);
+    }
+
+    return jsonNoStore({ ok: true, discarded: Boolean(data) });
   }
 
   if (action === "save_register") {

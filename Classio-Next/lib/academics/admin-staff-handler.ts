@@ -1,7 +1,5 @@
-import { createClient as createSupabaseJsClient } from "@supabase/supabase-js";
 import type { NextRequest } from "next/server";
 import type { StaffAuthResolution } from "../auth/server-auth";
-import { getSupabasePublicConfig } from "../supabase/config";
 import {
   authorizeAdminJsonPost,
   jsonNoStore,
@@ -10,62 +8,11 @@ import {
   type AdminRpcClient,
 } from "./admin-route-guard";
 
-export type AuthAdminBridge = {
-  createOrInviteStaffUser: (input: {
-    email: string;
-    fullName: string;
-    temporaryPassword?: string;
-  }) => Promise<{ userId: string | null; mode: "created" | "invited" | "existing_or_unlinked" }>;
-};
-
-function createDefaultAuthAdminBridge(): AuthAdminBridge | null {
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  if (!serviceRoleKey) return null;
-  const { url } = getSupabasePublicConfig();
-  const adminClient = createSupabaseJsClient(url, serviceRoleKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-
-  return {
-    async createOrInviteStaffUser({ email, fullName, temporaryPassword }) {
-      if (temporaryPassword) {
-        const { data, error } = await adminClient.auth.admin.createUser({
-          email,
-          password: temporaryPassword,
-          email_confirm: true,
-          user_metadata: { full_name: fullName },
-        });
-        if (!error && data.user?.id) {
-          return { userId: data.user.id, mode: "created" };
-        }
-        const msg = (error?.message ?? "").toLowerCase();
-        if (msg.includes("already") || msg.includes("exists") || msg.includes("registered")) {
-          return { userId: null, mode: "existing_or_unlinked" };
-        }
-        throw new Error(error?.message || "Failed to provision Auth user.");
-      }
-
-      const { data, error } = await adminClient.auth.admin.inviteUserByEmail(email, {
-        data: { full_name: fullName },
-      });
-      if (!error && data.user?.id) {
-        return { userId: data.user.id, mode: "invited" };
-      }
-      const msg = (error?.message ?? "").toLowerCase();
-      if (msg.includes("already") || msg.includes("exists") || msg.includes("registered")) {
-        return { userId: null, mode: "existing_or_unlinked" };
-      }
-      throw new Error(error?.message || "Failed to invite Auth user.");
-    },
-  };
-}
-
 export type AdminStaffHandlerDeps = {
   createClient?: () => Promise<AdminRpcClient>;
   resolveStaff?: (client: AdminRpcClient) => Promise<StaffAuthResolution>;
   checkOrigin?: (req: NextRequest) => boolean;
   getMode?: () => "demo" | "supabase";
-  getAuthAdminBridge?: () => AuthAdminBridge | null;
 };
 
 export async function handleAdminStaffPost(request: NextRequest, deps?: AdminStaffHandlerDeps) {
@@ -81,9 +28,21 @@ export async function handleAdminStaffPost(request: NextRequest, deps?: AdminSta
     const fullName = typeof body.fullName === "string" ? body.fullName.trim() : "";
     const staffRole = typeof body.staffRole === "string" ? body.staffRole.trim() : "";
     const title = typeof body.title === "string" ? body.title.trim() : "";
-    const provisionAuth = body.provisionAuthAccount !== false;
-    const temporaryPassword = typeof body.temporaryPassword === "string" ? body.temporaryPassword : "";
+    const tokenHash = typeof body.tokenHash === "string" ? body.tokenHash.trim().toLowerCase() : "";
+    const expiresHours = typeof body.expiresHours === "number" ? Math.trunc(body.expiresHours) : 72;
 
+    if (body.userId !== undefined && body.userId !== null && String(body.userId).trim() !== "") {
+      return jsonNoStore(
+        { error: "Direct user linking is disabled. Staff must accept a verified invitation." },
+        400
+      );
+    }
+    if (typeof body.temporaryPassword === "string" && body.temporaryPassword.trim() !== "") {
+      return jsonNoStore(
+        { error: "Temporary password provisioning is disabled. Issue a verified staff invitation instead." },
+        400
+      );
+    }
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
       return jsonNoStore({ error: "Enter a valid staff email address." }, 400);
     }
@@ -96,26 +55,8 @@ export async function handleAdminStaffPost(request: NextRequest, deps?: AdminSta
     if (title.length > 150) {
       return jsonNoStore({ error: "Title must be 150 characters or fewer." }, 400);
     }
-    if (temporaryPassword && temporaryPassword.length < 8) {
-      return jsonNoStore({ error: "Temporary password must be at least 8 characters." }, 400);
-    }
-
-    const bridge = deps?.getAuthAdminBridge ? deps.getAuthAdminBridge() : createDefaultAuthAdminBridge();
-    let createdUserId: string | null = null;
-    let authStatus: "created" | "invited" | "existing_or_unlinked" | "db_link_only" = "db_link_only";
-
-    if (provisionAuth && bridge) {
-      try {
-        const res = await bridge.createOrInviteStaffUser({
-          email,
-          fullName,
-          ...(temporaryPassword ? { temporaryPassword } : {}),
-        });
-        createdUserId = res.userId;
-        authStatus = res.mode;
-      } catch {
-        return jsonNoStore({ error: "Could not provision Supabase Auth account for this email." }, 502);
-      }
+    if (tokenHash && (!/^[0-9a-f]{64}$/.test(tokenHash) || expiresHours < 1 || expiresHours > 336)) {
+      return jsonNoStore({ error: "Valid SHA-256 tokenHash and expiry are required." }, 400);
     }
 
     const { data, error } = await supabase.rpc("admin_provision_staff", {
@@ -124,7 +65,7 @@ export async function handleAdminStaffPost(request: NextRequest, deps?: AdminSta
       p_full_name: fullName,
       p_staff_role: staffRole,
       p_title: title,
-      p_user_id: createdUserId,
+      p_user_id: null,
     });
 
     if (error) {
@@ -133,16 +74,31 @@ export async function handleAdminStaffPost(request: NextRequest, deps?: AdminSta
     }
 
     const rows = Array.isArray(data) ? data : data ? [data] : [];
-    const row = rows[0] ?? null;
+    const row = (rows[0] ?? null) as { staff_id?: string; user_id?: string | null; is_active?: boolean } | null;
     if (!row) {
       return jsonNoStore({ error: "Staff provisioning returned no record." }, 500);
+    }
+
+    let invitationId: string | null = null;
+    if (tokenHash && !row.user_id && row.is_active !== false && row.staff_id) {
+      const invRes = await supabase.rpc("admin_issue_staff_invitation", {
+        p_school_id: schoolId,
+        p_staff_id: row.staff_id,
+        p_token_hash: tokenHash,
+        p_expires_hours: expiresHours,
+      });
+      if (invRes.error || !invRes.data) {
+        const mapped = mapPostgresError(invRes.error, "Staff saved, but could not issue verified invitation.");
+        return jsonNoStore({ error: mapped.error, staff: row }, mapped.status);
+      }
+      invitationId = String(invRes.data);
     }
 
     return jsonNoStore({
       ok: true,
       staff: row,
-      authStatus,
-      authAdminConfigured: Boolean(bridge),
+      invitationId,
+      authStatus: row.user_id ? "verified_linked" : invitationId ? "invited" : "invite_required",
     });
   }
 

@@ -33,22 +33,15 @@ export async function handleV1RecapsGet(request: NextRequest, deps?: V1RecapsDep
   if (yearErr) return jsonNoStore({ error: "Could not read academic year." }, 503);
   if (!year) return jsonNoStore({ ok: true, posts: [], revisions: [], reviews: [], responses: [] });
 
-  const [postsRes, responsesRes] = await Promise.all([
-    db
-      .from("school_learning_posts")
-      .select("*")
-      .eq("school_id", staff.schoolId)
-      .eq("academic_year_id", year.id)
-      .order("created_at", { ascending: false })
-      .limit(500),
-    db
-      .from("family_learning_responses")
-      .select("post_id,response")
-      .eq("school_id", staff.schoolId)
-      .limit(1000),
-  ]);
+  const postsRes = await db
+    .from("school_learning_posts")
+    .select("*")
+    .eq("school_id", staff.schoolId)
+    .eq("academic_year_id", year.id)
+    .order("created_at", { ascending: false })
+    .limit(500);
 
-  if (postsRes.error || responsesRes.error) {
+  if (postsRes.error) {
     return jsonNoStore({ error: "Could not read learning posts and recaps." }, 503);
   }
 
@@ -70,7 +63,7 @@ export async function handleV1RecapsGet(request: NextRequest, deps?: V1RecapsDep
   return jsonNoStore({
     ok: true,
     posts: postsRes.data ?? [],
-    responses: responsesRes.data ?? [],
+    responses: [],
     revisions: revisionsRes.error ? [] : revisionsRes.data ?? [],
     reviews: reviewsRes.error ? [] : reviewsRes.data ?? [],
   });
@@ -93,6 +86,8 @@ export async function handleV1RecapsPost(request: NextRequest, deps?: V1RecapsDe
     const location = typeof body.location === "string" ? body.location.trim() : "";
     const requestId = typeof body.requestId === "string" ? body.requestId.trim() : "";
     const postId = typeof body.postId === "string" && body.postId.trim() ? body.postId.trim() : null;
+    const replacesPostId =
+      typeof body.replacesPostId === "string" && body.replacesPostId.trim() ? body.replacesPostId.trim() : null;
     const expectedUpdatedAt =
       typeof body.expectedUpdatedAt === "string" && body.expectedUpdatedAt.trim() ? body.expectedUpdatedAt.trim() : null;
 
@@ -106,7 +101,8 @@ export async function handleV1RecapsPost(request: NextRequest, deps?: V1RecapsDe
       location.length > 200 ||
       (dueDate !== null && !DATE_RE.test(dueDate)) ||
       !UUID_RE.test(requestId) ||
-      (postId !== null && (!UUID_RE.test(postId) || !expectedUpdatedAt))
+      (postId !== null && (!UUID_RE.test(postId) || !expectedUpdatedAt)) ||
+      (replacesPostId !== null && !UUID_RE.test(replacesPostId))
     ) {
       return jsonNoStore({ error: "Invalid recap or learning post details." }, 400);
     }
@@ -141,6 +137,7 @@ export async function handleV1RecapsPost(request: NextRequest, deps?: V1RecapsDe
       p_location: location,
       p_request_id: requestId,
       ...(postId ? { p_id: postId, p_expected_updated_at: expectedUpdatedAt } : {}),
+      ...(replacesPostId ? { p_replaces_post_id: replacesPostId } : {}),
     });
 
     if (error || !data) {

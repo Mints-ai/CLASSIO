@@ -49,18 +49,21 @@ begin
     s, unverified_row.staff_id, encode(digest(convert_to(repeat('a', 64), 'utf8'), 'sha256'), 'hex')
   );
 
-  -- Create a fresh unlinked teacher row for verified invite test (simulate pre-auth invite)
-  insert into public.school_staff (school_id, user_id, staff_role, full_name, email, title, is_active)
-  values (s, null, 'teacher', 'Pilot Teacher', 'pilot.teacher@sunrise.example.edu', 'Co-teacher 4A', true)
-  returning * into invitee_row;
+  -- Provision a fresh unlinked teacher row via admin_provision_staff (direct table INSERT is revoked)
+  select * into strict invitee_row from public.admin_provision_staff(
+    s, 'pilot.teacher@sunrise.example.edu', 'Pilot Teacher', 'teacher', 'Co-teacher 4A'
+  );
+  if invitee_row.linked or invitee_row.user_id is not null then
+    raise exception 'Expected pilot.teacher to be unlinked even when confirmed auth.users exists';
+  end if;
 
   inv_verified := public.admin_issue_staff_invitation(
-    s, invitee_row.id, encode(digest(convert_to(repeat('d', 64), 'utf8'), 'sha256'), 'hex')
+    s, invitee_row.staff_id, encode(digest(convert_to(repeat('d', 64), 'utf8'), 'sha256'), 'hex')
   );
 
   -- Assign Pilot Teacher to Class 4A
-  perform public.admin_assign_teacher_class(s, y, c4a, invitee_row.id, false);
-  perform set_config('classio_test.pilot_staff', invitee_row.id::text, true);
+  perform public.admin_assign_teacher_class(s, y, c4a, invitee_row.staff_id, false);
+  perform set_config('classio_test.pilot_staff', invitee_row.staff_id::text, true);
   perform set_config('classio_test.inv_verified', inv_verified::text, true);
   perform set_config('classio_test.e_rohan', (
     select id::text from public.student_enrollments
@@ -233,7 +236,7 @@ begin
     req2, 'Kabir arrived late'
   );
   state1 := public.get_class_attendance_state(s, c4a, today);
-  if (state1 ->> 'version')::int <> 2 or (state1 -> 'draft') <> 'null'::jsonb then
+  if (state1 ->> 'version')::int <> 2 or (state1 -> 'draft') <> 'null'::jsonb or (state1 ->> 'conflict')::boolean is true then
     raise exception 'Expected version 2 and cleared draft: %', state1;
   end if;
   if not exists (
@@ -241,6 +244,118 @@ begin
     where school_id = s and enrollment_id = e_kabir and previous_status = 'absent' and new_status = 'present' and reason = 'Kabir arrived late' and register_version = 2
   ) then
     raise exception 'Attendance correction history missing';
+  end if;
+
+  -- Gap 2 regression: Draft base_version is preserved across concurrent update & requires explicit reconciliation or discard
+  perform public.save_class_attendance_draft(
+    s, c4a, today, 2,
+    jsonb_build_array(
+      jsonb_build_object('enrollment_id', e_anaya, 'status', 'absent'),
+      jsonb_build_object('enrollment_id', e_kabir, 'status', 'present')
+    ),
+    false
+  );
+end $$;
+
+-- Admin concurrently advances Class 4A register from v2 to v3 while Teacher holds v2 draft
+set local request.jwt.claims to '{"sub":"10000000-0000-0000-0000-000000000001","role":"authenticated","aal":"aal2"}';
+do $$
+declare
+  s uuid := 'aaaaaaaa-0000-0000-0000-000000000001';
+  c4a uuid := 'ac202600-0000-0000-0000-000000000001';
+  today date := (now() at time zone 'Asia/Kolkata')::date;
+  e_anaya uuid;
+  e_kabir uuid;
+begin
+  select id into strict e_anaya from public.student_enrollments where school_id = s and student_id = '51111111-0000-0000-0000-000000000001' and status = 'active';
+  select id into strict e_kabir from public.student_enrollments where school_id = s and student_id = '51111111-0000-0000-0000-000000000003' and status = 'active';
+  perform public.save_class_attendance_register(
+    s, c4a, today, 2,
+    jsonb_build_array(
+      jsonb_build_object('enrollment_id', e_anaya, 'status', 'present'),
+      jsonb_build_object('enrollment_id', e_kabir, 'status', 'absent')
+    ),
+    gen_random_uuid(), 'Admin override'
+  );
+end $$;
+
+set local request.jwt.claims to '{"sub":"10000000-0000-0000-0000-000000000002","role":"authenticated","aal":"aal1"}';
+do $$
+declare
+  s uuid := 'aaaaaaaa-0000-0000-0000-000000000001';
+  c4a uuid := 'ac202600-0000-0000-0000-000000000001';
+  today date := (now() at time zone 'Asia/Kolkata')::date;
+  e_anaya uuid;
+  e_kabir uuid;
+  state1 jsonb;
+  v_blocked boolean := false;
+begin
+  select id into strict e_anaya from public.student_enrollments where school_id = s and student_id = '51111111-0000-0000-0000-000000000001' and status = 'active';
+  select id into strict e_kabir from public.student_enrollments where school_id = s and student_id = '51111111-0000-0000-0000-000000000003' and status = 'active';
+
+  -- Editing draft without p_reconcile keeps original base_version = 2 and sets conflict = true
+  perform public.save_class_attendance_draft(
+    s, c4a, today, 2,
+    jsonb_build_array(
+      jsonb_build_object('enrollment_id', e_anaya, 'status', 'absent'),
+      jsonb_build_object('enrollment_id', e_kabir, 'status', 'absent')
+    ),
+    false
+  );
+  state1 := public.get_class_attendance_state(s, c4a, today);
+  if (state1 -> 'draft' ->> 'base_version')::int <> 2 or (state1 ->> 'version')::int <> 3 or (state1 ->> 'conflict')::boolean is not true then
+    raise exception 'Draft original base_version or conflict flag lost: %', state1;
+  end if;
+
+  -- Saving even with bumped expected_version = 3 MUST fail (40001) while retained draft is unreconciled
+  begin
+    perform public.save_class_attendance_register(
+      s, c4a, today, 3,
+      jsonb_build_array(
+        jsonb_build_object('enrollment_id', e_anaya, 'status', 'absent'),
+        jsonb_build_object('enrollment_id', e_kabir, 'status', 'absent')
+      ),
+      gen_random_uuid(), 'Bypass reconciliation check'
+    );
+  exception when serialization_failure then v_blocked := true;
+  end;
+  if not v_blocked then raise exception 'Register save bypassed unreconciled retained draft'; end if;
+
+  -- Reconcile explicitly with current server version (3) -> clears conflict, unlocks save
+  perform public.save_class_attendance_draft(
+    s, c4a, today, 3,
+    jsonb_build_array(
+      jsonb_build_object('enrollment_id', e_anaya, 'status', 'absent'),
+      jsonb_build_object('enrollment_id', e_kabir, 'status', 'absent')
+    ),
+    true
+  );
+  state1 := public.get_class_attendance_state(s, c4a, today);
+  if (state1 -> 'draft' ->> 'base_version')::int <> 3 or (state1 ->> 'conflict')::boolean is true then
+    raise exception 'Explicit draft reconciliation did not update base_version: %', state1;
+  end if;
+
+  perform public.save_class_attendance_register(
+    s, c4a, today, 3,
+    jsonb_build_array(
+      jsonb_build_object('enrollment_id', e_anaya, 'status', 'absent'),
+      jsonb_build_object('enrollment_id', e_kabir, 'status', 'absent')
+    ),
+    gen_random_uuid(), 'Reconciled save'
+  );
+
+  -- Test discard_class_attendance_draft clears draft cleanly
+  perform public.save_class_attendance_draft(
+    s, c4a, today, 4,
+    jsonb_build_array(jsonb_build_object('enrollment_id', e_anaya, 'status', 'present')),
+    false
+  );
+  if not public.discard_class_attendance_draft(s, c4a, today) then
+    raise exception 'discard_class_attendance_draft returned false';
+  end if;
+  state1 := public.get_class_attendance_state(s, c4a, today);
+  if (state1 -> 'draft') <> 'null'::jsonb then
+    raise exception 'Draft was not discarded: %', state1;
   end if;
 end $$;
 
@@ -331,6 +446,72 @@ begin
   end if;
   if (select count(*) from public.learning_post_reviews where post_id = p1) <> 4 then
     raise exception 'Expected 4 audited review transitions (submitted, changes_requested, submitted, approved)';
+  end if;
+end $$;
+
+-- Gap 3 regression: Replacement draft keeps last approved recap visible until approved, then archives old recap
+set local request.jwt.claims to '{"sub":"10000000-0000-0000-0000-000000000002","role":"authenticated","aal":"aal1"}';
+do $$
+declare
+  s uuid := 'aaaaaaaa-0000-0000-0000-000000000001';
+  y uuid := 'aa202600-0000-0000-0000-000000000002';
+  c4a uuid := 'ac202600-0000-0000-0000-000000000001';
+  p1 uuid := current_setting('classio_test.recap')::uuid;
+  p2 uuid;
+  stamp timestamptz;
+  v_blocked boolean := false;
+begin
+  p2 := public.save_learning_post_idempotent(
+    s, y, c4a, 'lesson_recap', 'Fractions Day 1 (Updated)', 'Updated worksheet 3 and examples',
+    current_date, 'Room 4A', gen_random_uuid(), null, null, p1
+  );
+
+  -- Original approved recap p1 MUST still remain 'approved' while p2 is draft/pending
+  if (select status from public.school_learning_posts where id = p1) <> 'approved' then
+    raise exception 'Approved recap lost approved visibility while replacement was draft';
+  end if;
+
+  -- Second concurrent open replacement for same approved recap MUST be rejected (23505)
+  begin
+    perform public.save_learning_post_idempotent(
+      s, y, c4a, 'lesson_recap', 'Duplicate replacement', 'Duplicate body',
+      current_date, 'Room 4A', gen_random_uuid(), null, null, p1
+    );
+  exception when unique_violation then v_blocked := true;
+  end;
+  if not v_blocked then raise exception 'Concurrent second open replacement was allowed'; end if;
+
+  select updated_at into stamp from public.school_learning_posts where id = p2;
+  perform public.transition_learning_post(s, p2, 'pending_approval', '', stamp);
+  if (select status from public.school_learning_posts where id = p1) <> 'approved' then
+    raise exception 'Approved recap lost approved visibility while replacement awaited review';
+  end if;
+
+  perform set_config('classio_test.recap_replacement', p2::text, true);
+end $$;
+
+set local request.jwt.claims to '{"sub":"10000000-0000-0000-0000-000000000001","role":"authenticated","aal":"aal2"}';
+do $$
+declare
+  s uuid := 'aaaaaaaa-0000-0000-0000-000000000001';
+  p1 uuid := current_setting('classio_test.recap')::uuid;
+  p2 uuid := current_setting('classio_test.recap_replacement')::uuid;
+  stamp timestamptz;
+begin
+  select updated_at into stamp from public.school_learning_posts where id = p2;
+  perform public.transition_learning_post(s, p2, 'approved', 'Approve replacement recap', stamp);
+
+  if (select status from public.school_learning_posts where id = p2) <> 'approved' then
+    raise exception 'Replacement recap was not approved';
+  end if;
+  if (select status from public.school_learning_posts where id = p1) <> 'archived' then
+    raise exception 'Superseded approved recap was not atomically archived on replacement approval';
+  end if;
+  if not exists (
+    select 1 from public.learning_post_reviews
+    where post_id = p1 and from_status = 'approved' and to_status = 'archived' and decision = 'archived'
+  ) then
+    raise exception 'Missing archive audit row for superseded recap';
   end if;
 end $$;
 

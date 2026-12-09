@@ -36,7 +36,6 @@ function load(path, mocks) {
 
 function registerFixture() {
   const state = [];
-  const ref = { current: false };
   let cursor,
     refreshCount = 0,
     today = date,
@@ -57,7 +56,11 @@ function registerFixture() {
         ];
       },
       useEffect() {},
-      useRef: () => ref,
+      useRef: (initial) => {
+        const slot = cursor++;
+        if (!(slot in state)) state[slot] = { current: initial };
+        return state[slot];
+      },
       useTransition: () => [false, (callback) => callback()],
     },
     "../../../lib/academics/attendance-date": { schoolAttendanceDate: () => today },
@@ -216,4 +219,223 @@ test("denial, version conflict, unconfirmed saves and school-date rollover retai
   assert.match(fixture.render().feedback.props.children, /school date changed/);
   assert.equal(fixture.refreshes(), 1);
   assert.equal(schoolAttendanceDate(new Date("2026-12-09T18:30:00Z")), "2026-12-10");
+});
+
+test("register conflict retains draft at original version and locks save until explicitly reconciled or discarded", async () => {
+  const fixture = registerFixture();
+  const requests = [];
+  fixture.setFetch(async (_url, init) => {
+    const payload = JSON.parse(init.body);
+    requests.push(payload);
+    if (payload.action === "save_register" && requests.filter((r) => r.action === "save_register").length === 1) {
+      return { ok: false, status: 409, json: async () => ({ error: "Conflict" }) };
+    }
+    if (payload.action === "reconcile_draft") {
+      return { ok: true, status: 200, json: async () => ({ ok: true, reconciled: true }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ ok: true, version: 1 }) };
+  });
+
+  fixture.render().onStatusChange("pupil-enrollment", "Absent");
+  assert.equal(saveButton(fixture.render()).disabled, false);
+
+  saveButton(fixture.render()).onClick();
+  await flushed();
+
+  const conflicted = fixture.render();
+  assert.equal(conflicted.draft.status, "Absent");
+  assert.equal(saveButton(conflicted).disabled, true);
+  const banner = conflicted.actions.props.children[0].props.children[0];
+  assert.equal(banner.props.role, "alert");
+  const reconcileBtn = banner.props.children[2].props.children[0];
+  reconcileBtn.props.onClick();
+  await flushed();
+
+  const reconciled = fixture.render();
+  assert.equal(saveButton(reconciled).disabled, false);
+  assert.ok(requests.some((r) => r.action === "save_draft" && r.baseVersion === 0));
+  assert.ok(requests.some((r) => r.action === "reconcile_draft"));
+});
+
+test("refresh preserves newer unsaved local edits over stale saved draft and requires reconciliation after version bump", async () => {
+  const twoPupilAcademics = {
+    status: "ready",
+    data: {
+      year: { id: "year" },
+      classes: [
+        {
+          id: "own",
+          name: "Class 4A",
+          teachers: [{ primary: true }],
+          pupils: [
+            { enrollmentId: "pupil-a", full_name: "Anaya", rollNumber: "1" },
+            { enrollmentId: "pupil-b", full_name: "Kabir", rollNumber: "2" },
+          ],
+        },
+      ],
+    },
+  };
+  const twoPupilOps = {
+    status: "ready",
+    today: date,
+    attendance: { "pupil-a": "present", "pupil-b": "present" },
+  };
+
+  const state = [];
+  const ref = { current: false };
+  const effects = [];
+  let cursor;
+  let refreshCount = 0;
+  let serverPayload = {
+    version: 0,
+    marks: { "pupil-a": "present", "pupil-b": "present" },
+    draft: {
+      base_version: 0,
+      updated_at: "2026-12-09T09:00:00Z",
+      marks: [
+        { enrollment_id: "pupil-a", status: "absent" },
+        { enrollment_id: "pupil-b", status: "present" },
+      ],
+    },
+    corrections: [],
+  };
+  const requests = [];
+
+  globalThis.fetch = async (url, init) => {
+    if (!init || init.method !== "POST") {
+      return { ok: true, status: 200, json: async () => serverPayload };
+    }
+    const payload = JSON.parse(init.body);
+    requests.push(payload);
+    if (payload.action === "reconcile_draft") {
+      serverPayload = {
+        ...serverPayload,
+        conflict: false,
+        draft: {
+          ...serverPayload.draft,
+          base_version: payload.baseVersion,
+          conflict: false,
+          marks: payload.marks,
+        },
+      };
+    }
+    return { ok: true, status: 200, json: async () => ({ ok: true, reconciled: true }) };
+  };
+
+  const { LiveTeacherRegister } = load("../app/components/shared/LiveTeacherRegister.tsx", {
+    react: {
+      useState(initial) {
+        const slot = cursor++;
+        if (!(slot in state)) state[slot] = initial;
+        return [
+          state[slot],
+          (value) => {
+            state[slot] = typeof value === "function" ? value(state[slot]) : value;
+          },
+        ];
+      },
+      useEffect(fn, deps) {
+        const idx = cursor++;
+        const prev = state[idx];
+        const changed = !prev || !deps || deps.some((d, i) => !Object.is(d, prev[i]));
+        if (changed) {
+          state[idx] = deps;
+          effects.push(fn);
+        }
+      },
+      useRef: (initial) => {
+        const slot = cursor++;
+        if (!(slot in state)) state[slot] = { current: initial };
+        return state[slot];
+      },
+      useTransition: () => [false, (callback) => callback()],
+    },
+    "../../../lib/academics/attendance-date": { schoolAttendanceDate: () => date },
+    "./TeacherRegister": { TeacherRegister: "shared-register" },
+  });
+
+  const renderAndFlush = async () => {
+    cursor = 0;
+    let out = LiveTeacherRegister({
+      academics: twoPupilAcademics,
+      operations: twoPupilOps,
+      schoolId: "school",
+      signingOut: false,
+      onRefresh: () => {
+        refreshCount++;
+      },
+    }).props;
+    while (effects.length) {
+      const fn = effects.shift();
+      fn();
+      await flushed();
+      cursor = 0;
+      out = LiveTeacherRegister({
+        academics: twoPupilAcademics,
+        operations: twoPupilOps,
+        schoolId: "school",
+        signingOut: false,
+        onRefresh: () => {
+          refreshCount++;
+        },
+      }).props;
+    }
+    return out;
+  };
+
+  // 1. Initial load hydrates saved v0 draft: Anaya=Absent, Kabir=Present
+  const initial = await renderAndFlush();
+  assert.equal(initial.draftMarks["pupil-a"], "Absent");
+  assert.equal(initial.draftMarks["pupil-b"], "Present");
+
+  // 2. Teacher makes newer unsaved local edit (Kabir -> Absent)
+  initial.onStatusChange("pupil-b", "Absent");
+  cursor = 0;
+  const edited = LiveTeacherRegister({
+    academics: twoPupilAcademics,
+    operations: twoPupilOps,
+    schoolId: "school",
+    signingOut: false,
+    onRefresh: () => {
+      refreshCount++;
+    },
+  }).props;
+  assert.equal(edited.draftMarks["pupil-a"], "Absent");
+  assert.equal(edited.draftMarks["pupil-b"], "Absent");
+
+  // 3. Refresh while server still holds old saved draft (only Anaya=Absent) -> newer Kabir=Absent edit MUST survive!
+  buttonsRow(edited)[0].props.onClick();
+  const afterSameVersionRefresh = await renderAndFlush();
+  assert.equal(afterSameVersionRefresh.draftMarks["pupil-a"], "Absent");
+  assert.equal(afterSameVersionRefresh.draftMarks["pupil-b"], "Absent");
+  assert.equal(saveButton(afterSameVersionRefresh).disabled, false);
+
+  // 4. Concurrent server update advances register to v1; Teacher refreshes -> conflict requires explicit reconciliation
+  serverPayload = {
+    ...serverPayload,
+    version: 1,
+    conflict: true,
+    marks: { "pupil-a": "present", "pupil-b": "not_marked" },
+    draft: { ...serverPayload.draft, conflict: true },
+  };
+  buttonsRow(afterSameVersionRefresh)[0].props.onClick();
+  const afterConflictRefresh = await renderAndFlush();
+  assert.equal(afterConflictRefresh.draftMarks["pupil-a"], "Absent");
+  assert.equal(afterConflictRefresh.draftMarks["pupil-b"], "Absent");
+  assert.equal(saveButton(afterConflictRefresh).disabled, true);
+
+  const banner = afterConflictRefresh.actions.props.children[0].props.children[0];
+  assert.equal(banner.props.role, "alert");
+  await banner.props.children[2].props.children[0].props.onClick();
+  await flushed();
+  const afterReconcile = await renderAndFlush();
+
+  assert.equal(saveButton(afterReconcile).disabled, false);
+  const reconcileReq = requests.find((r) => r.action === "reconcile_draft");
+  assert.ok(reconcileReq);
+  assert.equal(reconcileReq.baseVersion, 1);
+  assert.deepEqual(reconcileReq.marks, [
+    { enrollment_id: "pupil-a", status: "absent" },
+    { enrollment_id: "pupil-b", status: "absent" },
+  ]);
 });

@@ -138,7 +138,10 @@ describe("Phase 3 Open Redirect Protection", () => {
   it("allows internal allowlisted routes and rejects external/protocol-relative URLs", () => {
     assert.equal(sanitizeInternalRedirect("/management"), "/management");
     assert.equal(sanitizeInternalRedirect("/teacher?tab=today"), "/teacher?tab=today");
+    assert.equal(sanitizeInternalRedirect("/staff/invite?token=abc"), "/staff/invite?token=abc");
     assert.equal(sanitizeInternalRedirect("/mfa"), "/mfa");
+    assert.equal(sanitizeInternalRedirect("/student"), "/");
+    assert.equal(sanitizeInternalRedirect("/family/invite"), "/");
     assert.equal(sanitizeInternalRedirect("//evil.com"), "/");
     assert.equal(sanitizeInternalRedirect("https://evil.com/phish"), "/");
     assert.equal(sanitizeInternalRedirect("/\\evil.com"), "/");
@@ -349,6 +352,16 @@ describe("Phase 3 Proxy & Route Isolation (updateSupabaseSession)", () => {
     );
     assert.equal(okRes.status, 200);
     assert.match(okRes.headers.get("cache-control") ?? "", /no-store/);
+
+    for (const familyPath of ["/student", "/student/history", "/family/invite"]) {
+      const blockedFamily = await updateSupabaseSession(
+        new NextRequest(`http://localhost:3000${familyPath}`),
+        authedFactory
+      );
+      assert.equal(blockedFamily.status, 307);
+      assert.equal(blockedFamily.headers.get("location"), "http://localhost:3000/login?error=family_unavailable");
+      assert.match(blockedFamily.headers.get("cache-control") ?? "", /no-store/);
+    }
   });
 });
 

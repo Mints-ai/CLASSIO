@@ -7,6 +7,8 @@
 
 begin;
 
+do $$ begin if to_regclass('public.deployment_settings') is not null then update public.deployment_settings set bool_value = false where key = 'staff_only_pilot'; end if; end $$;
+
 set local search_path = public, auth, extensions, pg_temp;
 
 -- Pre-seed an unlinked Auth account for a new Sunrise teacher
@@ -61,7 +63,8 @@ begin
   if not v_blocked then raise exception 'Cross-school admin provisioned staff'; end if;
 end $$;
 
--- A2. Sunrise AAL2 Admin provisions new teacher (links existing auth.users) & retries idempotently
+-- A2. Sunrise AAL2 Admin provisions new teacher unlinked (direct linking rejected),
+-- retries idempotently, and activates login only via verified staff invitation redemption
 set local request.jwt.claims to '{"sub":"10000000-0000-0000-0000-000000000001","role":"authenticated","aal":"aal2"}';
 do $$
 declare
@@ -75,9 +78,20 @@ declare
   a2 uuid;
   v_blocked boolean := false;
 begin
+  -- Passing p_user_id directly must be rejected (42501)
+  begin
+    perform * from public.admin_provision_staff(
+      s, 'New.Teacher@Sunrise.Example.Edu', 'Ms. Sunita Das', 'teacher', 'Class 4B Teacher',
+      '10000000-0000-0000-0000-000000000099'::uuid
+    );
+  exception when insufficient_privilege then v_blocked := true;
+  end;
+  if not v_blocked then raise exception 'admin_provision_staff accepted direct p_user_id bypass'; end if;
+
+  -- Provisioning with matching confirmed auth.users email STILL leaves staff unlinked until invite redemption
   select * into strict r1 from public.admin_provision_staff(s, 'New.Teacher@Sunrise.Example.Edu', 'Ms. Sunita Das', 'teacher', 'Class 4B Teacher');
-  if not r1.linked or r1.user_id <> '10000000-0000-0000-0000-000000000099' then
-    raise exception 'Expected new teacher to link existing auth.users row';
+  if r1.linked or r1.user_id is not null then
+    raise exception 'Expected new teacher to stay unlinked until verified invitation acceptance';
   end if;
 
   -- Retry provisioning with same email must return same staff_id and create NO duplicate
@@ -89,7 +103,13 @@ begin
     raise exception 'Duplicate staff row found after retry';
   end if;
 
+  -- Issue verified staff invitation for redemption
+  perform public.admin_issue_staff_invitation(
+    s, r1.staff_id, encode(digest(convert_to(repeat('e', 64), 'utf8'), 'sha256'), 'hex'), 48
+  );
+
   -- Cannot deactivate self
+  v_blocked := false;
   begin
     perform public.admin_set_staff_active(s, 'a1111111-0000-0000-0000-000000000001', false);
   exception when invalid_parameter_value then v_blocked := true;
@@ -108,10 +128,16 @@ begin
   perform set_config('classio_test.class_4b', c_4b::text, true);
 end $$;
 
--- A3. New teacher logs in (aal1) -> sees assigned Class 4A roster, NOT Oakridge
+-- A3. Confirmed teacher activates via verified invite redemption -> sees assigned Class 4A roster, NOT Oakridge
 set local request.jwt.claims to '{"sub":"10000000-0000-0000-0000-000000000099","role":"authenticated","aal":"aal1"}';
 do $$
+declare
+  v_res jsonb;
 begin
+  v_res := public.redeem_staff_invitation(repeat('e', 64));
+  if (v_res ->> 'status') <> 'active' or (v_res ->> 'staff_role') <> 'teacher' then
+    raise exception 'Verified staff invitation redemption failed: %', v_res;
+  end if;
   if (select count(*) from public.students) <> 2 then
     raise exception 'Newly assigned teacher did not see Class 4A roster (2 pupils)';
   end if;

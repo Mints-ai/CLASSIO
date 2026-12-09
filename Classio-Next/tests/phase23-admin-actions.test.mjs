@@ -100,7 +100,7 @@ describe("Phase 2 Admin Staff API Handler", () => {
     assert.equal(rpcCalls, 0);
   });
 
-  it("provisions staff with Auth Admin bridge and supports idempotent DB fallback + assignment conflict mapping", async () => {
+  it("enforces invite-only staff provisioning (rejecting direct linking) and maps assignment conflict", async () => {
     const calls = [];
     const deps = {
       checkOrigin: () => true,
@@ -114,17 +114,20 @@ describe("Phase 2 Admin Staff API Handler", () => {
               data: [
                 {
                   staff_id: STAFF_ID,
-                  user_id: args.p_user_id ?? "10000000-0000-0000-0000-000000000099",
+                  user_id: null,
                   staff_role: args.p_staff_role,
                   full_name: args.p_full_name,
                   email: args.p_email,
                   title: args.p_title,
                   is_active: true,
-                  linked: true,
+                  linked: false,
                 },
               ],
               error: null,
             };
+          }
+          if (fn === "admin_issue_staff_invitation") {
+            return { data: "inv-1", error: null };
           }
           if (fn === "admin_assign_teacher_class") {
             return { data: "assign-1", error: null };
@@ -135,10 +138,33 @@ describe("Phase 2 Admin Staff API Handler", () => {
           return { data: true, error: null };
         },
       }),
-      getAuthAdminBridge: () => ({
-        createOrInviteStaffUser: async () => ({ userId: "10000000-0000-0000-0000-000000000099", mode: "created" }),
-      }),
     };
+
+    const directLinkRejected = await handleAdminStaffPost(
+      makeReq("/api/admin/staff", {
+        action: "provision",
+        email: "New.Teacher@Sunrise.Example.Edu",
+        fullName: "Ms. Sunita Das",
+        staffRole: "teacher",
+        userId: "10000000-0000-0000-0000-000000000099",
+      }),
+      deps
+    );
+    assert.equal(directLinkRejected.status, 400);
+    assert.equal(calls.length, 0);
+
+    const tempPasswordRejected = await handleAdminStaffPost(
+      makeReq("/api/admin/staff", {
+        action: "provision",
+        email: "New.Teacher@Sunrise.Example.Edu",
+        fullName: "Ms. Sunita Das",
+        staffRole: "teacher",
+        temporaryPassword: "password1234",
+      }),
+      deps
+    );
+    assert.equal(tempPasswordRejected.status, 400);
+    assert.equal(calls.length, 0);
 
     const provRes = await handleAdminStaffPost(
       makeReq("/api/admin/staff", {
@@ -147,15 +173,20 @@ describe("Phase 2 Admin Staff API Handler", () => {
         fullName: "Ms. Sunita Das",
         staffRole: "teacher",
         title: "Class 4B",
+        tokenHash: "a".repeat(64),
       }),
       deps
     );
     assert.equal(provRes.status, 200);
     const provBody = await provRes.json();
     assert.equal(provBody.ok, true);
-    assert.equal(provBody.authStatus, "created");
+    assert.equal(provBody.authStatus, "invited");
+    assert.equal(provBody.invitationId, "inv-1");
+    assert.equal(calls[0].fn, "admin_provision_staff");
     assert.equal(calls[0].args.p_school_id, SCHOOL_ID);
     assert.equal(calls[0].args.p_email, "new.teacher@sunrise.example.edu");
+    assert.equal(calls[0].args.p_user_id, null);
+    assert.equal(calls[1].fn, "admin_issue_staff_invitation");
 
     const assignRes = await handleAdminStaffPost(
       makeReq("/api/admin/staff", {

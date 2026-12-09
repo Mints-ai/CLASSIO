@@ -7,6 +7,8 @@
 
 begin;
 
+do $$ begin if to_regclass('public.deployment_settings') is not null then update public.deployment_settings set bool_value = false where key = 'staff_only_pilot'; end if; end $$;
+
 set local search_path = public, extensions, pg_temp;
 
 -- 1. Negative: Passing stored token_hash instead of raw token MUST be rejected

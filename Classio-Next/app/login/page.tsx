@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import { getAuthMode } from "../../lib/supabase/config";
-import {resolveLiveFamily} from "../../lib/auth/live-family";
 import { resolveAuthenticatedStaff } from "../../lib/auth/server-auth";
 import DemoLoginGate from "./demo-login-gate";
 import LoginView from "../login-view";
@@ -9,7 +8,8 @@ import { ServiceUnavailableView } from "../components/shared/ServiceUnavailableV
 export const dynamic = "force-dynamic";
 
 const DENIED_MESSAGES: Record<string, string> = {
-  family_unavailable: "Your family account is not active or verified. Contact your school.",
+  family_unavailable:
+    "Family accounts are not enabled in this two-role staff pilot. Sign in with a school administrator or teacher account.",
   inactive_or_missing_staff: "Your staff profile is inactive or not provisioned for this school.",
   suspended_school: "This school account is currently suspended or archived.",
   mfa_db_check_failed: "Administrator MFA verification failed.",
@@ -41,7 +41,6 @@ export default async function LoginPage({
     redirect("/mfa");
   }
 
-  if(auth.status==="denied"&&auth.reason==="family_unavailable"){const family=await resolveLiveFamily();if(family.status==="ready"||family.status==="migration_required"||family.status==="unavailable")redirect("/student");}
   const errorKey = auth.status === "denied" ? auth.reason : params.error;
   const initialError = errorKey ? DENIED_MESSAGES[errorKey] ?? "Access denied." : undefined;
 

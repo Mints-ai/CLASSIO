@@ -115,13 +115,6 @@ export default function LoginView({
 
       try {
         const supabase = createSupabaseBrowserClient();
-        if(role==="student"){
-          const {error:otpError}=await supabase.auth.signInWithOtp({email:trimmedEmail,options:{shouldCreateUser:false,emailRedirectTo: window.location.origin+"/auth/callback?next=/student"}});
-          setSubmitting(false);
-          if(otpError)setError("Unable to send the sign-in link. Check your verified family account or contact the school.");
-          else setNotice("Check your email for the secure sign-in link. Only existing verified family accounts can use the portal.");
-          return;
-        }
         const { error: signInError } = await supabase.auth.signInWithPassword({
           email: trimmedEmail,
           password,
@@ -168,7 +161,8 @@ export default function LoginView({
     signInDemo({ role });
   }
 
-  const isStudent = role === "student";
+  const visibleRoles: readonly Role[] = isSupabaseMode ? ["management", "teacher"] : ROLES;
+  const isStudent = !isSupabaseMode && role === "student";
   const selectedStudentId = identifier.trim().toUpperCase();
 
   return (
@@ -219,11 +213,11 @@ export default function LoginView({
             </div>
 
             <div
-              className="mt-6 grid grid-cols-3 gap-1 rounded-full bg-[#F5F6FA] p-1"
+              className={`mt-6 grid ${isSupabaseMode ? "grid-cols-2" : "grid-cols-3"} gap-1 rounded-full bg-[#F5F6FA] p-1`}
               role="group"
               aria-label="Portal role"
             >
-              {ROLES.map((item) => (
+              {visibleRoles.map((item) => (
                 <button
                   key={item}
                   type="button"
@@ -352,11 +346,14 @@ export default function LoginView({
                   disabled={submitting}
                   className="flex w-full items-center justify-between rounded-full bg-[#18181B] px-5 py-3 text-sm font-medium text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-slate-800 active:scale-[0.985] disabled:opacity-60"
                 >
-                  <span>{submitting ? "Signing in…" : isSupabaseMode&&isStudent?"Send secure sign-in link":`Sign in as ${ROLE_LABELS[role]}`}</span>
+                  <span>{submitting ? "Signing in…" : `Sign in as ${ROLE_LABELS[role]}`}</span>
                   <ArrowRight className="h-4 w-4" />
                 </button>
-                {isSupabaseMode&&isStudent&&<a href="/family/invite" className="block text-center text-sm font-medium text-indigo-700 underline">Activate a new family invitation</a>}
-                {isSupabaseMode&&!isStudent&&<a href="/staff/invite" className="block text-center text-sm font-medium text-indigo-700 underline">Activate a verified staff invitation</a>}
+                {isSupabaseMode && (
+                  <a href="/staff/invite" className="block text-center text-sm font-medium text-indigo-700 underline">
+                    Activate a verified staff invitation
+                  </a>
+                )}
               </form>
             )}
           </section>

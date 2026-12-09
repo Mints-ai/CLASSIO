@@ -15,6 +15,8 @@
 
 begin;
 
+do $$ begin if to_regclass('public.deployment_settings') is not null then update public.deployment_settings set bool_value = false where key = 'staff_only_pilot'; end if; end $$;
+
 set local search_path = public, auth, extensions, pg_temp;
 
 -- Create a verified family link target later for our newly admitted pupil

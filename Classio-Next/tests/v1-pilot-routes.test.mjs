@@ -119,6 +119,7 @@ describe("/api/v1 Two-Role Pilot Routes", () => {
             return { data: { version: 2, last_saved_at: null, draft: null, marks: {}, corrections: [] }, error: null };
           }
           if (fn === "save_class_attendance_draft") return { data: "2026-12-09T10:00:00Z", error: null };
+          if (fn === "discard_class_attendance_draft") return { data: true, error: null };
           if (fn === "save_class_attendance_register") {
             if (simulateConflict) return { data: null, error: { code: "40001", message: "Version mismatch" } };
             return { data: { version: 3, saved_count: 1, correction_count: 1, idempotent: false }, error: null };
@@ -161,6 +162,31 @@ describe("/api/v1 Two-Role Pilot Routes", () => {
       deps
     );
     assert.equal(okDraft.status, 200);
+    assert.equal(rpcCalls.at(-1).args.p_reconcile, false);
+
+    const okReconcile = await handleV1AttendancePost(
+      makePost("/api/v1/attendance", {
+        action: "reconcile_draft",
+        classId: CLASS_ID,
+        date: "2026-12-09",
+        baseVersion: 2,
+        marks: [{ enrollment_id: ENR_ID, status: "absent" }],
+      }),
+      deps
+    );
+    assert.equal(okReconcile.status, 200);
+    assert.equal(rpcCalls.at(-1).args.p_reconcile, true);
+
+    const okDiscard = await handleV1AttendancePost(
+      makePost("/api/v1/attendance", {
+        action: "discard_draft",
+        classId: CLASS_ID,
+        date: "2026-12-09",
+      }),
+      deps
+    );
+    assert.equal(okDiscard.status, 200);
+    assert.equal(rpcCalls.at(-1).fn, "discard_class_attendance_draft");
 
     simulateConflict = true;
     const conflictRes = await handleV1AttendancePost(
@@ -196,13 +222,15 @@ describe("/api/v1 Two-Role Pilot Routes", () => {
 
   it("enforces teacher class authorization and management AAL2 approval on /api/v1/recaps", async () => {
     const rpcCalls = [];
+    const queriedTables = [];
     const makeClient = () => ({
       rpc: async (fn, args) => {
         rpcCalls.push({ fn, args });
         if (fn === "save_learning_post_idempotent") return { data: POST_ID, error: null };
         return { data: true, error: null };
       },
-      from() {
+      from(table) {
+        queriedTables.push(table);
         const q = {
           select: () => q,
           eq: () => q,
@@ -280,7 +308,26 @@ describe("/api/v1 Two-Role Pilot Routes", () => {
     assert.equal(rpcCalls.at(-1).fn, "transition_learning_post");
     assert.equal(rpcCalls.at(-1).args.p_status, "approved");
 
+    const teacherReplacement = await handleV1RecapsPost(
+      makePost("/api/v1/recaps", {
+        action: "save_draft",
+        yearId: YEAR_ID,
+        classId: CLASS_ID,
+        kind: "lesson_recap",
+        title: "Maths Fractions Recap v2",
+        body: "Updated fractions recap",
+        requestId: REQ_ID,
+        replacesPostId: POST_ID,
+      }),
+      teacherDeps
+    );
+    assert.equal(teacherReplacement.status, 200);
+    assert.equal(rpcCalls.at(-1).args.p_replaces_post_id, POST_ID);
+
     const recapsGet = await handleV1RecapsGet(makeGet("/api/v1/recaps"), adminDeps);
     assert.equal(recapsGet.status, 200);
+    const recapsPayload = await recapsGet.json();
+    assert.deepEqual(recapsPayload.responses, []);
+    assert.equal(queriedTables.includes("family_learning_responses"), false);
   });
 });

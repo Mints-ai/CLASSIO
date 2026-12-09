@@ -98,6 +98,18 @@ export async function updateSupabaseSession(
   const hasUser = !error && Boolean(data?.claims?.sub);
   const { pathname } = request.nextUrl;
 
+  if (
+    pathname === "/student" ||
+    pathname.startsWith("/student/") ||
+    pathname === "/family/invite" ||
+    pathname.startsWith("/family/invite/")
+  ) {
+    const loginUrl = request.nextUrl.clone();
+    loginUrl.pathname = "/login";
+    loginUrl.search = "?error=family_unavailable";
+    return redirectWithCookies(loginUrl, supabaseResponse);
+  }
+
   if (!hasUser && isProtectedPath(pathname)) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";

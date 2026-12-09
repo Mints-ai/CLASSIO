@@ -29,7 +29,7 @@ export type Conversation={id:string;school_id:string;enrollment_id:string;pupil_
 export type FamilyMessage={id:string;school_id:string;thread_id:string;sender_user_id:string;sender_role:"teacher"|"family";body:string;request_id:string;created_at:string};
 export type LearningKind="notice"|"homework"|"event"|"activity"|"lesson_recap"|"material";
 export type LearningStatus="draft"|"pending_approval"|"approved"|"changes_requested"|"archived";
-export type LearningPost={id:string;school_id:string;academic_year_id:string;class_id:string|null;author_staff_id:string;kind:LearningKind;title:string;body:string;due_date:string|null;event_location:string;status:LearningStatus;review_note:string;approved_by:string|null;approved_at:string|null;created_at:string;updated_at:string};
+export type LearningPost={id:string;school_id:string;academic_year_id:string;class_id:string|null;author_staff_id:string;kind:LearningKind;title:string;body:string;due_date:string|null;event_location:string;status:LearningStatus;review_note:string;replaces_post_id?:string|null;approved_by:string|null;approved_at:string|null;created_at:string;updated_at:string};
 export type FamilyLearningPost=Pick<LearningPost,"id"|"school_id"|"kind"|"title"|"body"|"due_date"|"event_location"|"created_at">&{response:string|null};
 export type LearningAttachment={id:string;object_path:string;filename:string;mime_type:string;size_bytes:number;status:"ready"|"pending"};
 export type SchoolFamilyLink={family_id:string;family_name:string;family_status:string;link_id:string;student_id:string;pupil_name:string;link_status:string;invitation_id:string|null;invitation_status:string|null;expires_at:string|null};
@@ -104,11 +104,13 @@ export type AttendanceCorrection = {
 export type AttendanceDraft = {
   marks: { enrollment_id: string; status: AttendanceStatus }[];
   base_version: number;
+  conflict?: boolean;
   updated_at: string;
 };
 export type ClassAttendanceState = {
   version: number;
   last_saved_at: string | null;
+  conflict?: boolean;
   draft: AttendanceDraft | null;
   marks: Record<string, AttendanceStatus>;
   corrections: AttendanceCorrection[];
@@ -306,7 +308,7 @@ export interface Database {
       list_my_conversations:{Args:Record<string,never>;Returns:Conversation[]};
       send_family_teacher_message:{Args:{p_school_id:string;p_thread_id:string;p_body:string;p_request_id:string};Returns:string};
       save_learning_post:{Args:{p_school_id:string;p_year_id:string;p_class_id:string|null;p_kind:LearningKind;p_title:string;p_body:string;p_due_date:string|null;p_location:string;p_id?:string;p_expected_updated_at?:string};Returns:string};
-      save_learning_post_idempotent:{Args:{p_school_id:string;p_year_id:string;p_class_id:string|null;p_kind:LearningKind;p_title:string;p_body:string;p_due_date:string|null;p_location:string;p_request_id:string;p_id?:string;p_expected_updated_at?:string};Returns:string};
+      save_learning_post_idempotent:{Args:{p_school_id:string;p_year_id:string;p_class_id:string|null;p_kind:LearningKind;p_title:string;p_body:string;p_due_date:string|null;p_location:string;p_request_id:string;p_id?:string;p_expected_updated_at?:string;p_replaces_post_id?:string|null};Returns:string};
       transition_learning_post:{Args:{p_school_id:string;p_post_id:string;p_status:LearningStatus;p_note:string;p_expected_updated_at:string};Returns:boolean};
       get_my_child_learning_posts:{Args:{p_enrollment_id:string};Returns:FamilyLearningPost[]};
       set_family_learning_response:{Args:{p_post_id:string;p_enrollment_id:string;p_response:string};Returns:boolean};
@@ -342,7 +344,8 @@ export interface Database {
       admin_revoke_staff_invitation:{Args:{p_school_id:string;p_invitation_id:string};Returns:boolean};
       check_staff_invitation:{Args:{p_email:string;p_token:string};Returns:boolean};
       redeem_staff_invitation:{Args:{p_token:string};Returns:{school_id:string;staff_id:string;staff_role:StaffRole;status:string}};
-      save_class_attendance_draft:{Args:{p_school_id:string;p_class_id:string;p_attendance_date:string;p_base_version:number;p_marks:{enrollment_id:string;status:AttendanceStatus}[]};Returns:string};
+      save_class_attendance_draft:{Args:{p_school_id:string;p_class_id:string;p_attendance_date:string;p_base_version:number;p_marks:{enrollment_id:string;status:AttendanceStatus}[];p_reconcile?:boolean};Returns:string};
+      discard_class_attendance_draft:{Args:{p_school_id:string;p_class_id:string;p_attendance_date:string};Returns:boolean};
       save_class_attendance_register:{Args:{p_school_id:string;p_class_id:string;p_attendance_date:string;p_expected_version:number;p_entries:{enrollment_id:string;status:AttendanceStatus}[];p_request_id:string;p_reason?:string};Returns:{version:number;saved_count:number;correction_count:number;idempotent:boolean}};
       get_class_attendance_state:{Args:{p_school_id:string;p_class_id:string;p_attendance_date:string};Returns:ClassAttendanceState};
       get_my_child_attendance:{Args:{p_enrollment_id:string};Returns:{attendance_date:string;status:AttendanceStatus}[]};

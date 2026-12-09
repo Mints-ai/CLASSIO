@@ -61,7 +61,12 @@ async function postAdminJson(endpoint: string, payload: Record<string, unknown>)
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
-  const data = (await response.json().catch(() => ({}))) as { error?: string; ok?: boolean; authStatus?: string; authAdminConfigured?: boolean };
+  const data = (await response.json().catch(() => ({}))) as {
+    error?: string;
+    ok?: boolean;
+    authStatus?: string;
+    invitationId?: string | null;
+  };
   if (!response.ok) {
     throw new Error(data.error || "Could not complete request.");
   }
@@ -207,21 +212,25 @@ export function LiveAcademicWorkspace({
     const val = (k: string) => String(f.get(k) ?? "").trim();
 
     if (modal.kind === "provision") {
+      const email = val("email");
       const ok = await runAction(async () => {
+        const pair = await staffInviteTokenPair();
         const res = await postAdminJson("/api/v1/roster", {
           action: "provision",
-          email: val("email"),
+          email,
           fullName: val("fullName"),
           staffRole: val("staffRole"),
           title: val("title"),
-          temporaryPassword: String(f.get("temporaryPassword") ?? ""),
-          provisionAuthAccount: f.get("provisionAuthAccount") === "on",
+          tokenHash: pair.hash,
         });
-        if (res.authStatus === "created") return "Staff account created and linked.";
-        if (res.authStatus === "invited") return "Staff invitation sent and record provisioned.";
-        return res.authAdminConfigured
-          ? "Staff record provisioned and linked if verified Auth account existed."
-          : "Staff record saved. Issue a verified staff invite below so they can activate their login.";
+        if (res.authStatus === "verified_linked") {
+          return "Staff record updated (existing verified Auth link preserved).";
+        }
+        if (res.invitationId) {
+          setIssuedInvite({ email: email.toLowerCase(), token: pair.token });
+          return `Staff record provisioned and verified invitation issued for ${email.toLowerCase()}.`;
+        }
+        return "Staff record saved. Issue a verified staff invite so they can activate their login.";
       });
       if (ok) setModal(null);
       return;
@@ -928,14 +937,10 @@ export function LiveAcademicWorkspace({
                     Title (optional)
                     <input name="title" maxLength={150} placeholder="e.g. Class 4B Teacher" className={field} />
                   </label>
-                  <label className="flex items-center gap-2 text-xs">
-                    <input type="checkbox" name="provisionAuthAccount" defaultChecked />
-                    Create or invite Auth login when server admin key is configured
-                  </label>
-                  <label className="block">
-                    Temporary password (optional, min 8 chars)
-                    <input name="temporaryPassword" type="password" minLength={8} className={field} />
-                  </label>
+                  <p className="rounded-xl bg-amber-50 p-2.5 text-xs text-amber-900 dark:bg-amber-950/60 dark:text-amber-200">
+                    New staff accounts activate login only after accepting a verified one-time invitation link on{" "}
+                    <code>/staff/invite</code> with a confirmed email address matching the staff email.
+                  </p>
                 </>
               )}
 
