@@ -1,36 +1,121 @@
 "use client";
-import {useState,type FormEvent} from "react";
-import {createSupabaseBrowserClient} from "../../../lib/supabase/client";
-import type {TimetablePeriod} from "../../../lib/types/database";
-import type {TimetableResult} from "../../../lib/academics/live-timetable";
-import type {AcademicResult} from "../../../lib/academics/live-academics";
-import {SharedModalBackdrop} from "./BentoShell";
-const days=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
-const panel="rounded-[24px] border border-white/90 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#181A2A]";
-const field="mt-1 block w-full rounded-xl border border-slate-200 bg-white p-2.5 dark:border-white/15 dark:bg-[#171725]";
-const btn="rounded-full bg-indigo-700 px-4 py-2 text-sm text-white disabled:opacity-50";
-export const clock=(n:number)=>String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0");
-const minutes=(s:string)=>{const [h,m]=s.split(":").map(Number);return h*60+m;};
-type Draft=Pick<TimetablePeriod,"class_id"|"teacher_id"|"day_of_week"|"start_minute"|"end_minute"|"subject"|"title"|"room"|"description">&{id?:string;updated_at?:string};
-export function LiveTimetableWorkspace({result,academics,schoolId,staffId,isAdmin,onRefresh}:{result:TimetableResult;academics:AcademicResult;schoolId:string;staffId:string;isAdmin:boolean;onRefresh:()=>void}){
- const [classFilter,setClassFilter]=useState("all"),[mine,setMine]=useState(!isAdmin),[draft,setDraft]=useState<Draft|null>(null),[removing,setRemoving]=useState<TimetablePeriod|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[success,setSuccess]=useState("");
- if(result.status!=="ready"||academics.status!=="ready")return <section className={panel}><h2 className="font-semibold">Timetable unavailable</h2><p className="mt-2 text-sm text-slate-500">{result.status==="migration_required"?"The timetable database migration is not installed.":"The live timetable could not be loaded."} No sample data is displayed.</p><button className={btn+" mt-3"} onClick={onRefresh}>Retry</button></section>;
- const {year,classes}=academics.data;
- const selectedTeachers=classes.find(c=>c.id===draft?.class_id)?.teachers??[];
- const names=new Map(classes.flatMap(c=>c.teachers.map(t=>[t.id,t.name] as const)));
- const open=(p?:TimetablePeriod)=>{setError("");setSuccess("");setDraft(p??{class_id:classes[0]?.id??"",teacher_id:classes[0]?.teachers[0]?.id??"",day_of_week:1,start_minute:540,end_minute:585,subject:"",title:"",room:"",description:""});};
- const update=async(action:()=>PromiseLike<{error:{code?:string}|null;data:unknown}>,message:string)=>{
-  if(busy)return false;setBusy(true);setError("");setSuccess("");
-  try{const {data,error:e}=await action();if(e||!data){setError(e?.code==="23P01"?"Overlapping class, teacher or room booking. Choose another time.":e?.code==="40001"?"This period changed. Refresh before editing.":"Could not save the timetable change.");return false;}setSuccess(message);onRefresh();return true;}catch{setError("Connection unavailable.");return false;}finally{setBusy(false);}
- };
- const save=async(e:FormEvent)=>{e.preventDefault();if(!draft||!year||draft.end_minute<=draft.start_minute||!draft.teacher_id){setError("Select a teacher and a valid start/end time.");return;}const d=draft;const ok=await update(()=>createSupabaseBrowserClient().rpc("save_timetable_period",{p_school_id:schoolId,p_year_id:year.id,p_class_id:d.class_id,p_teacher_id:d.teacher_id,p_day:d.day_of_week,p_start:d.start_minute,p_end:d.end_minute,p_subject:d.subject,p_title:d.title,p_room:d.room,p_description:d.description,...(d.id?{p_id:d.id,p_expected_updated_at:d.updated_at}: {})}),"Timetable saved to Supabase.");if(ok)setDraft(null);};
- const rows=result.periods.filter(p=>(classFilter==="all"||p.class_id===classFilter)&&(!mine||p.teacher_id===staffId));
- return <section className={panel}><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-semibold">Weekly timetable</h2><p className="text-sm text-slate-500">Live · {year?.name??"No current academic year"}</p></div>{isAdmin&&<button className={btn} disabled={!year||!classes.length||busy} onClick={()=>open()}>Add period</button>}</div>
- {success&&<p role="status" className="mt-3 text-sm text-emerald-700">{success}</p>}{error&&!draft&&!removing&&<p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}
- <div className="mt-4 flex flex-wrap items-end gap-3"><label className="min-w-[160px] flex-1 text-sm">Class<select className={field} value={classFilter} onChange={e=>setClassFilter(e.target.value)}><option value="all">All accessible classes</option>{classes.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>{!isAdmin&&<label className="flex items-center gap-2 py-2 text-sm"><input type="checkbox" checked={mine} onChange={e=>setMine(e.target.checked)}/> My teaching schedule only</label>}</div>
- {!rows.length&&<p className="mt-5 rounded-xl bg-slate-50 p-4 text-sm text-slate-500 dark:bg-white/5">No periods scheduled for this view.</p>}
- {days.map((day,i)=>{const items=rows.filter(p=>p.day_of_week===i+1);return <div key={day} className="mt-5"><h3 className="rounded-xl bg-slate-100 px-3 py-2 text-sm font-medium dark:bg-white/10">{day}</h3>{items.length?items.map(p=><article key={p.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 py-3 dark:border-white/10"><div><p className="text-xs text-indigo-600 dark:text-indigo-300">{clock(p.start_minute)}–{clock(p.end_minute)} · {classes.find(c=>c.id===p.class_id)?.name}</p><p className="font-medium">{p.subject} · {p.title}</p><p className="text-xs text-slate-500">{names.get(p.teacher_id)??"Assigned teacher"}{p.room?" · "+p.room:""}</p>{p.description&&<p className="mt-1 text-xs">{p.description}</p>}</div>{isAdmin&&<div className="flex gap-2"><button className="rounded-full border px-3 py-1.5 text-xs" onClick={()=>open(p)}>Edit</button><button className="rounded-full border px-3 py-1.5 text-xs text-red-600" onClick={()=>{setError("");setRemoving(p);}}>Remove</button></div>}</article>):<p className="px-3 py-2 text-xs text-slate-500">No periods</p>}</div>;})}
- {draft&&<SharedModalBackdrop title={draft.id?"Edit period":"Add weekly period"} onClose={()=>!busy&&setDraft(null)}><form onSubmit={save} className="space-y-3 text-sm"><label className="block">Class<select className={field} value={draft.class_id} onChange={e=>{const c=classes.find(c=>c.id===e.target.value);setDraft({...draft,class_id:e.target.value,teacher_id:c?.teachers[0]?.id??""});}}>{classes.map(c=><option value={c.id} key={c.id}>{c.name}</option>)}</select></label><label className="block">Teacher<select className={field} required value={draft.teacher_id} onChange={e=>setDraft({...draft,teacher_id:e.target.value})}><option value="">Select assigned teacher</option>{selectedTeachers.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label><label className="block">Day<select className={field} value={draft.day_of_week} onChange={e=>setDraft({...draft,day_of_week:Number(e.target.value)})}>{days.map((d,i)=><option value={i+1} key={d}>{d}</option>)}</select></label><div className="grid grid-cols-2 gap-2"><label>Start<input className={field} type="time" required min="08:00" max="17:59" value={clock(draft.start_minute)} onChange={e=>setDraft({...draft,start_minute:minutes(e.target.value)})}/></label><label>End<input className={field} type="time" required min="08:01" max="18:00" value={clock(draft.end_minute)} onChange={e=>setDraft({...draft,end_minute:minutes(e.target.value)})}/></label></div>{(["subject","title","room","description"] as const).map(k=><label key={k} className="block capitalize">{k}<input className={field} required={k==="subject"||k==="title"} maxLength={k==="description"?1000:k==="title"?180:100} value={draft[k]} onChange={e=>setDraft({...draft,[k]:e.target.value})}/></label>)}{error&&<p role="alert" className="text-red-600">{error}</p>}<button className={btn} disabled={busy}>Save period</button></form></SharedModalBackdrop>}
- {removing&&<SharedModalBackdrop title="Remove timetable period?" subtitle={removing.title} onClose={()=>!busy&&setRemoving(null)}><p className="text-sm">This removes the scheduled period for all staff and families.</p>{error&&<p role="alert" className="text-red-600">{error}</p>}<button className="mt-3 rounded-full bg-red-700 px-4 py-2 text-white" disabled={busy} onClick={async()=>{if(await update(()=>createSupabaseBrowserClient().rpc("remove_timetable_period",{p_school_id:schoolId,p_id:removing.id,p_expected_updated_at:removing.updated_at}),"Period removed."))setRemoving(null);}}>Remove period</button></SharedModalBackdrop>}
- </section>;
+
+import { useState } from "react";
+import { createSupabaseBrowserClient } from "../../../lib/supabase/client";
+import type { TimetableResult } from "../../../lib/academics/live-timetable";
+import type { AcademicResult } from "../../../lib/academics/live-academics";
+import { TimetableEditor, type EditorPeriod } from "./TimetableEditor";
+
+const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+  .map((label, index) => ({ label, dayShort: label.slice(0, 3), dayKey: String(index + 1) }));
+const limits = { title: 180, subject: 100, room: 100, description: 1000 };
+const panel = "rounded-[24px] border border-white/90 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#181A2A]";
+const stale = "This period changed. Close this dialog and reopen the refreshed period.";
+
+export const clock = (minute: number) =>
+  String(Math.floor(minute / 60)).padStart(2, "0") + ":" + String(minute % 60).padStart(2, "0");
+
+function minutes(time: string) {
+  const [hour, minute] = time.split(":").map(Number);
+  return hour * 60 + minute;
+}
+
+export function LiveTimetableWorkspace({ result, academics, schoolId, staffId, isAdmin, onRefresh }: {
+  result: TimetableResult;
+  academics: AcademicResult;
+  schoolId: string;
+  staffId: string;
+  isAdmin: boolean;
+  onRefresh: () => void;
+}) {
+  const [success, setSuccess] = useState("");
+  if (!isAdmin) return null;
+  if (result.status !== "ready" || academics.status !== "ready") {
+    return (
+      <section className={panel}>
+        <h2 className="font-medium">Timetable unavailable</h2>
+        <p role="alert" className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+          {result.status === "migration_required" ? "The timetable database migration is not installed." : "The live timetable could not be loaded."}
+        </p>
+        <button className="mt-3 rounded-full border px-4 py-2 text-sm" type="button" onClick={onRefresh}>Retry</button>
+      </section>
+    );
+  }
+
+  const { year, classes, staff } = academics.data;
+  if (!year || !classes.length) {
+    return <p role="status" className={panel}>{year ? "No classes in the current academic year." : "No current academic year is configured."}</p>;
+  }
+  const yearId = year.id;
+  const classIds = new Set(classes.map((item) => item.id));
+  const names = new Map(staff.map((item) => [item.id, item.full_name]));
+  const activeTeachers = new Set(staff.filter((item) => item.is_active && item.staff_role === "teacher").map((item) => item.id));
+  const teachersForClass = (id: string) => classes.find((item) => item.id === id)?.teachers
+    .filter((teacher) => activeTeachers.has(teacher.id)) ?? [];
+  const periods: EditorPeriod[] = result.periods.filter((period) =>
+    period.school_id === schoolId && period.academic_year_id === yearId && classIds.has(period.class_id)
+  ).map((period) => ({
+    id: period.id, grade: period.class_id, dayKey: String(period.day_of_week),
+    teacherId: period.teacher_id, updatedAt: period.updated_at,
+    time: clock(period.start_minute), endTime: clock(period.end_minute),
+    subject: period.subject, title: period.title, room: period.room, description: period.description,
+  }));
+
+  async function savePeriod(draft: EditorPeriod, original?: EditorPeriod) {
+    const start = minutes(draft.time), end = minutes(draft.endTime);
+    if (!teachersForClass(draft.grade).some((teacher) => teacher.id === draft.teacherId)
+      || !Number.isInteger(start) || !Number.isInteger(end) || start < 480 || end > 1080 || end <= start) {
+      return "Select an assigned teacher and a valid start and end time.";
+    }
+    if (original && !original.updatedAt) return stale;
+    setSuccess("");
+    const { data, error } = await createSupabaseBrowserClient().rpc("save_timetable_period", {
+      p_school_id: schoolId, p_year_id: yearId, p_class_id: draft.grade, p_teacher_id: draft.teacherId,
+      p_day: Number(draft.dayKey), p_start: start, p_end: end, p_subject: draft.subject,
+      p_title: draft.title, p_room: draft.room, p_description: draft.description,
+      ...(original ? { p_id: original.id, p_expected_updated_at: original.updatedAt } : {}),
+    });
+    if (error?.code === "23P01") return "Overlapping class, teacher or room booking. Choose another time.";
+    if (error?.code === "40001") {
+      onRefresh();
+      return stale;
+    }
+    return error || !data ? "Could not save the timetable change." : null;
+  }
+
+  async function removePeriod(period: EditorPeriod) {
+    if (!period.updatedAt) return stale;
+    setSuccess("");
+    const { data, error } = await createSupabaseBrowserClient().rpc("remove_timetable_period", {
+      p_school_id: schoolId, p_id: period.id, p_expected_updated_at: period.updatedAt,
+    });
+    if (!error && data === false) {
+      onRefresh();
+      return stale;
+    }
+    return error || data !== true ? "Could not remove the timetable period." : null;
+  }
+
+  const today = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", weekday: "short" }).format(new Date());
+  return (
+    <>
+      {success && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">{success}</p>}
+      <TimetableEditor
+        key={JSON.stringify([schoolId, staffId, yearId])}
+        initialGrade={classes[0].id}
+        initialDay={days.find((day) => day.dayShort === today)?.dayKey ?? "1"}
+        classes={classes}
+        days={days}
+        periods={periods}
+        teachersForClass={teachersForClass}
+        getTeacherName={(id) => names.get(id) ?? "Assigned teacher"}
+        defaultTeacher={(id) => teachersForClass(id)[0]?.id ?? ""}
+        savePeriod={savePeriod}
+        removePeriod={removePeriod}
+        onSaved={(message) => { setSuccess(message); onRefresh(); }}
+        onRefresh={onRefresh}
+        limits={limits}
+      />
+    </>
+  );
 }

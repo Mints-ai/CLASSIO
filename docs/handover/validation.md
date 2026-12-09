@@ -21,6 +21,17 @@ The cleanup counts are for the fixture period, fixture assignment and total
 Sunrise development teacher assignments, in that order.
 [Teacher timetable runbook](phase6-timetable.md#hosted-acceptance-still-required)
 
+## Administrator timetable hosted smoke · 9 December 2026
+
+| Evidence | Result and scope |
+| --- | --- |
+| Hosted browser · Sunrise AAL2 | The administrator opened **Timetable** in `classio-dev`, added a temporary period and confirmed it persisted. Overlap rejection and stale edit rejection were observed. |
+| Hosted removal · operator confirmed | A stale removal was rejected. A fresh removal succeeded. |
+| Final read-only check | Returned `remaining = 0` for the recorded fixture ID. |
+| Coverage limits | The Phase 6 PostgreSQL suite was not rerun. Hosted cross-school and historical timetable visibility remain untested. |
+
+[Administrator timetable runbook](phase6-admin-timetable.md)
+
 ## Phase 8 development acceptance for 48227c6
 
 The open merge combines `1a62701` and pinned Phase 8 commit `48227c6`. Acceptance is limited to the development checkpoint and the evidence below. [Phase 8 handover and release gates](phase8-communications.md#development-integration-acceptance)
