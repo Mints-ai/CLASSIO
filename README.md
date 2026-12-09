@@ -12,7 +12,7 @@ Classio brings daily school operations, classroom activity, and child-specific p
 
 | Workspace | What it covers |
 | --- | --- |
-| **School administration** | Oversee classes and staff, review teacher submissions, publish notices, and manage admissions, pupil records, attendance, fees, class timetables, progress reports, and transport. |
+| **School administration** | Oversee classes, academic years, and staff provisioning/assignments; manage admissions, pupil transfers and year rollover, attendance, fees, class timetables, progress reports, transport, and family links. |
 | **Teachers** | View teaching schedules, receive class-specific enrolment notifications, mark attendance, draft lesson recaps, organise learning materials, and record pupil observations, track support actions, and manage the transport boarding register. |
 | **Parents and guardians** | Follow a child’s school day, timetable, learning materials, homework, attendance, fees, shared progress updates, school notices, activities, and their child’s transport updates. |
 
@@ -29,16 +29,22 @@ School administrators can record full or partial payments in **Fees**, see the u
 ## Supabase integration
 
 The main branch supports a separate authenticated Supabase live mode. The
-classio-dev database includes admissions, enrollment notifications, attendance,
-timetables, fee ledger, transport, assessment, verified family onboarding,
-private parent–teacher messaging, approved learning posts and private PDF/video
-storage. The final communications and storage migrations were applied to
-classio-dev on 3 December 2026 and verified for RLS and private bucket settings.
-See [application setup](Classio-Next/README.md#live-supabase-mode-phases-58),
+schema and live workspaces cover admissions, enrollment notifications, daily
+attendance (including the live teacher register), timetables, fee ledger,
+transport, assessments, verified family onboarding, private parent–teacher
+messaging, approved learning posts and private PDF/video storage, guardian
+privacy hardening (`202612080001`), AAL2 administrator staff provisioning and
+class assignments (`202612090001`), and atomic pupil transfers and academic-year
+rollover (`202612090002`) with preserved historical enrolment views for admins
+and verified families.
+
+The Phase 5–8 migrations were previously applied to `classio-dev`; apply
+`202612080001`, `202612090001`, and `202612090002` after reviewing your target
+project's migration history. See [application setup](Classio-Next/README.md#live-supabase-mode-phases-58),
 [operations checkpoint](docs/handover/phase7-operations.md), and
 [communications and learning checkpoint](docs/handover/phase8-communications.md).
-The prototype remains separate; managed Auth/Storage end-to-end role testing,
-migration-history reconciliation and hosting are still pending.
+The prototype remains separate; hosted end-to-end role testing,
+migration-history reconciliation and production hosting remain separate gates.
 
 ## Getting started
 
@@ -71,9 +77,10 @@ flowchart LR
 | --- | --- |
 | [`Classio-Next/app/`](Classio-Next/app/) | Application routes, role navigation, and workspace components |
 | [`Classio-Next/app/components/shared/`](Classio-Next/app/components/shared/) | Shared dashboard components, browser persistence, and pupil observation data |
-| [`Classio-Next/app/api/`](Classio-Next/app/api/) | Experimental persistence endpoints and a Moodle integration entry point |
-| [`Classio-Next/lib/`](Classio-Next/lib/) | Session, HTTP, and database utilities |
+| [`Classio-Next/app/api/`](Classio-Next/app/api/) | Auth logout, AAL2 admin staff/enrolment endpoints (`/api/admin/*`), experimental demo endpoints, and Moodle entry point |
+| [`Classio-Next/lib/`](Classio-Next/lib/) | Auth, Supabase helpers, server-enforced academic/admin handlers, session, and database utilities |
 | [`Classio-Next/database/`](Classio-Next/database/) | PostgreSQL schema for local development |
+| [`supabase/`](supabase/) | Supabase SQL migrations, synthetic dev seed, and SQL test suites (`01`–`12`) |
 | [`Classio-Next/worker/`](Classio-Next/worker/) and [`Classio-Next/drizzle/`](Classio-Next/drizzle/) | Hosted demo Worker and D1 notification schema |
 
 ## Development status

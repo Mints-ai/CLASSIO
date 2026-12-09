@@ -21,6 +21,14 @@ npm run build
 npm start
 ```
 
+On Windows, if Turbopack fails during CSS worker builds, use `npx next build --webpack`.
+
+Run the offline Node.js unit and integration suite from `Classio-Next/`:
+
+```bash
+node --import ./tests/register-loader.mjs --test tests/*.test.mjs tests/phase33/*.test.mjs
+```
+
 Run `npm start` after building to serve the compiled application locally.
 
 ## PostgreSQL development
@@ -85,23 +93,38 @@ Set these environment variable names in your local or approved hosting environme
 NEXT_PUBLIC_CLASSIO_AUTH_MODE=supabase
 NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<publishable-key>
+# Optional (server-only): enables creating/inviting Auth users directly from
+# /api/admin/staff; without it, existing Auth users are still linked by email.
+SUPABASE_SERVICE_ROLE_KEY=<service-role-key>
 ```
 
 Do not commit environment files, service-role keys, or login credentials. The
-school admin retains MFA; teachers and verified families use RLS-scoped reads.
-School administrators manage admissions, timetables, fees, routes and reports;
-teachers receive enrollment notices and record attendance, boarding and scores.
-Verified parents with existing accounts see only their linked current child's
-timetable, attendance, fee balance, transport and results. Live mode also includes
-verified family invitations, private parent–teacher messages, approved homework,
-learning materials, notices, activities, events and private PDF/video storage.
+school admin retains MFA (`aal2`); teachers and verified families use RLS-scoped reads.
+School administrators manage admissions, staff provisioning and deactivation,
+teacher-class assignments by academic year, pupil transfers and academic-year
+rollover, timetables, fees, routes and reports; teachers receive enrollment
+notices and record daily attendance (via the live teacher register), boarding
+and scores.
+Verified parents with existing accounts see their linked current child's
+timetable, attendance, fee balance, transport, results, and approved learning
+posts, and can view preserved attendance, fee, and assessment history on prior
+enrolments after transfers or year rollover. Live mode also includes verified
+family invitations, private parent–teacher messages, and private PDF/video
+storage.
 Configure the Supabase
 Auth redirect allowlist for the approved server origin's /auth/callback route.
 The demonstration mode remains separate and is never substituted for failed live
 queries.
 
-The five operational and communications migrations were applied manually to
-classio-dev. See
+The operational and communications migrations (`202612020001`–`202612030005`)
+were applied earlier to `classio-dev`. Review and apply
+`202612080001_guardian_privacy_and_auth_hardening.sql`,
+`202612090001_staff_provisioning_and_assignments.sql`, and
+`202612090002_transfers_rollover_and_history.sql` against an isolated database
+and reconcile your target project's migration ledger before applying.
+Automated SQL verification suites live under [`supabase/tests/`](../supabase/tests/)
+(`01`–`12`, including `11_staff_transfers_rollover_test.sql` and
+`12_complete_school_workflows_test.sql`). See
 the [phase 5 checkpoint](../docs/handover/phase5-integration.md),
 [phase 6 timetable](../docs/handover/phase6-timetable.md), and
 [phase 7 operations](../docs/handover/phase7-operations.md), and
