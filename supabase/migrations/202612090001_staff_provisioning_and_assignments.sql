@@ -73,6 +73,7 @@ begin
       into v_target_user_id
     from auth.users u
     where lower(coalesce(u.email, '')) = v_email
+      and u.email_confirmed_at is not null
     order by u.email_confirmed_at desc nulls last, u.id
     limit 1;
   end if;

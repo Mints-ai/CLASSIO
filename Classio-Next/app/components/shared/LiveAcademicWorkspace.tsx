@@ -45,6 +45,16 @@ type ModalState =
       admissionCode: string;
     };
 
+async function staffInviteTokenPair() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  const token = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  return {
+    token,
+    hash: Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join(""),
+  };
+}
+
 async function postAdminJson(endpoint: string, payload: Record<string, unknown>) {
   const response = await fetch(endpoint, {
     method: "POST",
@@ -80,6 +90,7 @@ export function LiveAcademicWorkspace({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
+  const [issuedInvite, setIssuedInvite] = useState<{ email: string; token: string } | null>(null);
   const [promoteYearId, setPromoteYearId] = useState("");
 
   if (view === "operations") {
@@ -197,7 +208,7 @@ export function LiveAcademicWorkspace({
 
     if (modal.kind === "provision") {
       const ok = await runAction(async () => {
-        const res = await postAdminJson("/api/admin/staff", {
+        const res = await postAdminJson("/api/v1/roster", {
           action: "provision",
           email: val("email"),
           fullName: val("fullName"),
@@ -209,8 +220,8 @@ export function LiveAcademicWorkspace({
         if (res.authStatus === "created") return "Staff account created and linked.";
         if (res.authStatus === "invited") return "Staff invitation sent and record provisioned.";
         return res.authAdminConfigured
-          ? "Staff record provisioned and linked if matching Auth account existed."
-          : "Staff record saved. Existing Auth accounts with this email are linked automatically.";
+          ? "Staff record provisioned and linked if verified Auth account existed."
+          : "Staff record saved. Issue a verified staff invite below so they can activate their login.";
       });
       if (ok) setModal(null);
       return;
@@ -218,7 +229,7 @@ export function LiveAcademicWorkspace({
 
     if (modal.kind === "assign") {
       const ok = await runAction(async () => {
-        await postAdminJson("/api/admin/staff", {
+        await postAdminJson("/api/v1/roster", {
           action: "assign_class",
           academicYearId: modal.academicYearId,
           classId: modal.classId,
@@ -233,7 +244,7 @@ export function LiveAcademicWorkspace({
 
     if (modal.kind === "create_year") {
       const ok = await runAction(async () => {
-        const res = (await postAdminJson("/api/admin/enrollments", {
+        const res = (await postAdminJson("/api/v1/roster", {
           action: "create_year",
           name: val("name"),
           startDate: val("startDate"),
@@ -249,7 +260,7 @@ export function LiveAcademicWorkspace({
 
     if (modal.kind === "create_class") {
       const ok = await runAction(async () => {
-        await postAdminJson("/api/admin/enrollments", {
+        await postAdminJson("/api/v1/roster", {
           action: "create_class",
           academicYearId: modal.academicYearId,
           gradeCode: val("gradeCode"),
@@ -264,7 +275,7 @@ export function LiveAcademicWorkspace({
 
     if (modal.kind === "transfer") {
       const ok = await runAction(async () => {
-        await postAdminJson("/api/admin/enrollments", {
+        await postAdminJson("/api/v1/roster", {
           action: "transfer",
           fromEnrollmentId: modal.enrollment.id,
           toClassId: val("toClassId"),
@@ -282,7 +293,7 @@ export function LiveAcademicWorkspace({
 
     if (modal.kind === "promote") {
       const ok = await runAction(async () => {
-        await postAdminJson("/api/admin/enrollments", {
+        await postAdminJson("/api/v1/roster", {
           action: "promote",
           fromEnrollmentId: modal.enrollment.id,
           toAcademicYearId: val("toAcademicYearId"),
@@ -386,7 +397,7 @@ export function LiveAcademicWorkspace({
                       onClick={() => {
                         if (window.confirm(`Set ${activeYearObj.name} as the current academic year for the school?`)) {
                           void runAction(async () => {
-                            await postAdminJson("/api/admin/enrollments", {
+                            await postAdminJson("/api/v1/roster", {
                               action: "set_current_year",
                               academicYearId: activeYearId,
                             });
@@ -451,7 +462,7 @@ export function LiveAcademicWorkspace({
                                 className="rounded-full border border-red-200 px-2.5 py-1 text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:text-red-300"
                                 onClick={() =>
                                   void runAction(async () => {
-                                    await postAdminJson("/api/admin/staff", {
+                                    await postAdminJson("/api/v1/roster", {
                                       action: "remove_assignment",
                                       academicYearId: activeYearId,
                                       classId: cls.id,
@@ -515,6 +526,9 @@ export function LiveAcademicWorkspace({
                 <div className="mt-3 divide-y divide-slate-100 dark:divide-white/10">
                   {staffList.map((row) => {
                     const isSelf = Boolean(staffId && row.id === staffId);
+                    const pendingInvite = adminData?.staffInvitations?.find(
+                      (inv) => inv.staff_id === row.id && inv.status === "pending"
+                    );
                     return (
                       <div key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                         <div>
@@ -536,7 +550,7 @@ export function LiveAcademicWorkspace({
                                   : "bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-200"
                               }`}
                             >
-                              {row.user_id ? "Linked Auth" : "Pending Auth link"}
+                              {row.user_id ? "Verified Auth" : pendingInvite ? "Invite pending" : "Pending invite"}
                             </span>
                           )}
                           <span
@@ -548,6 +562,45 @@ export function LiveAcademicWorkspace({
                           >
                             {row.is_active ? "Active" : "Inactive"}
                           </span>
+                          {!isSelf && !row.user_id && row.is_active && row.email && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              className={secondaryBtn}
+                              onClick={() =>
+                                void runAction(async () => {
+                                  const pair = await staffInviteTokenPair();
+                                  await postAdminJson("/api/v1/roster", {
+                                    action: "issue_staff_invite",
+                                    staffId: row.id,
+                                    tokenHash: pair.hash,
+                                  });
+                                  setIssuedInvite({ email: row.email, token: pair.token });
+                                  return `Verified staff invitation issued for ${row.email}.`;
+                                })
+                              }
+                            >
+                              {pendingInvite ? "Reissue invite" : "Issue invite"}
+                            </button>
+                          )}
+                          {!isSelf && pendingInvite && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              className={secondaryBtn}
+                              onClick={() =>
+                                void runAction(async () => {
+                                  await postAdminJson("/api/v1/roster", {
+                                    action: "revoke_staff_invite",
+                                    invitationId: pendingInvite.id,
+                                  });
+                                  return `Revoked staff invitation for ${row.email}.`;
+                                })
+                              }
+                            >
+                              Revoke invite
+                            </button>
+                          )}
                           {!isSelf && (
                             <button
                               type="button"
@@ -555,7 +608,7 @@ export function LiveAcademicWorkspace({
                               className={secondaryBtn}
                               onClick={() =>
                                 void runAction(async () => {
-                                  await postAdminJson("/api/admin/staff", {
+                                  await postAdminJson("/api/v1/roster", {
                                     action: "set_active",
                                     staffId: row.id,
                                     isActive: !row.is_active,
@@ -571,6 +624,31 @@ export function LiveAcademicWorkspace({
                       </div>
                     );
                   })}
+                </div>
+              )}
+              {issuedInvite && (
+                <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-slate-900">
+                  <p className="font-semibold">One-time verified staff invitation</p>
+                  <p className="mt-1 text-xs text-slate-700">
+                    Share this one-time code privately with {issuedInvite.email}. Only its SHA-256 hash is stored; it expires in 72 hours.
+                  </p>
+                  <code className="mt-2 block break-all rounded-lg bg-white p-2 text-xs">{issuedInvite.token}</code>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      className={secondaryBtn}
+                      onClick={() =>
+                        void navigator.clipboard.writeText(
+                          `${window.location.origin}/staff/invite?email=${encodeURIComponent(issuedInvite.email)}&token=${issuedInvite.token}`
+                        )
+                      }
+                    >
+                      Copy activation link
+                    </button>
+                    <button type="button" className="text-xs underline" onClick={() => setIssuedInvite(null)}>
+                      Hide code
+                    </button>
+                  </div>
                 </div>
               )}
             </section>

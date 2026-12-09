@@ -217,5 +217,48 @@ export async function handleAdminStaffPost(request: NextRequest, deps?: AdminSta
     return jsonNoStore({ ok: true, removed: Boolean(data) });
   }
 
+  if (action === "issue_staff_invite") {
+    const staffId = typeof body.staffId === "string" ? body.staffId.trim() : "";
+    const tokenHash = typeof body.tokenHash === "string" ? body.tokenHash.trim().toLowerCase() : "";
+    const expiresHours = typeof body.expiresHours === "number" ? Math.trunc(body.expiresHours) : 72;
+
+    if (!UUID_RE.test(staffId) || !/^[0-9a-f]{64}$/.test(tokenHash) || expiresHours < 1 || expiresHours > 336) {
+      return jsonNoStore({ error: "Valid staffId, SHA-256 tokenHash, and expiry are required." }, 400);
+    }
+
+    const { data, error } = await supabase.rpc("admin_issue_staff_invitation", {
+      p_school_id: schoolId,
+      p_staff_id: staffId,
+      p_token_hash: tokenHash,
+      p_expires_hours: expiresHours,
+    });
+
+    if (error || !data) {
+      const mapped = mapPostgresError(error, "Could not issue verified staff invitation.");
+      return jsonNoStore({ error: mapped.error }, mapped.status);
+    }
+
+    return jsonNoStore({ ok: true, invitationId: data });
+  }
+
+  if (action === "revoke_staff_invite") {
+    const invitationId = typeof body.invitationId === "string" ? body.invitationId.trim() : "";
+    if (!UUID_RE.test(invitationId)) {
+      return jsonNoStore({ error: "Valid invitationId is required." }, 400);
+    }
+
+    const { data, error } = await supabase.rpc("admin_revoke_staff_invitation", {
+      p_school_id: schoolId,
+      p_invitation_id: invitationId,
+    });
+
+    if (error) {
+      const mapped = mapPostgresError(error, "Could not revoke staff invitation.");
+      return jsonNoStore({ error: mapped.error }, mapped.status);
+    }
+
+    return jsonNoStore({ ok: true, revoked: Boolean(data) });
+  }
+
   return jsonNoStore({ error: "Unsupported staff action." }, 400);
 }

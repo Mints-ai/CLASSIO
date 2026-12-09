@@ -356,6 +356,7 @@ export default function LoginView({
                   <ArrowRight className="h-4 w-4" />
                 </button>
                 {isSupabaseMode&&isStudent&&<a href="/family/invite" className="block text-center text-sm font-medium text-indigo-700 underline">Activate a new family invitation</a>}
+                {isSupabaseMode&&!isStudent&&<a href="/staff/invite" className="block text-center text-sm font-medium text-indigo-700 underline">Activate a verified staff invitation</a>}
               </form>
             )}
           </section>

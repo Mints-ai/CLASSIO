@@ -1,6 +1,6 @@
 import { createSupabaseServerClient } from "../supabase/server";
 import type { AuthenticatedStaffContext } from "../auth/server-auth";
-import type { EnrollmentStatus, EnrollmentTransition } from "../types/database";
+import type { EnrollmentStatus, EnrollmentTransition, StaffInvitation } from "../types/database";
 
 type Client = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 export type AcademicYearSummary = { id: string; name: string; start_date: string; end_date: string; is_current?: boolean };
@@ -34,6 +34,7 @@ export type AdminAcademicManagement = {
   enrollments: AdminEnrollmentRecord[];
   students: AdminStudentRecord[];
   transitions: EnrollmentTransition[];
+  staffInvitations: StaffInvitation[];
 };
 export type AdminAcademicManagementResult = { status: "ready"; data: AdminAcademicManagement } | { status: "unavailable" };
 export type LiveAcademics = {
@@ -159,9 +160,20 @@ export async function loadAdminAcademicManagement(
       transitions = transitionRows as EnrollmentTransition[];
     }
 
+    let staffInvitations: StaffInvitation[] = [];
+    const { data: inviteRows, error: inviteError } = await db
+      .from("staff_invitations")
+      .select("id,school_id,staff_id,staff_role,recipient_email,status,expires_at,created_at")
+      .eq("school_id", schoolId)
+      .order("created_at", { ascending: false })
+      .range(0, 499);
+    if (!inviteError && inviteRows) {
+      staffInvitations = inviteRows as StaffInvitation[];
+    }
+
     return {
       status: "ready",
-      data: { years, classes, assignments, staff: staffRows, enrollments, students, transitions },
+      data: { years, classes, assignments, staff: staffRows, enrollments, students, transitions, staffInvitations },
     };
   } catch {
     return { status: "unavailable" };

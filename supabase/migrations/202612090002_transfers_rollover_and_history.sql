@@ -386,6 +386,19 @@ begin
     raise exception 'Effective date cannot be in the future' using errcode = '22023';
   end if;
 
+  perform pg_advisory_xact_lock(hashtextextended(p_school_id::text || ':' || p_request_id::text, 0));
+
+  select *
+    into v_from
+  from public.student_enrollments se
+  where se.school_id = p_school_id
+    and se.id = p_from_enrollment_id
+  for update;
+
+  if not found then
+    raise exception 'Source enrolment not found' using errcode = 'P0002';
+  end if;
+
   select *
     into v_existing
   from public.enrollment_transitions et
@@ -397,21 +410,11 @@ begin
        and v_existing.from_enrollment_id = p_from_enrollment_id
        and v_existing.to_class_id = p_to_class_id
        and v_existing.effective_date = p_effective_date
-       and v_existing.new_roll_number = v_roll then
+       and v_existing.new_roll_number = v_roll
+       and v_existing.reason = v_reason then
       return v_existing.to_enrollment_id;
     end if;
     raise exception 'Request identifier already used for a different transition' using errcode = '22023';
-  end if;
-
-  select *
-    into v_from
-  from public.student_enrollments se
-  where se.school_id = p_school_id
-    and se.id = p_from_enrollment_id
-  for update;
-
-  if not found then
-    raise exception 'Source enrolment not found' using errcode = 'P0002';
   end if;
 
   if v_from.status <> 'active' then
@@ -574,6 +577,19 @@ begin
     raise exception 'Effective date cannot be in the future' using errcode = '22023';
   end if;
 
+  perform pg_advisory_xact_lock(hashtextextended(p_school_id::text || ':' || p_request_id::text, 0));
+
+  select *
+    into v_from
+  from public.student_enrollments se
+  where se.school_id = p_school_id
+    and se.id = p_from_enrollment_id
+  for update;
+
+  if not found then
+    raise exception 'Source enrolment not found' using errcode = 'P0002';
+  end if;
+
   select *
     into v_existing
   from public.enrollment_transitions et
@@ -586,21 +602,11 @@ begin
        and v_existing.to_academic_year_id = p_to_academic_year_id
        and v_existing.to_class_id = p_to_class_id
        and v_existing.effective_date = p_effective_date
-       and v_existing.new_roll_number = v_roll then
+       and v_existing.new_roll_number = v_roll
+       and v_existing.reason = v_reason then
       return v_existing.to_enrollment_id;
     end if;
     raise exception 'Request identifier already used for a different transition' using errcode = '22023';
-  end if;
-
-  select *
-    into v_from
-  from public.student_enrollments se
-  where se.school_id = p_school_id
-    and se.id = p_from_enrollment_id
-  for update;
-
-  if not found then
-    raise exception 'Source enrolment not found' using errcode = 'P0002';
   end if;
 
   if v_from.status <> 'active' then
@@ -734,20 +740,7 @@ begin
     raise exception 'Invalid completion parameters' using errcode = '22023';
   end if;
 
-  select *
-    into v_existing
-  from public.enrollment_transitions et
-  where et.school_id = p_school_id
-    and et.request_id = p_request_id;
-
-  if found then
-    if v_existing.transition_type = 'completion'
-       and v_existing.from_enrollment_id = p_from_enrollment_id
-       and v_existing.effective_date = p_effective_date then
-      return true;
-    end if;
-    raise exception 'Request identifier already used for a different transition' using errcode = '22023';
-  end if;
+  perform pg_advisory_xact_lock(hashtextextended(p_school_id::text || ':' || p_request_id::text, 0));
 
   select *
     into v_from
@@ -758,6 +751,22 @@ begin
 
   if not found then
     raise exception 'Source enrolment not found' using errcode = 'P0002';
+  end if;
+
+  select *
+    into v_existing
+  from public.enrollment_transitions et
+  where et.school_id = p_school_id
+    and et.request_id = p_request_id;
+
+  if found then
+    if v_existing.transition_type = 'completion'
+       and v_existing.from_enrollment_id = p_from_enrollment_id
+       and v_existing.effective_date = p_effective_date
+       and v_existing.reason = v_reason then
+      return true;
+    end if;
+    raise exception 'Request identifier already used for a different transition' using errcode = '22023';
   end if;
 
   if v_from.status <> 'active' then
@@ -945,10 +954,13 @@ begin
       if v_old.academic_year_id = p_year_id
          and v_old.class_id is not distinct from p_class_id
          and v_old.kind = p_kind
-         and v_old.title = btrim(p_title) then
+         and v_old.title = btrim(coalesce(p_title, ''))
+         and v_old.body = btrim(coalesce(p_body, ''))
+         and v_old.due_date is not distinct from p_due_date
+         and v_old.event_location = btrim(coalesce(p_location, '')) then
         return v_old.id;
       end if;
-      raise exception 'Request identifier already used' using errcode = '22023';
+      raise exception 'Request identifier already used for a different recap payload' using errcode = '22023';
     end if;
 
     insert into public.school_learning_posts (

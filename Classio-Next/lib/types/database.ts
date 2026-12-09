@@ -79,6 +79,66 @@ export type StaffProvisionResult = {
   is_active: boolean;
   linked: boolean;
 };
+export type StaffInvitationStatus = "pending" | "accepted" | "revoked" | "expired";
+export type StaffInvitation = {
+  id: string;
+  school_id: string;
+  staff_id: string;
+  staff_role: StaffRole;
+  recipient_email: string;
+  status: StaffInvitationStatus;
+  expires_at: string;
+  created_at: string;
+};
+export type AttendanceCorrection = {
+  id: string;
+  enrollment_id: string;
+  pupil_name: string;
+  previous_status: AttendanceStatus | null;
+  new_status: AttendanceStatus;
+  reason: string;
+  changed_by_name: string;
+  register_version: number;
+  created_at: string;
+};
+export type AttendanceDraft = {
+  marks: { enrollment_id: string; status: AttendanceStatus }[];
+  base_version: number;
+  updated_at: string;
+};
+export type ClassAttendanceState = {
+  version: number;
+  last_saved_at: string | null;
+  draft: AttendanceDraft | null;
+  marks: Record<string, AttendanceStatus>;
+  corrections: AttendanceCorrection[];
+};
+export type LearningPostRevision = {
+  id: string;
+  school_id: string;
+  post_id: string;
+  revision_number: number;
+  kind: LearningKind;
+  title: string;
+  body: string;
+  due_date: string | null;
+  event_location: string;
+  status: LearningStatus;
+  edited_by: string;
+  created_at: string;
+};
+export type LearningPostReview = {
+  id: string;
+  school_id: string;
+  post_id: string;
+  revision_number: number;
+  from_status: LearningStatus;
+  to_status: LearningStatus;
+  decision: "submitted" | "approved" | "changes_requested" | "archived";
+  review_note: string;
+  decided_by: string;
+  created_at: string;
+};
 
 // Phase 4 reads these existing migration-owned tables. Write contracts remain
 // deliberately unexposed until the relevant operations are reviewed.
@@ -214,6 +274,9 @@ export interface Database {
       enrollment_notifications: ReadTable<{id:string;school_id:string;enrollment_id:string;class_id:string;staff_id:string;created_at:string;read_at:string|null}>;
       family_teacher_messages:ReadTable<FamilyMessage>;
       school_learning_posts:ReadTable<LearningPost>;
+      learning_post_revisions:ReadTable<LearningPostRevision>;
+      learning_post_reviews:ReadTable<LearningPostReview>;
+      staff_invitations:ReadTable<StaffInvitation>;
       family_learning_responses:ReadTable<{school_id:string;post_id:string;enrollment_id:string;family_id:string;response:string;updated_at:string}>;
       fee_charges:ReadTable<FeeCharge>;
       fee_payments:ReadTable<FeePayment>;
@@ -275,6 +338,13 @@ export interface Database {
       admin_transfer_enrollment:{Args:{p_school_id:string;p_from_enrollment_id:string;p_to_class_id:string;p_new_roll_number:string;p_effective_date:string;p_request_id:string;p_reason?:string;p_carry_transport?:boolean};Returns:string};
       admin_promote_enrollment:{Args:{p_school_id:string;p_from_enrollment_id:string;p_to_academic_year_id:string;p_to_class_id:string;p_new_roll_number:string;p_effective_date:string;p_request_id:string;p_reason?:string};Returns:string};
       admin_complete_enrollment:{Args:{p_school_id:string;p_from_enrollment_id:string;p_effective_date:string;p_mark_graduated?:boolean;p_request_id?:string;p_reason?:string};Returns:boolean};
+      admin_issue_staff_invitation:{Args:{p_school_id:string;p_staff_id:string;p_token_hash:string;p_expires_hours?:number};Returns:string};
+      admin_revoke_staff_invitation:{Args:{p_school_id:string;p_invitation_id:string};Returns:boolean};
+      check_staff_invitation:{Args:{p_email:string;p_token:string};Returns:boolean};
+      redeem_staff_invitation:{Args:{p_token:string};Returns:{school_id:string;staff_id:string;staff_role:StaffRole;status:string}};
+      save_class_attendance_draft:{Args:{p_school_id:string;p_class_id:string;p_attendance_date:string;p_base_version:number;p_marks:{enrollment_id:string;status:AttendanceStatus}[]};Returns:string};
+      save_class_attendance_register:{Args:{p_school_id:string;p_class_id:string;p_attendance_date:string;p_expected_version:number;p_entries:{enrollment_id:string;status:AttendanceStatus}[];p_request_id:string;p_reason?:string};Returns:{version:number;saved_count:number;correction_count:number;idempotent:boolean}};
+      get_class_attendance_state:{Args:{p_school_id:string;p_class_id:string;p_attendance_date:string};Returns:ClassAttendanceState};
       get_my_child_attendance:{Args:{p_enrollment_id:string};Returns:{attendance_date:string;status:AttendanceStatus}[]};
       current_active_family_id:{Args:Record<string,never>;Returns:string|null};
       confirm_admission: {Args:{p_school_id:string;p_application_id:string;p_admission_code:string;p_roll_number:string};Returns:string};

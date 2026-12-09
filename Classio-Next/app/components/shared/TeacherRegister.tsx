@@ -12,7 +12,7 @@ const statusTone: Record<PupilAttendance, string> = {
 
 export function TeacherRegister({
   dateLabel, classes, classId, onClassChange, pupils, onStatusChange,
-  dateControl, actions, feedback, draft, disabled = false,
+  dateControl, actions, feedback, draft, draftMarks, extraFooter, disabled = false,
   emptyMessage = "No pupils in this register.",
 }: {
   dateLabel: string;
@@ -25,10 +25,14 @@ export function TeacherRegister({
   actions?: ReactNode;
   feedback?: ReactNode;
   draft?: { id: string; status: PupilAttendance } | null;
+  draftMarks?: Record<string, PupilAttendance>;
+  extraFooter?: ReactNode;
   disabled?: boolean;
   emptyMessage?: string;
 }) {
-  const marked = pupils.filter((pupil) => pupil.status !== "Not marked").length;
+  const effectiveStatus = (pupil: { id: string; status: PupilAttendance }) =>
+    draftMarks?.[pupil.id] ?? (draft?.id === pupil.id ? draft.status : pupil.status);
+  const marked = pupils.filter((pupil) => effectiveStatus(pupil) !== "Not marked").length;
   return (
     <section className="classio-scroll min-h-0 overflow-y-auto rounded-[24px] border border-white/95 bg-white p-6 shadow-[0_12px_32px_-8px_rgba(30,27,75,0.05)] lg:col-span-7 dark:border-white/10 dark:bg-[#181A2A]">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -76,7 +80,11 @@ export function TeacherRegister({
       <div className="mt-4 space-y-2.5">
         {!pupils.length && <p className="text-sm text-slate-600 dark:text-slate-300">{emptyMessage}</p>}
         {pupils.map((pupil) => {
-          const pending = draft?.id === pupil.id ? draft.status : null;
+          const pending = draftMarks?.[pupil.id] !== undefined && draftMarks[pupil.id] !== pupil.status
+            ? draftMarks[pupil.id]
+            : draft?.id === pupil.id
+            ? draft.status
+            : null;
           return (
             <div key={pupil.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#FAFBFD] p-3.5 dark:bg-white/5">
               <div>
@@ -107,6 +115,7 @@ export function TeacherRegister({
         })}
       </div>
       {actions}
+      {extraFooter}
     </section>
   );
 }

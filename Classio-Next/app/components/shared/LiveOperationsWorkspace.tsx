@@ -106,9 +106,27 @@ export function LiveOperationsWorkspace({view,result,academics,schoolId,isAdmin,
   </div>;
   const filtered=classes.filter(c=>classFilter==="all"||c.id===classFilter);
   const attendanceActions:[AttendanceStatus,string][]=[["absent","Absent"],["not_marked","Not marked"],["present","Present"]];
+  const saveAdminAttendance=async(cls:NonNullable<typeof year> extends never?never:typeof classes[number],enrollmentId:string,nextStatus:AttendanceStatus)=>{
+    await update(async()=>{
+      const stateRes=await fetch(`/api/v1/attendance?classId=${encodeURIComponent(cls.id)}&date=${encodeURIComponent(today)}`);
+      if(!stateRes.ok)return {error:{code:stateRes.status===403?"42501":"500"},data:false};
+      const state=(await stateRes.json()) as {version:number;marks:Record<string,AttendanceStatus>};
+      const entries=cls.pupils.map(pupil=>({
+        enrollment_id:pupil.enrollmentId,
+        status:pupil.enrollmentId===enrollmentId?nextStatus:(state.marks?.[pupil.enrollmentId]??result.attendance[pupil.enrollmentId]??"not_marked"),
+      }));
+      const saveRes=await fetch("/api/v1/attendance",{
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({action:"save_register",schoolId,classId:cls.id,date:today,expectedVersion:state.version??0,entries,requestId:crypto.randomUUID(),reason:"Administrator register update"}),
+      });
+      if(!saveRes.ok)return {error:{code:saveRes.status===409?"40001":saveRes.status===403?"42501":"500"},data:false};
+      return {error:null,data:true};
+    },"Attendance saved via /api/v1/attendance.");
+  };
   return <section className={panel}><div className="flex flex-wrap justify-between gap-3"><div><h2 className="text-lg font-semibold">Live daily attendance</h2><p className="text-sm text-slate-500">{today} · India time</p></div><button onClick={onRefresh} className="rounded-full border border-slate-200 px-4 py-2 text-sm dark:border-white/10">Refresh</button></div>{feedback}
     <label className="mt-3 block text-sm">Class<select className={field} value={classFilter} onChange={e=>setClassFilter(e.target.value)}><option value="all">All accessible classes</option>{classes.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
     {!filtered.length&&<p className="mt-4 text-sm text-slate-500">No accessible classes.</p>}
-    {filtered.map(c=><article className="mt-5" key={c.id}><h3 className="rounded-xl bg-slate-100 px-3 py-2 font-medium dark:bg-white/10">{c.name}</h3>{!c.pupils.length&&<p className="p-3 text-sm text-slate-500">No active enrolled pupils.</p>}{c.pupils.map(p=><div key={p.enrollmentId} className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 py-3 dark:border-white/10"><div><p className="font-medium">{p.full_name}</p><p className="text-xs text-slate-500">Roll no. {p.rollNumber}</p></div><div className="flex flex-wrap gap-1" role="group" aria-label={`Attendance for ${p.full_name}`}>{attendanceActions.map(([status,label])=>{const active=(result.attendance[p.enrollmentId]??"not_marked")===status;const tone=status==="present"?"bg-emerald-600 text-white":status==="absent"?"bg-red-600 text-white":"bg-slate-600 text-white";return <button key={status} aria-pressed={active} disabled={busy} className={`rounded-full border px-3 py-2 text-xs font-medium disabled:opacity-50 ${active?tone:"border-slate-200 dark:border-white/10"}`} onClick={()=>void update(()=>createSupabaseBrowserClient().rpc("record_pupil_attendance",{p_school_id:schoolId,p_enrollment_id:p.enrollmentId,p_status:status}),"Attendance saved to Supabase.")}>{label}</button>})}</div></div>)}</article>)}
+    {filtered.map(c=><article className="mt-5" key={c.id}><h3 className="rounded-xl bg-slate-100 px-3 py-2 font-medium dark:bg-white/10">{c.name}</h3>{!c.pupils.length&&<p className="p-3 text-sm text-slate-500">No active enrolled pupils.</p>}{c.pupils.map(p=><div key={p.enrollmentId} className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 py-3 dark:border-white/10"><div><p className="font-medium">{p.full_name}</p><p className="text-xs text-slate-500">Roll no. {p.rollNumber}</p></div><div className="flex flex-wrap gap-1" role="group" aria-label={`Attendance for ${p.full_name}`}>{attendanceActions.map(([status,label])=>{const active=(result.attendance[p.enrollmentId]??"not_marked")===status;const tone=status==="present"?"bg-emerald-600 text-white":status==="absent"?"bg-red-600 text-white":"bg-slate-600 text-white";return <button key={status} aria-pressed={active} disabled={busy} className={`rounded-full border px-3 py-2 text-xs font-medium disabled:opacity-50 ${active?tone:"border-slate-200 dark:border-white/10"}`} onClick={()=>void saveAdminAttendance(c,p.enrollmentId,status)}>{label}</button>})}</div></div>)}</article>)}
   </section>;
 }

@@ -7,12 +7,21 @@ import { schoolAttendanceDate } from "../lib/academics/attendance-date.ts";
 
 const require = createRequire(import.meta.url);
 const date = "2026-12-09";
-const academics = { status: "ready", data: { year: { id: "year" }, classes: [
-  { id: "own", name: "Class 4A", teachers: [{ primary: true }], pupils: [
-    { enrollmentId: "pupil-enrollment", full_name: "Synthetic Pupil", rollNumber: "3" },
-  ] },
-  { id: "empty", name: "Class 4B", teachers: [], pupils: [] },
-] } };
+const academics = {
+  status: "ready",
+  data: {
+    year: { id: "year" },
+    classes: [
+      {
+        id: "own",
+        name: "Class 4A",
+        teachers: [{ primary: true }],
+        pupils: [{ enrollmentId: "pupil-enrollment", full_name: "Synthetic Pupil", rollNumber: "3" }],
+      },
+      { id: "empty", name: "Class 4B", teachers: [], pupils: [] },
+    ],
+  },
+};
 const operations = { status: "ready", today: date, attendance: { "pupil-enrollment": "present" } };
 
 function load(path, mocks) {
@@ -21,45 +30,67 @@ function load(path, mocks) {
     module: { type: "commonjs" },
   });
   const exports = {};
-  new Function("require", "exports", code)(name => mocks[name] ?? require(name), exports);
+  new Function("require", "exports", code)((name) => mocks[name] ?? require(name), exports);
   return exports;
 }
 
 function registerFixture() {
   const state = [];
   const ref = { current: false };
-  let cursor, refreshCount = 0, today = date, rpc;
+  let cursor,
+    refreshCount = 0,
+    today = date,
+    fetchMock = async () => ({ ok: true, status: 200, json: async () => ({ version: 0, marks: {}, draft: null, corrections: [] }) });
+
+  globalThis.fetch = (...args) => fetchMock(...args);
+
   const { LiveTeacherRegister } = load("../app/components/shared/LiveTeacherRegister.tsx", {
     react: {
       useState(initial) {
         const slot = cursor++;
         if (!(slot in state)) state[slot] = initial;
-        return [state[slot], value => { state[slot] = value; }];
+        return [
+          state[slot],
+          (value) => {
+            state[slot] = typeof value === "function" ? value(state[slot]) : value;
+          },
+        ];
       },
+      useEffect() {},
       useRef: () => ref,
-      useTransition: () => [false, callback => callback()],
+      useTransition: () => [false, (callback) => callback()],
     },
     "../../../lib/academics/attendance-date": { schoolAttendanceDate: () => today },
-    "../../../lib/supabase/client": { createSupabaseBrowserClient: () => ({ rpc: (...args) => rpc(...args) }) },
     "./TeacherRegister": { TeacherRegister: "shared-register" },
   });
   return {
     render(overrides = {}) {
       cursor = 0;
       return LiveTeacherRegister({
-        academics, operations, schoolId: "school", signingOut: false,
-        onRefresh: () => { refreshCount++; }, ...overrides,
+        academics,
+        operations,
+        schoolId: "school",
+        signingOut: false,
+        onRefresh: () => {
+          refreshCount++;
+        },
+        ...overrides,
       }).props;
     },
     refreshes: () => refreshCount,
-    setRpc: value => { rpc = value; },
-    setSchoolDay: value => { today = value; },
+    setFetch: (value) => {
+      fetchMock = value;
+    },
+    setSchoolDay: (value) => {
+      today = value;
+    },
   };
 }
 
-const saveButton = view => view.actions.props.children[1].props;
+const buttonsRow = (view) => view.actions.props.children[1].props.children;
+const saveButton = (view) => buttonsRow(view)[2].props;
 const chooseDate = (view, value) => view.dateControl.props.children[1].props.onChange({ target: { value } });
-const flushed = () => new Promise(resolve => setImmediate(resolve));
+const flushed = () => new Promise((resolve) => setImmediate(resolve));
 
 test("the existing loader reads school-day attendance and returns only scoped roster marks", async () => {
   const { loadLiveOperations } = load("../lib/academics/live-operations.ts", {
@@ -71,12 +102,21 @@ test("the existing loader reads school-day attendance and returns only scoped ro
     from(table) {
       const query = {
         select: () => query,
-        eq: (field, value) => { seen.push([table, field, value]); return query; },
+        eq: (field, value) => {
+          seen.push([table, field, value]);
+          return query;
+        },
         order: () => query,
-        range: async () => ({ error: null, data: table === "pupil_attendance" ? [
-          { enrollment_id: "pupil-enrollment", status: "absent" },
-          { enrollment_id: "unassigned-enrollment", status: "present" },
-        ] : [] }),
+        range: async () => ({
+          error: null,
+          data:
+            table === "pupil_attendance"
+              ? [
+                  { enrollment_id: "pupil-enrollment", status: "absent" },
+                  { enrollment_id: "unassigned-enrollment", status: "present" },
+                ]
+              : [],
+        }),
       };
       return query;
     },
@@ -91,8 +131,14 @@ test("the existing loader reads school-day attendance and returns only scoped ro
 test("today's assigned roster is shown, with no rows for unsupported dates, empty rosters or load failures", () => {
   const fixture = registerFixture();
   const first = fixture.render();
-  assert.deepEqual(first.classes.map(item => item.id), ["own", "empty"]);
-  assert.deepEqual(first.pupils.map(({ id, status }) => [id, status]), [["pupil-enrollment", "Present"]]);
+  assert.deepEqual(
+    first.classes.map((item) => item.id),
+    ["own", "empty"]
+  );
+  assert.deepEqual(
+    first.pupils.map(({ id, status }) => [id, status]),
+    [["pupil-enrollment", "Present"]]
+  );
   first.onStatusChange("unassigned-enrollment", "Absent");
   assert.equal(saveButton(fixture.render()).disabled, true);
   first.onStatusChange("pupil-enrollment", "Absent");
@@ -112,22 +158,29 @@ test("today's assigned roster is shown, with no rows for unsupported dates, empt
   assert.match(unassigned.emptyMessage, /no assigned classes/);
 });
 
-test("save rejects duplicate clicks and waits for refreshed data to display the confirmed mark", async () => {
+test("save rejects duplicate clicks, calls /api/v1/attendance atomically, and waits for refresh", async () => {
   const fixture = registerFixture();
   let resolveSave;
   const calls = [];
-  fixture.setRpc((...args) => { calls.push(args); return new Promise(resolve => { resolveSave = resolve; }); });
+  fixture.setFetch((url, init) => {
+    calls.push({ url, body: JSON.parse(init.body) });
+    return new Promise((resolve) => {
+      resolveSave = resolve;
+    });
+  });
   fixture.render().onStatusChange("pupil-enrollment", "Absent");
   const before = fixture.render();
   assert.equal(before.pupils[0].status, "Present");
   assert.equal(before.draft.status, "Absent");
   saveButton(before).onClick();
   saveButton(before).onClick();
-  assert.deepEqual(calls, [["record_pupil_attendance", {
-    p_school_id: "school", p_enrollment_id: "pupil-enrollment", p_status: "absent",
-  }]]);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, "/api/v1/attendance");
+  assert.equal(calls[0].body.action, "save_register");
+  assert.equal(calls[0].body.classId, "own");
+  assert.deepEqual(calls[0].body.entries, [{ enrollment_id: "pupil-enrollment", status: "absent" }]);
   assert.equal(saveButton(fixture.render()).disabled, true);
-  resolveSave({ data: true, error: null });
+  resolveSave({ ok: true, status: 200, json: async () => ({ ok: true, version: 1 }) });
   await flushed();
   assert.equal(fixture.refreshes(), 1);
   assert.equal(fixture.render().feedback.props.role, "status");
@@ -137,15 +190,17 @@ test("save rejects duplicate clicks and waits for refreshed data to display the 
   assert.equal(refreshed.draft, null);
 });
 
-test("denial, unconfirmed saves and school-date rollover never update the saved mark", async () => {
+test("denial, version conflict, unconfirmed saves and school-date rollover retain/protect saved marks", async () => {
   const fixture = registerFixture();
   fixture.render().onStatusChange("pupil-enrollment", "Absent");
-  for (const rpc of [
-    async () => ({ data: null, error: { code: "42501" } }),
-    async () => ({ data: false, error: null }),
-    async () => { throw Error("offline"); },
+  for (const fetcher of [
+    async () => ({ ok: false, status: 403, json: async () => ({ error: "Denied" }) }),
+    async () => ({ ok: false, status: 409, json: async () => ({ error: "Conflict" }) }),
+    async () => {
+      throw Error("offline");
+    },
   ]) {
-    fixture.setRpc(rpc);
+    fixture.setFetch(fetcher);
     saveButton(fixture.render()).onClick();
     await flushed();
     const after = fixture.render();
@@ -155,7 +210,7 @@ test("denial, unconfirmed saves and school-date rollover never update the saved 
     assert.equal(fixture.refreshes(), 0);
   }
   fixture.setSchoolDay("2026-12-10");
-  fixture.setRpc(() => assert.fail("A stale date reached the write contract"));
+  fixture.setFetch(() => assert.fail("A stale date reached /api/v1/attendance"));
   saveButton(fixture.render()).onClick();
   assert.equal(fixture.render().draft, null);
   assert.match(fixture.render().feedback.props.children, /school date changed/);
