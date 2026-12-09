@@ -270,6 +270,7 @@ for (const screen of ["staff", "MFA"]) {
         "./LiveMessagesWorkspace": { LiveMessagesWorkspace: "test-live-messages" },
         "./LiveOperationsWorkspace": { LiveOperationsWorkspace: "test-live-operations" },
         "./LiveTimetableWorkspace": { LiveTimetableWorkspace: "test-live-timetable" },
+        "./LiveTeacherTimetable": { LiveTeacherTimetable: "test-live-teacher-timetable" },
         "../../../lib/auth/useStaffLogout": logoutModule,
         "../../../lib/supabase/client": { createSupabaseBrowserClient: () => assert.fail("Unexpected notification request") },
       }, {
