@@ -85,7 +85,7 @@ The hosted Classio app requires a server-capable Next.js deployment for
 Supabase mode; use the standard Next.js build rather than the static
 demo export. SQL migration changes are not required for these read views.
 
-## Live Supabase mode (phases 5–8)
+## Live Supabase mode (two-role staff pilot)
 
 Set these environment variable names in your local or approved hosting environment:
 
@@ -93,41 +93,47 @@ Set these environment variable names in your local or approved hosting environme
 NEXT_PUBLIC_CLASSIO_AUTH_MODE=supabase
 NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<publishable-key>
-# Optional (server-only): enables creating/inviting Auth users directly from
-# /api/admin/staff; without it, existing Auth users are still linked by email.
-SUPABASE_SERVICE_ROLE_KEY=<service-role-key>
 ```
 
-Do not commit environment files, service-role keys, or login credentials. The
-school admin retains MFA (`aal2`); teachers and verified families use RLS-scoped reads.
-School administrators manage admissions, staff provisioning and deactivation,
-teacher-class assignments by academic year, pupil transfers and academic-year
-rollover, timetables, fees, routes and reports; teachers receive enrollment
-notices and record daily attendance (via the live teacher register), boarding
-and scores.
-Verified parents with existing accounts see their linked current child's
-timetable, attendance, fee balance, transport, results, and approved learning
-posts, and can view preserved attendance, fee, and assessment history on prior
-enrolments after transfers or year rollover. Live mode also includes verified
-family invitations, private parent–teacher messages, and private PDF/video
-storage.
-Configure the Supabase
-Auth redirect allowlist for the approved server origin's /auth/callback route.
-The demonstration mode remains separate and is never substituted for failed live
-queries.
+Do not commit environment files, service-role keys, or login credentials.
 
-The operational and communications migrations (`202612020001`–`202612030005`)
-were applied earlier to `classio-dev`. Review and apply
-`202612080001_guardian_privacy_and_auth_hardening.sql`,
-`202612090001_staff_provisioning_and_assignments.sql`, and
-`202612090002_transfers_rollover_and_history.sql` against an isolated database
-and reconcile your target project's migration ledger before applying.
-Automated SQL verification suites live under [`supabase/tests/`](../supabase/tests/)
-(`01`–`12`, including `11_staff_transfers_rollover_test.sql` and
-`12_complete_school_workflows_test.sql`). See
-the [phase 5 checkpoint](../docs/handover/phase5-integration.md),
-[phase 6 timetable](../docs/handover/phase6-timetable.md), and
+Live `supabase` mode operates strictly as a **two-role staff pilot** (`school_admin`
+with enforced `aal2` MFA, and `teacher`):
+
+- **Staff provisioning & verified invites (`/api/v1/roster`, `/staff/invite`)**:
+  Direct Auth user linking and direct `school_staff` table writes are disabled
+  in both API handlers and the database. New staff accounts must be provisioned
+  unlinked and activated by redeeming a verified one-time invitation token on
+  `/staff/invite` with a matching confirmed email address.
+- **Roster, attendance & recaps (`/api/v1/roster`, `/api/v1/attendance`, `/api/v1/recaps`)**:
+  All roster mutations, atomic versioned class attendance registers (with
+  retained drafts that preserve their original `base_version`, preserve newer
+  unsaved local edits across refreshes, and require explicit reconciliation or
+  discard after conflicts, plus correction audit history), and lesson recap
+  drafts/replacements/reviews go through server-authorized `/api/v1` endpoints.
+  Replacing an approved recap keeps the last approved version live until AAL2
+  management approves the replacement and atomically archives the older post.
+- **Two-role boundary enforcement**: `/student`, `/family/invite`, family
+  shell tabs, and direct Supabase family/guardian/messaging tables and RPCs are
+  blocked when `staff_only_pilot` is enabled (the default in `202612090004`).
+- **Demo isolation**: Demonstration mode (`NEXT_PUBLIC_CLASSIO_AUTH_MODE=demo`)
+  remains separate and preserves all three demo workspaces.
+
+Configure the Supabase Auth redirect allowlist for the approved server origin's
+`/auth/callback` route (with internal redirects restricted to `/`, `/login`,
+`/mfa`, `/management`, `/teacher`, and `/staff/invite`).
+
+In `classio-dev`, migrations through `202612090002` are applied while
+`202612090003_pilot_invites_register_recaps.sql` and forward migration
+`202612090004_pilot_hardening_and_boundaries.sql` remain to be applied after
+reconciling your target project's migration ledger. Automated SQL verification
+suites live under [`supabase/tests/`](../supabase/tests/) (`01`–`14`, including
+`11_staff_transfers_rollover_test.sql`, `12_complete_school_workflows_test.sql`,
+`13_pilot_invites_register_recaps_test.sql`, and
+`14_pilot_hardening_and_boundaries_test.sql`). See the
+[phase 5 checkpoint](../docs/handover/phase5-integration.md),
+[phase 6 timetable](../docs/handover/phase6-timetable.md),
 [phase 7 operations](../docs/handover/phase7-operations.md), and
-[phase 8 communications](../docs/handover/phase8-communications.md). Do not re-run
-already-applied migrations; reconcile the migration history first. A standard
-Next.js deployment is required, not the static hosted demo build.
+[phase 8 communications](../docs/handover/phase8-communications.md). Do not
+re-run already-applied migrations; reconcile the migration history first. A
+standard Next.js deployment is required, not the static hosted demo build.

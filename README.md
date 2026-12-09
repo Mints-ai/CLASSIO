@@ -26,25 +26,33 @@ School administrators can record full or partial payments in **Fees**, see the u
 - **Transport.** Administrators manage routes and stops, assign pupils, and post trip notices. School administrators can also update driver contact numbers. Teachers mark boarding and drop-off, and families can call their assigned driver, view their child’s status, and report travel changes. Demo updates are shared across roles in the same browser.
 - **School Notices.** Administrators post notices that teachers and families can view from their portals.
 
-## Supabase integration
+## Supabase integration & two-role staff pilot
 
-The main branch supports a separate authenticated Supabase live mode. The
-schema and live workspaces cover admissions, enrollment notifications, daily
-attendance (including the live teacher register), timetables, fee ledger,
-transport, assessments, verified family onboarding, private parent–teacher
-messaging, approved learning posts and private PDF/video storage, guardian
-privacy hardening (`202612080001`), AAL2 administrator staff provisioning and
-class assignments (`202612090001`), and atomic pupil transfers and academic-year
-rollover (`202612090002`) with preserved historical enrolment views for admins
-and verified families.
+The main branch supports a separate authenticated Supabase live mode currently
+scoped as a **two-role staff-only pilot** (`school_admin` with MFA `aal2`, and
+`teacher`). In `supabase` mode, family portals (`/student`, `/family/invite`)
+and direct Supabase family/guardian/messaging queries and RPCs are blocked at
+both the Next.js boundary and the PostgreSQL layer (`staff_only_pilot = true`),
+while browser `demo` mode preserves all three demo roles separately.
 
-The Phase 5–8 migrations were previously applied to `classio-dev`; apply
-`202612080001`, `202612090001`, and `202612090002` after reviewing your target
-project's migration history. See [application setup](Classio-Next/README.md#live-supabase-mode-phases-58),
+Live staff workflows cover AAL2 administrator staff provisioning and verified
+one-time `/staff/invite` activation, class assignments, atomic pupil transfers
+and academic-year rollover (`202612090001`, `202612090002`), verified staff
+invitations, atomic full-class versioned attendance registers with retained
+drafts/conflict reconciliation and correction history, and teacher-to-management
+recap revision & replacement review workflows via `/api/v1/roster`,
+`/api/v1/attendance`, and `/api/v1/recaps` (`202612090003` and forward migration
+`202612090004`).
+
+Migrations through `202612090002` are applied in `classio-dev`; review and apply
+`202612090003_pilot_invites_register_recaps.sql` and forward migration
+`202612090004_pilot_hardening_and_boundaries.sql` after reconciling your target
+project's migration history. See
+[application setup](Classio-Next/README.md#live-supabase-mode-two-role-staff-pilot),
 [operations checkpoint](docs/handover/phase7-operations.md), and
 [communications and learning checkpoint](docs/handover/phase8-communications.md).
-The prototype remains separate; hosted end-to-end role testing,
-migration-history reconciliation and production hosting remain separate gates.
+The prototype remains separate; hosted staging deployment of `202612090003`–`202612090004`,
+live staging end-to-end verification, and production hosting remain separate gates.
 
 ## Getting started
 
@@ -77,10 +85,10 @@ flowchart LR
 | --- | --- |
 | [`Classio-Next/app/`](Classio-Next/app/) | Application routes, role navigation, and workspace components |
 | [`Classio-Next/app/components/shared/`](Classio-Next/app/components/shared/) | Shared dashboard components, browser persistence, and pupil observation data |
-| [`Classio-Next/app/api/`](Classio-Next/app/api/) | Auth logout, AAL2 admin staff/enrolment endpoints (`/api/admin/*`), experimental demo endpoints, and Moodle entry point |
+| [`Classio-Next/app/api/`](Classio-Next/app/api/) | Auth logout, staff-pilot `/api/v1/{roster,attendance,recaps}`, AAL2 `/api/admin/*`, demo endpoints, and Moodle entry point |
 | [`Classio-Next/lib/`](Classio-Next/lib/) | Auth, Supabase helpers, server-enforced academic/admin handlers, session, and database utilities |
 | [`Classio-Next/database/`](Classio-Next/database/) | PostgreSQL schema for local development |
-| [`supabase/`](supabase/) | Supabase SQL migrations, synthetic dev seed, and SQL test suites (`01`–`12`) |
+| [`supabase/`](supabase/) | Supabase SQL migrations (`202612020001`–`202612090004`), synthetic dev seed, and SQL test suites (`01`–`14`) |
 | [`Classio-Next/worker/`](Classio-Next/worker/) and [`Classio-Next/drizzle/`](Classio-Next/drizzle/) | Hosted demo Worker and D1 notification schema |
 
 ## Development status
