@@ -192,6 +192,7 @@ export interface Database {
       admin_revoke_family_student_link:{Args:{p_link_id:string;p_reason:string};Returns:undefined};
       admin_revoke_family_invitation:{Args:{p_invitation_id:string};Returns:undefined};
       admin_set_family_status:{Args:{p_family_id:string;p_status:string};Returns:undefined};
+      get_admin_student_guardian_links:{Args:{p_school_id:string;p_student_id?:string|null};Returns:{id:string;school_id:string;student_id:string;family_id:string;guardian_id:string;contact_role:string;notes:string;created_at:string}[]};
       get_family_message_contacts:{Args:{p_enrollment_id:string};Returns:FamilyTeacherContact[]};
       get_teacher_message_contacts:{Args:Record<string,never>;Returns:MessageContact[]};
       open_family_teacher_thread:{Args:{p_school_id:string;p_enrollment_id:string;p_family_id:string;p_teacher_id:string};Returns:string};

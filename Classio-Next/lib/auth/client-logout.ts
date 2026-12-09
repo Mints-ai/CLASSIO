@@ -5,6 +5,7 @@ type LogoutActions = {
   signOutInBrowser: () => Promise<{ error: unknown | null }>;
   navigateToLogin: () => void;
   setStatus: (status: LogoutStatus) => void;
+  resetOnSuccess?: boolean;
 };
 
 async function confirmLogout({ requestServerLogout, signOutInBrowser }: LogoutActions) {
@@ -33,6 +34,10 @@ export function createLogoutAction(actions: LogoutActions) {
 
     if (await confirmLogout(actions)) {
       actions.navigateToLogin();
+      if (actions.resetOnSuccess) {
+        pending = false;
+        actions.setStatus("idle");
+      }
       return true;
     }
 
