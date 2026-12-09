@@ -269,6 +269,7 @@ for (const screen of ["staff", "MFA"]) {
         "./LiveLearningWorkspace": { LiveLearningWorkspace: "test-live-learning" },
         "./LiveMessagesWorkspace": { LiveMessagesWorkspace: "test-live-messages" },
         "./LiveOperationsWorkspace": { LiveOperationsWorkspace: "test-live-operations" },
+        "./LiveTeacherRegister": { LiveTeacherRegister: "test-live-teacher-register" },
         "./LiveTimetableWorkspace": { LiveTimetableWorkspace: "test-live-timetable" },
         "./LiveTeacherTimetable": { LiveTeacherTimetable: "test-live-teacher-timetable" },
         "../../../lib/auth/useStaffLogout": logoutModule,
