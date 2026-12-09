@@ -30,6 +30,7 @@ import { LiveTimetableWorkspace } from "./LiveTimetableWorkspace";
 import { LiveTeacherTimetable } from "./LiveTeacherTimetable";
 import type {TimetableResult} from "../../../lib/academics/live-timetable";
 import { LiveOperationsWorkspace } from "./LiveOperationsWorkspace";
+import { LiveTeacherRegister } from "./LiveTeacherRegister";
 import { LiveAcademicWorkspace } from "./LiveAcademicWorkspace";
 import { createSupabaseBrowserClient } from "../../../lib/supabase/client";
 
@@ -212,6 +213,15 @@ export function LiveStaffShell({ staff, academics, operations, timetable }: { st
               refreshDisabled={signingOut}
             />
           )
+        ) : activeView === "operations" && !isAdmin ? (
+          <LiveTeacherRegister
+            key={JSON.stringify([staff.schoolId, staff.staffId, academics.status === "ready" ? academics.data.year?.id : null])}
+            operations={operations}
+            academics={academics}
+            schoolId={staff.schoolId}
+            onRefresh={refreshWorkspace}
+            signingOut={signingOut}
+          />
         ) : activeView === "admissions" || activeView === "operations" ? (
           <LiveOperationsWorkspace view={activeView} result={operations} academics={academics} schoolId={staff.schoolId} isAdmin={isAdmin} onRefresh={refreshWorkspace} />
         ) : (
