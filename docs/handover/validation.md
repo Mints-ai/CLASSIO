@@ -2,6 +2,25 @@
 
 **Phase 3.3 accepted for the development milestone.** Post-fix logout, E10 demo enrolment API isolation, E11 core demo workflows, restored-mode staff smoke and fixture cleanup are complete on the foundation snapshot. The separate `f81acf0` integration evidence follows below. [Closeout checklist](phase33-closeout.md)
 
+## Shared teacher timetable review
+
+Reviewed 8 December 2026 on the working changes based on `f475974`.
+
+| Evidence | Result and scope |
+| --- | --- |
+| Source review | Demo and live teacher routes render the same calendar, period list and detail dialog. Demo retains local persistence. Live reads depend on the signed-in teacher, current year and assigned class set. No synthetic fallback is present. The shared presentation carries no Supabase or demo storage dependency. |
+| Local automated rerun | 38/38 passed across Phase 3, Phase 3.3, live academics and teacher timetable tests. TypeScript, Git whitespace and Webpack production build passed. The build used inert loopback backend settings. |
+| Local browser evidence from implementation | Demo before/after geometry, measured background colors, period labels and dialog content matched at desktop and narrow widths in both themes. Live presentation rendered with synthetic inputs in an isolated preview. |
+| Local signed-out HTTP smoke | `/login` returned 200 and showed SCHOOL PORTAL. `/teacher` redirected to login with 307. `GET /api/demo/state` returned 403 with no-store. |
+| Hosted read-only evidence | Local settings matched the pinned `classio-dev` origin. An anonymous timetable read with the publishable key returned HTTP 401 and SQLSTATE 42501. No authenticated user was involved. |
+| Authenticated hosted smoke · operator confirmed 9 December 2026 | The signed-in Sunrise teacher saw the expected no-assignment state, including after Retry. Temporary Class 4A period `TT-QA-20261208` appeared in **My Teaching Schedule** and **My Class**, and its details matched. Cleanup returned **0 / 0 / 0**. The browser returned to the no-assignment state. |
+| Hosted coverage limits | Cross-school and historical timetable visibility remain untested. Authenticated demo isolation, logout failure recovery and polling were outside this smoke. Query failure and stale-dialog behavior have controlled offline coverage. |
+
+The operator removed the temporary period and its non-primary assignment.
+The cleanup counts are for the fixture period, fixture assignment and total
+Sunrise development teacher assignments, in that order.
+[Teacher timetable runbook](phase6-timetable.md#hosted-acceptance-still-required)
+
 ## Phase 8 development acceptance for 48227c6
 
 The open merge combines `1a62701` and pinned Phase 8 commit `48227c6`. Acceptance is limited to the development checkpoint and the evidence below. [Phase 8 handover and release gates](phase8-communications.md#development-integration-acceptance)

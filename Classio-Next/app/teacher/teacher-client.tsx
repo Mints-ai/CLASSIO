@@ -9,6 +9,7 @@ import type { TimetableResult } from "../../lib/academics/live-timetable";
 import type { LiveOperations } from "../../lib/academics/live-operations";
 import type { AcademicResult } from "../../lib/academics/live-academics";
 import { LiveStaffShell } from "../components/shared/LiveStaffShell";
+import { ServiceUnavailableView } from "../components/shared/ServiceUnavailableView";
 
 export default function TeacherClient({
   authMode,
@@ -25,7 +26,8 @@ export default function TeacherClient({
 }) {
   const router = useRouter();
 
-  if (authMode === "supabase" && staff) {
+  if (authMode === "supabase") {
+    if (!staff) return <ServiceUnavailableView retryHref="/teacher" />;
     return <LiveStaffShell staff={staff} academics={academics ?? {status:"unavailable"}} operations={operations ?? {status:"unavailable"}} timetable={timetable ?? {status:"unavailable"}} />;
   }
 

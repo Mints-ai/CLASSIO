@@ -27,6 +27,7 @@ import {LiveLearningWorkspace} from "./LiveLearningWorkspace";
 import {LiveFamilyManagement} from "./LiveFamilyManagement";
 import { LiveExtendedWorkspace } from "./LiveExtendedWorkspace";
 import { LiveTimetableWorkspace } from "./LiveTimetableWorkspace";
+import { LiveTeacherTimetable } from "./LiveTeacherTimetable";
 import type {TimetableResult} from "../../../lib/academics/live-timetable";
 import { LiveOperationsWorkspace } from "./LiveOperationsWorkspace";
 import { LiveAcademicWorkspace } from "./LiveAcademicWorkspace";
@@ -198,7 +199,19 @@ export function LiveStaffShell({ staff, academics, operations, timetable }: { st
         ) : activeView === "fees" || activeView === "transport" || activeView === "reports" ? (
           <LiveExtendedWorkspace key={activeView} view={activeView} academics={academics} schoolId={staff.schoolId} isAdmin={isAdmin} />
         ) : activeView === "timetable" ? (
-          <LiveTimetableWorkspace result={timetable} academics={academics} schoolId={staff.schoolId} staffId={staff.staffId} isAdmin={isAdmin} onRefresh={refreshWorkspace} />
+          isAdmin ? (
+            <LiveTimetableWorkspace result={timetable} academics={academics} schoolId={staff.schoolId} staffId={staff.staffId} isAdmin onRefresh={refreshWorkspace} />
+          ) : (
+            <LiveTeacherTimetable
+              key={JSON.stringify([staff.schoolId, staff.staffId, academics.status === "ready" ? academics.data.year?.id : null])}
+              result={timetable}
+              academics={academics}
+              schoolId={staff.schoolId}
+              staffId={staff.staffId}
+              onRefresh={refreshWorkspace}
+              refreshDisabled={signingOut}
+            />
+          )
         ) : activeView === "admissions" || activeView === "operations" ? (
           <LiveOperationsWorkspace view={activeView} result={operations} academics={academics} schoolId={staff.schoolId} isAdmin={isAdmin} onRefresh={refreshWorkspace} />
         ) : (
