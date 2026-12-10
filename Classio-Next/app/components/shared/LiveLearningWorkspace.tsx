@@ -22,7 +22,7 @@ const label = (s: string) => s.replaceAll("_", " ");
 const BUCKET = "classio-learning";
 const allowed = ["application/pdf", "video/mp4", "video/webm"];
 
-function LearningFiles({ schoolId, postId, editable }: { schoolId: string; postId: string; editable: boolean }) {
+export function LearningFiles({ schoolId, postId, editable }: { schoolId: string; postId: string; editable: boolean }) {
   const [rows, setRows] = useState<LearningAttachment[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -58,12 +58,12 @@ function LearningFiles({ schoolId, postId, editable }: { schoolId: string; postI
     }
   };
 
-  const upload = (file: File) =>
-    void action(async () => {
-      if (!allowed.includes(file.type) || file.size < 1 || file.size > 26214400) {
-        setError("Choose a PDF, MP4 or WebM file up to 25 MB.");
-        return;
-      }
+  const upload = (file: File) => {
+    if (!allowed.includes(file.type) || file.size < 1 || file.size > 26214400) {
+      setError("Choose a PDF, MP4 or WebM file up to 25 MB.");
+      return;
+    }
+    return void action(async () => {
       const db = createSupabaseBrowserClient();
       const r = await db.rpc("register_learning_attachment", {
         p_school_id: schoolId,
@@ -75,10 +75,19 @@ function LearningFiles({ schoolId, postId, editable }: { schoolId: string; postI
       const row = r.data?.[0];
       if (r.error || !row) throw Error();
       const up = await db.storage.from(BUCKET).upload(row.object_path, file, { contentType: file.type, upsert: false });
-      if (up.error) throw Error();
+      if (up.error) {
+        // Best-effort cleanup so an interrupted upload does not leave a blocking pending attachment.
+        try {
+          await db.rpc("cancel_learning_attachment", { p_attachment_id: row.id });
+        } catch {
+          // Ignore cleanup errors; the user can still retry or remove manually.
+        }
+        throw Error();
+      }
       const done = await db.rpc("finalize_learning_attachment", { p_attachment_id: row.id });
       if (done.error || !done.data) throw Error();
     });
+  };
 
   const download = (r: LearningAttachment) =>
     void action(async () => {
