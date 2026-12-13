@@ -350,6 +350,7 @@ export interface Database {
       get_class_attendance_state:{Args:{p_school_id:string;p_class_id:string;p_attendance_date:string};Returns:ClassAttendanceState};
       get_my_child_attendance:{Args:{p_enrollment_id:string};Returns:{attendance_date:string;status:AttendanceStatus}[]};
       current_active_family_id:{Args:Record<string,never>;Returns:string|null};
+      is_staff_only_pilot_mode:{Args:Record<string,never>;Returns:boolean};
       confirm_admission: {Args:{p_school_id:string;p_application_id:string;p_admission_code:string;p_roll_number:string};Returns:string};
       mark_enrollment_notification_read: {Args:{p_notification_id:string};Returns:boolean};
       record_pupil_attendance: {Args:{p_school_id:string;p_enrollment_id:string;p_status:AttendanceStatus};Returns:boolean};
