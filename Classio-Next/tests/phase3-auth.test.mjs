@@ -362,6 +362,21 @@ describe("Phase 3 Proxy & Route Isolation (updateSupabaseSession)", () => {
       assert.equal(blockedFamily.headers.get("location"), "http://localhost:3000/login?error=family_unavailable");
       assert.match(blockedFamily.headers.get("cache-control") ?? "", /no-store/);
     }
+
+    const originalOptIn = process.env.CLASSIO_PARENT_ATTENDANCE_ENABLED;
+    try {
+      process.env.CLASSIO_PARENT_ATTENDANCE_ENABLED = "true";
+      const attendance = await updateSupabaseSession(new NextRequest("http://localhost:3000/student"), mockFactory);
+      assert.equal(attendance.status, 200);
+      assert.match(attendance.headers.get("cache-control") ?? "", /no-store/);
+      for (const path of ["/student/history", "/family/invite"]) {
+        const blocked = await updateSupabaseSession(new NextRequest(`http://localhost:3000${path}`), authedFactory);
+        assert.equal(blocked.headers.get("location"), "http://localhost:3000/login?error=family_unavailable");
+      }
+    } finally {
+      if (originalOptIn === undefined) delete process.env.CLASSIO_PARENT_ATTENDANCE_ENABLED;
+      else process.env.CLASSIO_PARENT_ATTENDANCE_ENABLED = originalOptIn;
+    }
   });
 });
 

@@ -1,5 +1,9 @@
 export type ClassioAuthMode = "demo" | "supabase";
 
+export function isParentAttendanceEnabled() {
+  return process.env.CLASSIO_PARENT_ATTENDANCE_ENABLED === "true";
+}
+
 export class AuthConfigurationError extends Error {
   constructor(message: string) {
     super(message);

@@ -123,6 +123,13 @@ Configure the Supabase Auth redirect allowlist for the approved server origin's
 `/auth/callback` route (with internal redirects restricted to `/`, `/login`,
 `/mfa`, `/management`, `/teacher`, and `/staff/invite`).
 
+For read-only parent attendance in an approved family-enabled environment, set
+`CLASSIO_PARENT_ATTENDANCE_ENABLED=true` on the Next.js server and open
+`/student`. The route requires the database's `is_staff_only_pilot_mode()`
+to return false before offering a sign-in link for existing accounts. Approve
+the test origin's `/auth/callback?next=/student` in the Auth redirect allowlist.
+Keep the opt-in unset for the two-role staff pilot.
+
 In `classio-dev`, migrations through `202612090002` are applied while
 `202612090003_pilot_invites_register_recaps.sql` and forward migration
 `202612090004_pilot_hardening_and_boundaries.sql` remain to be applied after

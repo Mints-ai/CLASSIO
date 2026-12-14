@@ -231,8 +231,15 @@ do $$
 declare
   eid uuid := current_setting('classio_test.eid')::uuid;
   p1 uuid := current_setting('classio_test.post')::uuid;
+  attendance_write_denied boolean := false;
 begin
   if not exists (select 1 from public.get_my_child_attendance(eid) where status = 'present') then raise exception 'Family missing attendance'; end if;
+  if exists (select 1 from public.pupil_attendance where enrollment_id = eid) then raise exception 'Family bypassed the attendance RPC'; end if;
+  begin
+    perform public.record_pupil_attendance('aaaaaaaa-0000-0000-0000-000000000001', eid, 'absent');
+  exception when insufficient_privilege then attendance_write_denied := true;
+  end;
+  if not attendance_write_denied then raise exception 'Family could write attendance'; end if;
   if not exists (select 1 from public.get_my_child_progress(eid) where assessment = 'Unit Test 1' and score = 46) then raise exception 'Family missing progress'; end if;
   if not exists (select 1 from public.get_my_child_fees(eid) where amount_paise = 120000 and paid_paise = 40000) then raise exception 'Family missing fee balance'; end if;
   if not exists (select 1 from public.get_my_child_transport(eid) where route_name = 'North Loop' and boarding_status = 'boarded') then raise exception 'Family missing transport boarding'; end if;

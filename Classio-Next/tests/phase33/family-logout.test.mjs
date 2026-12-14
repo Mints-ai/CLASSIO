@@ -102,6 +102,140 @@ test("LiveFamilyDashboard renders logout failure, disables pending button and re
   assert.equal(navigated, 1);
 });
 
+test("family attendance reads the selected enrollment and distinguishes empty, failed and stale responses", async () => {
+  const children = [
+    { enrollment_id: "enrollment-a", student_id: "child-a", school_id: "school" },
+    { enrollment_id: "enrollment-b", student_id: "child-b", school_id: "school" },
+  ];
+  const history = [
+    { enrollment_id: "prior-a", student_id: "child-a", school_id: "school" },
+    { enrollment_id: "foreign", student_id: "child-a", school_id: "another-school" },
+  ];
+  const state = [], reads = [];
+  let cursor, previousDeps, cancel, nextEffect;
+  const { default: Dashboard } = loadComponent("../../app/student/live-family-dashboard.tsx", {
+    react: {
+      useState(initial) {
+        const index = cursor++;
+        if (!(index in state)) state[index] = initial;
+        return [state[index], next => { state[index] = typeof next === "function" ? next(state[index]) : next; }];
+      },
+      useEffect(effect, deps) {
+        if (!previousDeps || deps.some((value, i) => value !== previousDeps[i])) {
+          nextEffect = effect;
+          previousDeps = deps;
+        }
+      },
+    },
+    "../../lib/auth/useStaffLogout": { useStaffLogout: () => ({}) },
+    "../../lib/supabase/client": { createSupabaseBrowserClient: () => ({
+      rpc(name, args) {
+        assert.equal(name, "get_my_child_attendance");
+        return new Promise(resolve => reads.push({ id: args.p_enrollment_id, resolve }));
+      },
+    }) },
+    "../components/shared/LiveMessagesWorkspace": { LiveMessagesWorkspace: "test-messages" },
+    "../components/shared/LiveLearningWorkspace": { LiveFamilyLearning: "test-learning" },
+    "../components/shared/LiveTimetableWorkspace": { clock: String },
+    "../components/shared/LiveExtendedWorkspace": { rupees: String },
+  });
+  function render() {
+    cursor = 0;
+    const tree = Dashboard({ children, history });
+    if (nextEffect) {
+      cancel?.();
+      cancel = nextEffect();
+      nextEffect = undefined;
+    }
+    return tree;
+  }
+  const text = (tree, value) => findElement(tree, node => node.props.children === value);
+  const respond = async (read, result) => { read.resolve(result); await Promise.resolve(); };
+  cursor = 0;
+  text(Dashboard({ children, history }), "attendance").props.onClick();
+  assert.ok(text(render(), "Loading attendance…"));
+  assert.equal(reads[0].id, "enrollment-a");
+  await respond(reads[0], { data: [{ attendance_date: "2026-12-09", status: "present" }], error: null });
+  assert.ok(text(render(), "Present"));
+
+  const prior = findElement(render(), node => node.type === "select" && node.props.value === "");
+  assert.ok(findElement(prior, node => node.type === "option" && node.props.value === "prior-a"));
+  assert.equal(findElement(prior, node => node.type === "option" && node.props.value === "foreign"), undefined);
+  prior.props.onChange({ target: { value: "prior-a" } });
+  render();
+  assert.equal(reads[1].id, "prior-a");
+
+  const selectChild = (tree, value) => findElement(tree, node =>
+    node.type === "select" && [children[0].enrollment_id, children[1].enrollment_id].includes(node.props.value)
+  ).props.onChange({ target: { value } });
+  selectChild(render(), "enrollment-b");
+  assert.ok(text(render(), "Loading attendance…"));
+  assert.equal(reads[2].id, "enrollment-b");
+  await respond(reads[2], { data: [], error: null });
+  await respond(reads[1], { data: [{ attendance_date: "2026-11-01", status: "absent" }], error: null });
+  assert.ok(text(render(), "No attendance records for this enrolment yet."));
+  assert.equal(text(render(), "Absent"), undefined);
+
+  selectChild(render(), "enrollment-a");
+  assert.ok(text(render(), "Loading attendance…"));
+  assert.equal(text(render(), "Present"), undefined);
+  await respond(reads[3], { data: null, error: { code: "42501" } });
+  assert.ok(text(render(), "Unable to load attendance. Select Refresh to try again."));
+  assert.equal(text(render(), "No attendance records for this enrolment yet."), undefined);
+  text(render(), "Refresh").props.onClick();
+  assert.ok(text(render(), "Loading attendance…"));
+  await respond(reads[4], { data: [{ attendance_date: "2026-12-10", status: "not_marked" }], error: null });
+  assert.ok(text(render(), "Not marked"));
+});
+
+test("parent route opens only the attendance view after app opt-in and a family-enabled database", async () => {
+  let mode = "supabase", enabled = false, pilot = { data: false, error: null };
+  let auth = { status: "unauthenticated" };
+  let family = { status: "ready", children: [{ enrollment_id: "linked" }], history: [] };
+  let databaseReads = 0;
+  const config = { getAuthMode: () => mode, isParentAttendanceEnabled: () => enabled };
+  const { default: StudentPage } = loadComponent("../../app/student/page.tsx", {
+    "next/navigation": { redirect: (path) => { throw Error(path); } },
+    "../../lib/supabase/config": config,
+    "../../lib/auth/server-auth": { resolveAuthenticatedStaff: async () => auth },
+    "../../lib/auth/live-family": { resolveLiveFamily: async () => family },
+    "../../lib/supabase/server": { createSupabaseServerClient: async () => ({
+      rpc: async name => { assert.equal(name, "is_staff_only_pilot_mode"); databaseReads++; return pilot; },
+    }) },
+    "./demo-student-page": { __esModule: true, default: "demo" },
+    "../components/shared/ServiceUnavailableView": { ServiceUnavailableView: "unavailable" },
+    "./live-family-dashboard": { __esModule: true, default: "family" },
+    "./parent-attendance-sign-in": { __esModule: true, default: "sign-in" },
+  });
+  const { sanitizeInternalRedirect } = loadComponent("../../lib/auth/redirect.ts", {
+    "../supabase/config": config,
+  });
+  await assert.rejects(StudentPage(), /family_unavailable/);
+  assert.equal(databaseReads, 0);
+  assert.equal(sanitizeInternalRedirect("/student"), "/");
+  enabled = true;
+  assert.equal(sanitizeInternalRedirect("/student"), "/student");
+  assert.equal(sanitizeInternalRedirect("/student/other"), "/");
+  assert.equal(sanitizeInternalRedirect("/family/invite"), "/");
+  pilot = { data: true, error: null };
+  await assert.rejects(StudentPage(), /family_unavailable/);
+  pilot = { data: null, error: { code: "PGRST202" } };
+  assert.equal((await StudentPage()).type, "unavailable");
+  pilot = { data: false, error: null };
+  assert.equal((await StudentPage()).type, "sign-in");
+  auth = { status: "denied", reason: "family_unavailable" };
+  const dashboard = await StudentPage();
+  assert.equal(dashboard.type, "family");
+  assert.equal(dashboard.props.attendanceOnly, true);
+  assert.equal(dashboard.props.children[0].enrollment_id, "linked");
+  family = { status: "denied" };
+  await assert.rejects(StudentPage(), /family_unavailable/);
+  auth = { status: "authorized", staff: { role: "teacher" } };
+  await assert.rejects(StudentPage(), /\/teacher/);
+  mode = "demo";
+  assert.equal((await StudentPage()).type, "demo");
+});
+
 test("FamilyInvitePage keeps signedIn state on logout failure and clears on retry", async () => {
   let status = "idle";
   let requests = 0;
