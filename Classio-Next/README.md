@@ -31,6 +31,39 @@ node --import ./tests/register-loader.mjs --test tests/*.test.mjs tests/phase33/
 
 Run `npm start` after building to serve the compiled application locally.
 
+### Offline verification in GitHub Actions
+
+The [Offline verification workflow](../.github/workflows/offline-ci.yml) runs
+on pull requests targeting `main` and supports manual dispatch. Pull request
+runs test GitHub's proposed merge result and check whitespace against the PR
+base. Manual runs test the selected revision and check that commit for
+whitespace errors.
+
+Use Node.js 24.24.0 and Bash in a clean checkout without private environment
+files to reproduce the checks. From the repository root, replace
+`BASE_COMMIT` with the commit you are comparing against. For the manual
+dispatch equivalent, use `git show --check --format= HEAD` instead.
+
+```bash
+git diff --check BASE_COMMIT HEAD
+cd Classio-Next
+export NEXT_PUBLIC_CLASSIO_AUTH_MODE=supabase
+export NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:1
+export NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_offline_ci
+export NEXT_TELEMETRY_DISABLED=1
+npm ci --no-audit --no-fund
+node --import ./tests/register-loader.mjs --test tests/*.test.mjs tests/phase33/*.test.mjs
+npm run typecheck
+npm run build
+```
+
+The workflow uses a placeholder key and a loopback URL for build-time
+configuration. Its test selection uses local fixtures and mocks. Hosted
+Supabase, live Auth probes, and database and SQL integration are outside its
+scope. Package installation needs registry access, and the production build
+fetches the existing Google Font. The workflow does not use repository secrets
+or persist checkout credentials.
+
 ## PostgreSQL development
 
 The PostgreSQL endpoints can be exercised locally. The workspace UI stores its local state in the browser.
