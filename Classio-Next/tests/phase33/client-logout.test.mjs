@@ -270,6 +270,7 @@ for (const screen of ["staff", "MFA"]) {
         "./LiveMessagesWorkspace": { LiveMessagesWorkspace: "test-live-messages" },
         "./LiveOperationsWorkspace": { LiveOperationsWorkspace: "test-live-operations" },
         "./LiveTeacherRegister": { LiveTeacherRegister: "test-live-teacher-register" },
+        "./LiveTeacherOverview": { LiveTeacherOverview: "test-live-teacher-overview" },
         "./LiveTimetableWorkspace": { LiveTimetableWorkspace: "test-live-timetable" },
         "./LiveTeacherTimetable": { LiveTeacherTimetable: "test-live-teacher-timetable" },
         "../../../lib/auth/useStaffLogout": logoutModule,
@@ -324,7 +325,7 @@ for (const screen of ["staff", "MFA"]) {
       assert.equal(initial.props.onResetDemo, undefined);
       stopTimer = effects[0]();
       timer();
-      refreshWorkspace = findElement(initial, node => node.type === "test-live-academics").props.onRefresh;
+      refreshWorkspace = findElement(initial, node => node.type === "test-live-teacher-overview" || node.type === "test-live-academics").props.onRefresh;
       assert.equal(refreshes, 1);
     }
     const first = handler(control(initial))();

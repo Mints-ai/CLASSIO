@@ -1,0 +1,150 @@
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { transformSync } from "next/dist/build/swc/index.js";
+import * as timetableData from "../app/components/shared/teacher-timetable-data.ts";
+
+const { getLiveSchoolWeek } = timetableData;
+
+const require = createRequire(import.meta.url);
+
+function loadTeacherOverview() {
+  const { code } = transformSync(
+    readFileSync(new URL("../app/components/shared/LiveTeacherOverview.tsx", import.meta.url), "utf8"),
+    {
+      filename: "../app/components/shared/LiveTeacherOverview.tsx",
+      jsc: {
+        parser: { syntax: "typescript", tsx: true },
+        transform: { react: { runtime: "automatic" } },
+      },
+      module: { type: "commonjs" },
+    },
+  );
+  const exports = {};
+  const modules = {
+    "lucide-react": { BookOpen: "icon", CalendarCheck: "icon", CalendarDays: "icon", Users: "icon" },
+    "./teacher-timetable-data": timetableData,
+  };
+  new Function("require", "exports", code)(name => modules[name] ?? require(name), exports);
+  return exports.LiveTeacherOverview;
+}
+
+function collectText(node) {
+  if (node == null || typeof node === "boolean") return "";
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(collectText).join(" ");
+  if (node.props) return collectText(node.props.children);
+  return "";
+}
+
+function findElement(node, match) {
+  if (Array.isArray(node)) return node.map(child => findElement(child, match)).find(Boolean);
+  if (!node?.props) return undefined;
+  return match(node) ? node : findElement(node.props.children, match);
+}
+
+const dayNumberFromKey = (dayKey) => ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].indexOf(dayKey) + 1;
+
+test("LiveTeacherOverview shows honest unassigned state with no register button", () => {
+  const LiveTeacherOverview = loadTeacherOverview();
+  const tree = LiveTeacherOverview({
+    schoolId: "s1",
+    staffId: "t1",
+    academics: { status: "ready", data: { year: { id: "y1", name: "2026-2027", start_date: "2026-06-01", end_date: "2027-04-30", is_current: true }, classes: [], staff: [] } },
+    operations: { status: "ready", admissions: [], notices: [], attendance: {}, today: "2026-12-15" },
+    timetable: { status: "ready", periods: [] },
+    onOpenRegister: () => {},
+    onOpenTimetable: () => {},
+  });
+
+  const text = collectText(tree);
+  assert.match(text, /You have no class assignments in the current academic year/);
+  assert.equal(findElement(tree, n => n.type === "button"), undefined);
+});
+
+test("LiveTeacherOverview renders today spotlight, marked counts, and navigation triggers", () => {
+  const LiveTeacherOverview = loadTeacherOverview();
+  const { todayKey } = getLiveSchoolWeek();
+  let registerClicks = 0;
+  let timetableClicks = 0;
+
+  const tree = LiveTeacherOverview({
+    schoolId: "s1",
+    staffId: "t1",
+    academics: {
+      status: "ready",
+      data: {
+        year: { id: "y1", name: "2026-2027", start_date: "2026-06-01", end_date: "2027-04-30", is_current: true },
+        classes: [{
+          id: "c1", name: "Class 4A", grade_code: "4A", subject_focus: "Maths", teacher_names: ["Ms. Meera"],
+          pupils: [
+            { enrollmentId: "e1", studentId: "st1", fullName: "Anaya Nair", rollNumber: "01", admissionCode: "C-1" },
+            { enrollmentId: "e2", studentId: "st2", fullName: "Kabir Thomas", rollNumber: "02", admissionCode: "C-2" },
+          ],
+        }],
+        staff: [{ id: "t1", full_name: "Ms. Meera", title: "Class 4A Teacher", staff_role: "teacher", is_active: true }],
+      },
+    },
+    operations: {
+      status: "ready",
+      admissions: [],
+      notices: [],
+      attendance: { e1: "present", e2: "not_marked" },
+      today: "2026-12-15",
+    },
+    timetable: {
+      status: "ready",
+      periods: [{
+        id: "p1", school_id: "s1", academic_year_id: "y1", class_id: "c1", teacher_id: "t1",
+        day_of_week: dayNumberFromKey(todayKey), start_minute: 600, end_minute: 660,
+        subject: "Maths", title: "Fractions", room: "Room 4A", description: "", updated_at: "2026-12-15T00:00:00Z",
+      }],
+    },
+    onOpenRegister: () => { registerClicks++; },
+    onOpenTimetable: () => { timetableClicks++; },
+  });
+
+  const text = collectText(tree).replace(/\s+/g, " ");
+  assert.match(text, /Maths · Fractions/);
+  assert.match(text, /Class 4A/);
+  assert.match(text, /1 of 2/);
+  assert.match(text, /Marked today: 1 \/ 2/);
+
+  findElement(tree, n => n.type === "button" && collectText(n).includes("Open attendance register")).props.onClick();
+  findElement(tree, n => n.type === "button" && collectText(n).includes("Open timetable")).props.onClick();
+  assert.equal(registerClicks, 1);
+  assert.equal(timetableClicks, 1);
+});
+
+test("LiveTeacherOverview shows empty day message and unavailable academics alert", () => {
+  const LiveTeacherOverview = loadTeacherOverview();
+  const emptyDayTree = LiveTeacherOverview({
+    schoolId: "s1",
+    staffId: "t1",
+    academics: {
+      status: "ready",
+      data: {
+        year: { id: "y1", name: "2026-2027", start_date: "2026-06-01", end_date: "2027-04-30", is_current: true },
+        classes: [{ id: "c1", name: "Class 4A", grade_code: "4A", subject_focus: "Maths", teacher_names: [], pupils: [] }],
+        staff: [],
+      },
+    },
+    operations: { status: "unavailable" },
+    timetable: { status: "ready", periods: [] },
+    onOpenRegister: () => {},
+    onOpenTimetable: () => {},
+  });
+  assert.match(collectText(emptyDayTree), /No teaching periods scheduled for today/);
+
+  const unavailableTree = LiveTeacherOverview({
+    schoolId: "s1",
+    staffId: "t1",
+    academics: { status: "unavailable" },
+    operations: { status: "unavailable" },
+    timetable: { status: "unavailable" },
+    onOpenRegister: () => {},
+    onOpenTimetable: () => {},
+  });
+  assert.match(collectText(unavailableTree), /Your live academic assignments could not be loaded/);
+});
