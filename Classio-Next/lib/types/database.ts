@@ -343,6 +343,8 @@ export interface Database {
       admin_issue_staff_invitation:{Args:{p_school_id:string;p_staff_id:string;p_token_hash:string;p_expires_hours?:number};Returns:string};
       admin_revoke_staff_invitation:{Args:{p_school_id:string;p_invitation_id:string};Returns:boolean};
       check_staff_invitation:{Args:{p_email:string;p_token:string};Returns:boolean};
+      check_staff_invitation_confirmation:{Args:{p_token:string;p_proof:string;p_type:string};Returns:boolean};
+      staff_invitation_activation_state:{Args:{p_token:string};Returns:"password_required"|"ready"|null};
       redeem_staff_invitation:{Args:{p_token:string};Returns:{school_id:string;staff_id:string;staff_role:StaffRole;status:string}};
       save_class_attendance_draft:{Args:{p_school_id:string;p_class_id:string;p_attendance_date:string;p_base_version:number;p_marks:{enrollment_id:string;status:AttendanceStatus}[];p_reconcile?:boolean};Returns:string};
       discard_class_attendance_draft:{Args:{p_school_id:string;p_class_id:string;p_attendance_date:string};Returns:boolean};

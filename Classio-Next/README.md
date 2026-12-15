@@ -133,11 +133,16 @@ Do not commit environment files, service-role keys, or login credentials.
 Live `supabase` mode operates strictly as a **two-role staff pilot** (`school_admin`
 with enforced `aal2` MFA, and `teacher`):
 
-- **Staff provisioning & verified invites (`/api/v1/roster`, `/staff/invite`)**:
+- **Staff provisioning and verified invites** (`/api/v1/roster`, `/api/admin/staff/invitation`, `/staff/invite`):
   Direct Auth user linking and direct `school_staff` table writes are disabled
   in both API handlers and the database. New staff accounts must be provisioned
   unlinked and activated by redeeming a verified one-time invitation token on
-  `/staff/invite` with a matching confirmed email address.
+  `/staff/invite` with a matching confirmed email address. From the staff roster,
+  an AAL2 administrator sends, retries, reissues or revokes an invitation. After
+  opening the email, new accounts confirm explicitly and choose a password.
+  Existing accounts sign in with their existing password. Reopen the latest
+  email after an interruption. If verification expired or the original session
+  was lost before choosing a password, ask an administrator to reissue it.
 - **Roster, attendance & recaps (`/api/v1/roster`, `/api/v1/attendance`, `/api/v1/recaps`)**:
   All roster mutations, atomic versioned class attendance registers (with
   retained drafts that preserve their original `base_version`, preserve newer
@@ -151,6 +156,25 @@ with enforced `aal2` MFA, and `teacher`):
   blocked when `staff_only_pilot` is enabled (the default in `202612090004`).
 - **Demo isolation**: Demonstration mode (`NEXT_PUBLIC_CLASSIO_AUTH_MODE=demo`)
   remains separate and preserves all three demo workspaces.
+
+Staff invitation delivery requires B1 and migration `202612150002` plus the
+following server-only environment settings on the Next.js runtime:
+
+| Variable | Required value |
+| --- | --- |
+| `CLASSIO_STAFF_AUTH_SECRET` | Supabase server secret for the same project as the configured public URL. |
+| `CLASSIO_STAFF_INVITATION_KEY` | 32 random bytes encoded as 64 hex characters. Keep it stable across instances and retain it across retries. |
+| `CLASSIO_STAFF_APP_ORIGIN` | Canonical HTTPS app origin. A loopback HTTP origin is supported for local testing. |
+| `CLASSIO_STAFF_SMTP_URL` | Authenticated SMTP endpoint. Use `smtps://` or STARTTLS via `smtp://`. Use loopback Mailpit for isolated local testing. |
+| `CLASSIO_STAFF_MAIL_FROM` | Approved sender address. |
+
+Keep public and anonymous signup disabled. The email links contain one-time
+proofs in the URL fragment. Keep those links and request bodies out of logs.
+The application tracks delivery attempts and stores only the hash of its
+invitation token. A repeated request ID reuses the invitation and avoids sending
+again after recorded success. An ambiguous SMTP disconnect can still deliver a
+duplicate message. Use the latest email. Rotating the invitation key requires
+reissuing pending invitations that still need a delivery retry.
 
 Configure the Supabase Auth redirect allowlist for the approved server origin's
 `/auth/callback` route (with internal redirects restricted to `/`, `/login`,
