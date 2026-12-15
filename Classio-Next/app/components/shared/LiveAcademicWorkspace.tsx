@@ -45,16 +45,6 @@ type ModalState =
       admissionCode: string;
     };
 
-async function staffInviteTokenPair() {
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
-  const token = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
-  return {
-    token,
-    hash: Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join(""),
-  };
-}
-
 async function postAdminJson(endpoint: string, payload: Record<string, unknown>) {
   const response = await fetch(endpoint, {
     method: "POST",
@@ -65,7 +55,6 @@ async function postAdminJson(endpoint: string, payload: Record<string, unknown>)
     error?: string;
     ok?: boolean;
     authStatus?: string;
-    invitationId?: string | null;
   };
   if (!response.ok) {
     throw new Error(data.error || "Could not complete request.");
@@ -95,7 +84,7 @@ export function LiveAcademicWorkspace({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
-  const [issuedInvite, setIssuedInvite] = useState<{ email: string; token: string } | null>(null);
+  const [inviteRequests, setInviteRequests] = useState<Record<string, string | null>>({});
   const [promoteYearId, setPromoteYearId] = useState("");
 
   if (view === "operations") {
@@ -214,23 +203,17 @@ export function LiveAcademicWorkspace({
     if (modal.kind === "provision") {
       const email = val("email");
       const ok = await runAction(async () => {
-        const pair = await staffInviteTokenPair();
         const res = await postAdminJson("/api/v1/roster", {
           action: "provision",
           email,
           fullName: val("fullName"),
           staffRole: val("staffRole"),
           title: val("title"),
-          tokenHash: pair.hash,
         });
         if (res.authStatus === "verified_linked") {
           return "Staff record updated (existing verified Auth link preserved).";
         }
-        if (res.invitationId) {
-          setIssuedInvite({ email: email.toLowerCase(), token: pair.token });
-          return `Staff record provisioned and verified invitation issued for ${email.toLowerCase()}.`;
-        }
-        return "Staff record saved. Issue a verified staff invite so they can activate their login.";
+        return "Staff record saved. Send an invitation from the staff roster.";
       });
       if (ok) setModal(null);
       return;
@@ -578,18 +561,22 @@ export function LiveAcademicWorkspace({
                               className={secondaryBtn}
                               onClick={() =>
                                 void runAction(async () => {
-                                  const pair = await staffInviteTokenPair();
-                                  await postAdminJson("/api/v1/roster", {
-                                    action: "issue_staff_invite",
-                                    staffId: row.id,
-                                    tokenHash: pair.hash,
+                                  const requestId = inviteRequests[row.id] ?? crypto.randomUUID();
+                                  setInviteRequests((prev) => ({ ...prev, [row.id]: requestId }));
+                                  const response = await fetch("/api/admin/staff/invitation", {
+                                    method: "POST", headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify({ staffId: row.id, requestId }),
                                   });
-                                  setIssuedInvite({ email: row.email, token: pair.token });
-                                  return `Verified staff invitation issued for ${row.email}.`;
+                                  const result = await response.json().catch(() => null);
+                                  if (response.ok || result?.status === "closed") {
+                                    setInviteRequests((prev) => ({ ...prev, [row.id]: null }));
+                                  }
+                                  if (!response.ok) throw new Error(result?.error ?? "Could not send the invitation.");
+                                  return "Staff invitation email sent.";
                                 })
                               }
                             >
-                              {pendingInvite ? "Reissue invite" : "Issue invite"}
+                              {inviteRequests[row.id] ? "Retry email" : pendingInvite ? "Reissue invitation" : "Send invitation"}
                             </button>
                           )}
                           {!isSelf && pendingInvite && (
@@ -603,6 +590,7 @@ export function LiveAcademicWorkspace({
                                     action: "revoke_staff_invite",
                                     invitationId: pendingInvite.id,
                                   });
+                                  setInviteRequests((prev) => ({ ...prev, [row.id]: null }));
                                   return `Revoked staff invitation for ${row.email}.`;
                                 })
                               }
@@ -633,31 +621,6 @@ export function LiveAcademicWorkspace({
                       </div>
                     );
                   })}
-                </div>
-              )}
-              {issuedInvite && (
-                <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-slate-900">
-                  <p className="font-semibold">One-time verified staff invitation</p>
-                  <p className="mt-1 text-xs text-slate-700">
-                    Share this one-time code privately with {issuedInvite.email}. Only its SHA-256 hash is stored; it expires in 72 hours.
-                  </p>
-                  <code className="mt-2 block break-all rounded-lg bg-white p-2 text-xs">{issuedInvite.token}</code>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      className={secondaryBtn}
-                      onClick={() =>
-                        void navigator.clipboard.writeText(
-                          `${window.location.origin}/staff/invite?email=${encodeURIComponent(issuedInvite.email)}&token=${issuedInvite.token}`
-                        )
-                      }
-                    >
-                      Copy activation link
-                    </button>
-                    <button type="button" className="text-xs underline" onClick={() => setIssuedInvite(null)}>
-                      Hide code
-                    </button>
-                  </div>
                 </div>
               )}
             </section>
@@ -938,8 +901,7 @@ export function LiveAcademicWorkspace({
                     <input name="title" maxLength={150} placeholder="e.g. Class 4B Teacher" className={field} />
                   </label>
                   <p className="rounded-xl bg-amber-50 p-2.5 text-xs text-amber-900 dark:bg-amber-950/60 dark:text-amber-200">
-                    New staff accounts activate login only after accepting a verified one-time invitation link on{" "}
-                    <code>/staff/invite</code> with a confirmed email address matching the staff email.
+                    Save the staff record, then send an invitation from the roster. Staff verify their school email before activating.
                   </p>
                 </>
               )}

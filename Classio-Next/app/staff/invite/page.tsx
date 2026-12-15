@@ -1,249 +1,196 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useStaffLogout } from "../../../lib/auth/useStaffLogout";
 import { createSupabaseBrowserClient } from "../../../lib/supabase/client";
 import { getAuthMode } from "../../../lib/supabase/config";
-import { useStaffLogout } from "../../../lib/auth/useStaffLogout";
+
+type Step = "loading" | "confirm" | "sign-in" | "password" | "activate" | "unavailable";
+const invalid = "This invitation is unavailable. Check that you opened the latest email or contact your school administrator.";
+const input = "mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm focus-visible:outline-2 focus-visible:outline-indigo-600";
+const button = "w-full rounded-full bg-indigo-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-50";
+
+async function activationStep(ticket: string): Promise<Step> {
+  const { data, error } = await createSupabaseBrowserClient().rpc("staff_invitation_activation_state", { p_token: ticket });
+  if (error || !data) return "unavailable";
+  return data === "password_required" ? "password" : "activate";
+}
 
 export default function StaffInvitePage() {
   const router = useRouter();
+  const openedUrl = useRef<URL | null>(null);
+  const [step, setStep] = useState<Step>("loading");
+  const [ticket, setTicket] = useState("");
+  const [proof, setProof] = useState("");
+  const [type, setType] = useState<"invite" | "magiclink">("invite");
   const [email, setEmail] = useState("");
-  const [token, setToken] = useState("");
-  const [otp, setOtp] = useState("");
-  const [signedIn, setSignedIn] = useState(false);
-  const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [ready, setReady] = useState(false);
+  const [signedIn, setSignedIn] = useState(false);
+  const live = getAuthMode() === "supabase";
   const { signOut, signingOut, logoutError } = useStaffLogout({
     onSuccess: () => {
       setSignedIn(false);
-      setSent(false);
-      setEmail("");
-      setOtp("");
+      setError("");
+      setStep(proof ? "confirm" : "sign-in");
     },
   });
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
-      const qEmail = params.get("email")?.trim() ?? "";
-      const qToken = params.get("token")?.trim() ?? "";
-      if (qEmail) setEmail(qEmail);
-      if (qToken) setToken(qToken);
-    }
-    if (getAuthMode() !== "supabase") {
-      setReady(true);
-      return;
-    }
-    let ignore = false;
-    void createSupabaseBrowserClient()
-      .auth.getUser()
-      .then((r) => {
-        if (!ignore) {
-          setSignedIn(Boolean(r.data.user));
-          if (r.data.user?.email) setEmail(r.data.user.email);
-          setReady(true);
+    let generation = 0;
+    function readInvitation() {
+      const current = ++generation;
+      const visible = new URL(window.location.href);
+      const url = visible.hash || visible.search ? visible : openedUrl.current ?? visible;
+      openedUrl.current = url;
+      const fragment = new URLSearchParams(url.hash.slice(1));
+      const appToken = fragment.get("ticket") ?? url.searchParams.get("token") ?? "";
+      const emailProof = fragment.get("proof") ?? "";
+      setTicket(appToken);
+      setProof(emailProof);
+      setType(fragment.get("type") === "magiclink" ? "magiclink" : "invite");
+      setEmail(url.searchParams.get("email") ?? "");
+      setError("");
+      if (visible.hash || visible.search) window.history.replaceState(null, "", visible.pathname);
+      if (!live || !/^[0-9a-f]{64}$/.test(appToken)) {
+        setStep("unavailable");
+        return;
+      }
+      setStep("loading");
+      void createSupabaseBrowserClient().auth.getUser().then(async ({ data }) => {
+        const next = data.user ? await activationStep(appToken) : emailProof ? "confirm" : "sign-in";
+        if (current === generation) {
+          setSignedIn(Boolean(data.user));
+          setStep(next);
         }
-      })
-      .catch(() => {
-        if (!ignore) setReady(true);
-      });
+      }).catch(() => { if (current === generation) setStep("unavailable"); });
+    }
+    readInvitation();
+    window.addEventListener("hashchange", readInvitation);
     return () => {
-      ignore = true;
+      generation++;
+      window.removeEventListener("hashchange", readInvitation);
     };
-  }, []);
+  }, [live]);
 
-  const field = "mt-1 w-full rounded-xl border border-slate-200 p-3 text-sm";
-  const btn = "rounded-full bg-indigo-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-50";
-
-  const run = async (action: () => Promise<void>) => {
-    if (busy) return;
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || signingOut) return;
+    const form = new FormData(event.currentTarget);
     setBusy(true);
     setError("");
     try {
-      await action();
-    } catch (err) {
-      setError(
-        err instanceof Error && err.message
-          ? err.message
-          : "Unable to complete this step. Confirm the verified invitation and email with your school administrator."
-      );
+      const client = createSupabaseBrowserClient();
+      if (step === "confirm") {
+        const checked = await client.rpc("check_staff_invitation_confirmation", {
+          p_token: ticket, p_proof: proof, p_type: type,
+        });
+        if (checked.error || !checked.data) {
+          setError(invalid);
+          return;
+        }
+        const result = await client.auth.verifyOtp({ token_hash: proof, type });
+        if (result.error || !result.data.user) {
+          setError(invalid);
+          return;
+        }
+        setProof("");
+        setSignedIn(true);
+        setStep(await activationStep(ticket));
+      } else if (step === "sign-in") {
+        const result = await client.auth.signInWithPassword({ email: email.trim(), password: String(form.get("password") ?? "") });
+        if (result.error || !result.data.user) {
+          setError("Sign-in failed. Use the existing password for the invited email address.");
+          return;
+        }
+        setSignedIn(true);
+        setStep(await activationStep(ticket));
+      } else if (step === "password") {
+        const password = String(form.get("password") ?? "");
+        if (password !== form.get("confirmation")) {
+          setError("The two passwords must match.");
+          return;
+        }
+        const current = await activationStep(ticket);
+        if (current !== "password") {
+          setStep(current);
+          return;
+        }
+        const result = await client.auth.updateUser({ password });
+        const next = await activationStep(ticket);
+        if (result.error && next === "password") {
+          setError(result.error.code === "weak_password"
+            ? "That password does not meet the school's password requirements. Choose a stronger password."
+            : "Could not save the password. Try again or reopen the invitation.");
+          return;
+        }
+        setStep(next);
+      } else if (step === "activate") {
+        const result = await client.rpc("redeem_staff_invitation", { p_token: ticket });
+        if (result.error || result.data?.status !== "active") {
+          setError(invalid);
+          return;
+        }
+        setTicket("");
+        router.replace(result.data.staff_role === "school_admin" ? "/management" : "/teacher");
+        router.refresh();
+      }
+    } catch {
+      setError("Unable to complete this step right now. Please try again.");
     } finally {
       setBusy(false);
     }
-  };
-
-  const start = (e: FormEvent) => {
-    e.preventDefault();
-    void run(async () => {
-      if (!/^[0-9a-f]{64}$/i.test(token.trim())) {
-        throw new Error("Enter the 64-character verified invitation code from your school.");
-      }
-      const normalizedEmail = email.trim().toLowerCase();
-      const db = createSupabaseBrowserClient();
-      const check = await db.rpc("check_staff_invitation", {
-        p_email: normalizedEmail,
-        p_token: token.trim().toLowerCase(),
-      });
-      if (check.error) {
-        throw new Error("Unable to verify the staff invitation right now. Please try again.");
-      }
-      if (!check.data) {
-        throw new Error("Invitation not found, expired, or email does not match.");
-      }
-      const res = await db.auth.signInWithOtp({
-        email: normalizedEmail,
-        options: {
-          shouldCreateUser: true,
-          emailRedirectTo: `${window.location.origin}/auth/callback?next=/staff/invite`,
-        },
-      });
-      if (res.error) {
-        if (res.error.status === 429) {
-          throw new Error("Too many verification emails sent. Wait a few minutes and try again.");
-        }
-        throw new Error(res.error.message || "Unable to send verification email.");
-      }
-      setSent(true);
-    });
-  };
-
-  const verify = (e: FormEvent) => {
-    e.preventDefault();
-    void run(async () => {
-      const res = await createSupabaseBrowserClient().auth.verifyOtp({
-        email: email.trim().toLowerCase(),
-        token: otp.trim(),
-        type: "email",
-      });
-      if (res.error || !res.data.user) {
-        throw new Error("Verification code was invalid or expired.");
-      }
-      setSignedIn(true);
-    });
-  };
-
-  const redeem = (e: FormEvent) => {
-    e.preventDefault();
-    void run(async () => {
-      const res = await createSupabaseBrowserClient().rpc("redeem_staff_invitation", {
-        p_token: token.trim().toLowerCase(),
-      });
-      if (res.error || !res.data || res.data.status !== "active") {
-        throw new Error(res.error?.message || "Could not activate staff invitation.");
-      }
-      setToken("");
-      router.replace(res.data.staff_role === "school_admin" ? "/management" : "/teacher");
-      router.refresh();
-    });
-  };
-
-  if (!ready) return <main className="p-6">Checking session…</main>;
-  if (getAuthMode() !== "supabase") {
-    return (
-      <main className="p-6">
-        Staff invitations are available in live Supabase mode only. <Link href="/login">Return to sign in</Link>
-      </main>
-    );
   }
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-100 p-4 text-slate-900">
-      <section className="w-full max-w-md space-y-4 rounded-3xl bg-white p-6 shadow">
-        <h1 className="text-2xl font-semibold">Activate verified staff account</h1>
-        <p className="text-sm text-slate-600">
-          Use your invited school email and one-time invitation code. School administrators will also enroll MFA before accessing Management.
-        </p>
-        {!signedIn ? (
-          <form onSubmit={start} className="space-y-3">
-            <label className="block text-sm">
-              Invitation code
-              <input
-                className={field}
-                value={token}
-                onChange={(e) => setToken(e.target.value)}
-                required
-                minLength={64}
-                maxLength={64}
-                autoComplete="off"
-              />
-            </label>
-            <label className="block text-sm">
-              Invited school email
-              <input
-                type="email"
-                className={field}
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                autoComplete="email"
-              />
-            </label>
-            <button disabled={busy} className={btn}>
-              Send verification email
-            </button>
-          </form>
-        ) : (
-          <form className="space-y-3" onSubmit={redeem}>
-            <p className="text-sm">Verified email: {email}</p>
-            <label className="block text-sm">
-              One-time staff invitation code
-              <input
-                className={field}
-                required
-                value={token}
-                onChange={(e) => setToken(e.target.value)}
-                minLength={64}
-                maxLength={64}
-                autoComplete="off"
-              />
-            </label>
-            <div className="flex flex-wrap items-center gap-3">
-              <button className={btn} disabled={busy || signingOut}>
-                Activate staff account
-              </button>
-              <button
-                type="button"
-                disabled={busy || signingOut}
-                className="text-sm underline disabled:opacity-50"
-                onClick={() => void signOut()}
-              >
+      <section aria-labelledby="invite-heading" className="w-full max-w-md space-y-4 rounded-3xl bg-white p-6 shadow">
+        <h1 id="invite-heading" className="text-2xl font-semibold">Activate your staff account</h1>
+        {!live ? <p>Staff invitations are available in live mode.</p> : (
+          <>
+            {step === "loading" && <p role="status">Checking your invitation…</p>}
+            {step === "unavailable" && <p role="status">{ticket ? invalid : "Open the invitation email from your school to get started."}</p>}
+            {["confirm", "sign-in", "password", "activate"].includes(step) && (
+              <form key={step} className="space-y-3" onSubmit={submit}>
+                {step === "confirm" && <p className="text-sm">Confirm that you want to verify your invited school email address.</p>}
+                {step === "sign-in" && (
+                  <>
+                    <p className="text-sm">Sign in with your existing account to accept this invitation.</p>
+                    <label className="block text-sm">School email
+                      <input className={input} type="email" value={email} onChange={(event) => setEmail(event.target.value)} required autoComplete="username" />
+                    </label>
+                  </>
+                )}
+                {step === "password" && <p className="text-sm">Email verified. Create a password to use for future sign-ins.</p>}
+                {(step === "password" || step === "sign-in") && (
+                  <label className="block text-sm">{step === "password" ? "New password" : "Password"}
+                    <input className={input} name="password" type="password" required maxLength={256} autoComplete={step === "password" ? "new-password" : "current-password"} />
+                  </label>
+                )}
+                {step === "password" && (
+                  <label className="block text-sm">Confirm password
+                    <input className={input} name="confirmation" type="password" required maxLength={256} autoComplete="new-password" />
+                  </label>
+                )}
+                {step === "activate" && <p className="text-sm">Accept the invitation to open your staff dashboard. Administrators complete MFA before accessing Management.</p>}
+                <button className={button} disabled={busy || signingOut}>
+                  {busy ? "Please wait…" : {
+                    confirm: "Verify my email", "sign-in": "Sign in", password: "Save password", activate: "Accept invitation",
+                  }[step as "confirm" | "sign-in" | "password" | "activate"]}
+                </button>
+              </form>
+            )}
+            {signedIn && (
+              <button type="button" disabled={busy || signingOut} className="text-sm underline" onClick={() => void signOut()}>
                 {signingOut ? "Signing out…" : "Use another account"}
               </button>
-            </div>
-          </form>
+            )}
+            {(logoutError || error) && <p role="alert" className="text-sm text-red-700">{logoutError ?? error}</p>}
+          </>
         )}
-        {sent && !signedIn && (
-          <form onSubmit={verify} className="space-y-3 rounded-xl bg-slate-50 p-3">
-            <p className="text-sm">
-              Check your email for the verification link or enter the 6-digit verification code below.
-            </p>
-            <label className="block text-sm">
-              Email verification code
-              <input
-                className={field}
-                value={otp}
-                onChange={(e) => setOtp(e.target.value)}
-                required
-                autoComplete="one-time-code"
-              />
-            </label>
-            <button className={btn} disabled={busy}>
-              Verify code
-            </button>
-          </form>
-        )}
-        {(logoutError || error) && (
-          <p role="alert" className="text-sm text-red-700">
-            {logoutError ?? error}
-          </p>
-        )}
-        <Link className="block text-sm underline" href="/login">
-          Return to sign in
-        </Link>
+        <Link className="block text-sm underline" href="/login">Return to sign in</Link>
       </section>
     </main>
   );
