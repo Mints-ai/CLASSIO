@@ -45,10 +45,14 @@ import { REPORT_TEACHER, useReportReminders } from "../shared/report-reminders";
 import { useEnrolmentNotices } from "../shared/useEnrolmentNotices";
 import { readSchoolNotices } from "../shared/school-notices";
 import {
+  DEMO_TEACHER_IDENTITY,
   SHARED_MESSAGES_EVENT,
   SHARED_MESSAGES_KEY,
   appendSharedMessage,
+  clearSharedMessages,
   readSharedMessages,
+  reconcileTeacherThreadMessages,
+  resolveTeacherReplyIdentity,
 } from "../shared/shared-messages";
 
 const TIME_FORMATTER = new Intl.DateTimeFormat("en-IN", {
@@ -420,9 +424,7 @@ export default function TeacherDashboard({
   const sendParentReply = (threadId: string, text: string) => {
     const now = TIME_FORMATTER.format(new Date());
     const id = `tm-${Date.now()}`;
-    const sharedForThread = readSharedMessages().filter((m) => m.threadId === threadId);
-    const latestParentMsg = [...sharedForThread].reverse().find((m) => m.sender === "student");
-    const targetTeacherId = latestParentMsg?.teacherId || "rohan";
+    const replyIdentity = resolveTeacherReplyIdentity(DEMO_TEACHER_IDENTITY.id);
 
     setState((prev) => ({
       ...prev,
@@ -441,9 +443,9 @@ export default function TeacherDashboard({
     appendSharedMessage({
       id,
       threadId,
-      teacherId: targetTeacherId,
+      teacherId: replyIdentity.teacherId,
       sender: "teacher",
-      author: "Ms. Meera Joseph",
+      author: replyIdentity.author,
       text,
       timestamp: now,
     });
@@ -451,24 +453,33 @@ export default function TeacherDashboard({
   };
 
   useEffect(() => {
+    const seedThreads = createInitialTeacherState().threads;
     const syncShared = () => {
       const shared = readSharedMessages();
-      if (shared.length === 0) return;
       setState((prev) => {
         let changed = false;
         const nextThreads = prev.threads.map((th) => {
-          const existingIds = new Set(th.messages.map((m) => m.id));
-          const incoming = shared
-            .filter((m) => m.threadId === th.id && !existingIds.has(m.id))
-            .map((m) => ({
+          const seedMessages = seedThreads.find((seed) => seed.id === th.id)?.messages ?? [];
+          const nextMessages = reconcileTeacherThreadMessages(
+            seedMessages,
+            shared,
+            th.id,
+            DEMO_TEACHER_IDENTITY.id,
+            (m) => ({
               id: m.id,
               sender: (m.sender === "teacher" ? "teacher" : "parent") as "teacher" | "parent",
               text: m.text,
               time: m.timestamp,
-            }));
-          if (incoming.length === 0) return th;
+            }),
+          );
+          if (
+            nextMessages.length === th.messages.length &&
+            nextMessages.every((m, idx) => m.id === th.messages[idx]?.id)
+          ) {
+            return th;
+          }
           changed = true;
-          return { ...th, messages: [...th.messages, ...incoming] };
+          return { ...th, messages: nextMessages };
         });
         return changed ? { ...prev, threads: nextThreads } : prev;
       });
@@ -495,6 +506,7 @@ export default function TeacherDashboard({
   };
 
   const resetDemo = () => {
+    clearSharedMessages();
     setState(createInitialTeacherState());
     setQuery("");
     setActiveView("today");

@@ -24,7 +24,9 @@ import {
   SHARED_MESSAGES_EVENT,
   SHARED_MESSAGES_KEY,
   appendSharedMessage,
+  clearSharedMessages,
   readSharedMessages,
+  reconcileStudentMessages,
 } from "../shared/shared-messages";
 import { DEMO_DAY, getTimetableTeacher, useClassTimetable } from "../shared/school-timetable";
 import { ParentTransport } from "../transport/TransportWorkspace";
@@ -261,23 +263,31 @@ export default function StudentDashboard({
   };
 
   useEffect(() => {
+    const seedMessages = createInitialDashboardState().messages;
     const syncShared = () => {
-      const shared = readSharedMessages().filter((m) => m.threadId === "anaya");
-      if (shared.length === 0) return;
+      const shared = readSharedMessages();
       setState((prev) => {
-        const existingIds = new Set(prev.messages.map((m) => m.id));
-        const missing = shared
-          .filter((m) => !existingIds.has(m.id))
-          .map((m) => ({
+        const nextMessages = reconcileStudentMessages(
+          seedMessages,
+          prev.messages,
+          shared,
+          "anaya",
+          (m) => ({
             id: m.id,
             teacherId: m.teacherId,
             sender: m.sender,
             author: m.author,
             text: m.text,
             timestamp: m.timestamp,
-          }));
-        if (missing.length === 0) return prev;
-        return { ...prev, messages: [...prev.messages, ...missing] };
+          }),
+        );
+        if (
+          nextMessages.length === prev.messages.length &&
+          nextMessages.every((m, idx) => m.id === prev.messages[idx]?.id)
+        ) {
+          return prev;
+        }
+        return { ...prev, messages: nextMessages };
       });
     };
 
@@ -358,6 +368,7 @@ export default function StudentDashboard({
   };
 
   const resetDemo = () => {
+    clearSharedMessages();
     const fresh = createInitialDashboardState();
     setState(fresh);
     setCustomLessons({});
