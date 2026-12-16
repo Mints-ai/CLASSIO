@@ -27,7 +27,9 @@ function loadComponent(path, modules) {
 function findElement(node, match) {
   if (Array.isArray(node)) return node.map(child => findElement(child, match)).find(Boolean);
   if (!node?.props) return undefined;
-  return match(node) ? node : findElement(node.props.children, match);
+  if (match(node)) return node;
+  if (typeof node.type === "function") return findElement(node.type(node.props), match);
+  return findElement(node.props.children, match);
 }
 
 test("createLogoutAction with resetOnSuccess returns to idle and can be reused", async () => {
@@ -78,6 +80,7 @@ test("LiveFamilyDashboard renders logout failure, disables pending button and re
     "../../lib/supabase/client": { createSupabaseBrowserClient: () => ({}) },
     "../components/shared/LiveMessagesWorkspace": { LiveMessagesWorkspace: "test-messages" },
     "../components/shared/LiveLearningWorkspace": { LiveFamilyLearning: "test-learning" },
+    "./LiveFamilyAttendance": { LiveFamilyAttendance: "test-attendance" },
     "../components/shared/LiveTimetableWorkspace": { clock: v => String(v) },
     "../components/shared/LiveExtendedWorkspace": { rupees: v => String(v) },
   });
@@ -136,6 +139,11 @@ test("family attendance reads the selected enrollment and distinguishes empty, f
     }) },
     "../components/shared/LiveMessagesWorkspace": { LiveMessagesWorkspace: "test-messages" },
     "../components/shared/LiveLearningWorkspace": { LiveFamilyLearning: "test-learning" },
+    "./LiveFamilyAttendance": {
+      LiveFamilyAttendance: ({ rows }) => rows.length
+        ? { type: "span", props: { children: rows[0].status === "present" ? "Present" : rows[0].status === "absent" ? "Absent" : "Not marked" } }
+        : { type: "p", props: { children: "No attendance records for this enrolment yet." } },
+    },
     "../components/shared/LiveTimetableWorkspace": { clock: String },
     "../components/shared/LiveExtendedWorkspace": { rupees: String },
   });

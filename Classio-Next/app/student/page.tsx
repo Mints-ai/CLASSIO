@@ -37,7 +37,7 @@ export default async function StudentPage() {
       if (auth.status === "unauthenticated") return <ParentAttendanceSignIn />;
       const family = await resolveLiveFamily();
       if (family.status === "ready") {
-        return <LiveFamilyDashboard children={family.children} history={family.history} attendanceOnly />;
+        return <LiveFamilyDashboard children={family.children} history={family.history} historyUnavailable={family.historyUnavailable} attendanceOnly />;
       }
       if (family.status === "unavailable" || family.status === "migration_required") {
         return <ServiceUnavailableView retryHref="/student" />;
