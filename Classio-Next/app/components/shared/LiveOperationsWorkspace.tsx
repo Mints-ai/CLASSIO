@@ -72,17 +72,28 @@ export function LiveOperationsWorkspace({view,result,academics,schoolId,isAdmin,
   }
   const feedback=<>{error&&<p className="mt-2 rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200" role="alert">{error}</p>}{success&&<p className="mt-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" role="status">{success}</p>}</>;
   if(view==="admissions"&&!isAdmin)return null;
-  if(view==="admissions")return <div className="space-y-4">
+  if (view === "admissions") {
+    const query = search.trim().toLowerCase();
+    const visibleApplications = result.admissions.filter((application) =>
+      (classFilter === "all" || classFilter === application.class_id) &&
+      [application.pupil_name, application.application_reference].some((value) =>
+        value.toLowerCase().includes(query)
+      )
+    );
+
+    return <div className="space-y-4">
     <section className={panel}>
       <div className="flex flex-wrap justify-between gap-3"><div><h2 className="text-lg font-semibold">Admissions</h2><p className="text-sm text-slate-500">Live applications · {year?.name??"No current academic year"}</p></div><button className={btn} disabled={!year||!classes.length||busy} onClick={()=>startApplication()}>New application</button></div>
       {feedback}
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {[["Applications",result.admissions.length],["Awaiting review",result.admissions.filter(a=>["new","under_review"].includes(a.status)).length],["Offered",result.admissions.filter(a=>a.status==="offered").length],["Enrolled",result.admissions.filter(a=>a.status==="enrolled").length]].map(([label,count])=><div key={label} className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-sm text-slate-500">{label}</p><p className="text-2xl font-semibold">{count}</p></div>)}
+        {[["Applications",visibleApplications.length],["Awaiting review",visibleApplications.filter(a=>["new","under_review"].includes(a.status)).length],["Offered",visibleApplications.filter(a=>a.status==="offered").length],["Enrolled",visibleApplications.filter(a=>a.status==="enrolled").length]].map(([label,count])=><div key={label} className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-sm text-slate-500">{label}</p><p className="text-2xl font-semibold">{count}</p></div>)}
       </div>
       <div className="mt-4 flex flex-wrap gap-3"><label className="flex-1 text-sm">Class<select className={field} value={classFilter} onChange={e=>setClassFilter(e.target.value)}><option value="all">All classes</option>{classes.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label className="flex-1 text-sm">Search<input className={field} value={search} onChange={e=>setSearch(e.target.value)} placeholder="Pupil or application reference"/></label></div>
       <div className="mt-4 divide-y divide-slate-100 dark:divide-white/10">
-        {result.admissions.filter(a=>(classFilter==="all"||classFilter===a.class_id)&&[a.pupil_name,a.application_reference].some(v=>v.toLowerCase().includes(search.toLowerCase()))).map(a=><article key={a.id} className="flex flex-wrap items-center justify-between gap-3 py-4"><div><p className="font-medium">{a.pupil_name}</p><p className="text-sm text-slate-500">{a.application_reference} · {classes.find(c=>c.id===a.class_id)?.name??"Class unavailable"}</p><p className="text-sm text-slate-500">{a.guardian_name} · {a.received_on}</p><span className="mt-1 inline-block rounded-full bg-slate-100 px-2 py-1 text-xs dark:bg-white/10">{labels[a.status]}</span></div><div className="flex flex-wrap gap-2">{a.status!=="enrolled"&&<button disabled={busy} className="rounded-full border border-slate-200 px-3 py-2 text-sm dark:border-white/15" onClick={()=>startApplication(a)}>Review</button>}{a.status==="offered"&&<button className={btn} disabled={busy} onClick={()=>{setError("");setConfirm(a);}}>Enrol pupil</button>}</div></article>)}
-        {!result.admissions.length&&<p className="py-4 text-sm text-slate-500">No applications have been submitted.</p>}
+        {visibleApplications.map(a=><article key={a.id} className="flex flex-wrap items-center justify-between gap-3 py-4"><div><p className="font-medium">{a.pupil_name}</p><p className="text-sm text-slate-500">{a.application_reference} · {classes.find(c=>c.id===a.class_id)?.name??"Class unavailable"}</p><p className="text-sm text-slate-500">{a.guardian_name} · {a.received_on}</p><span className="mt-1 inline-block rounded-full bg-slate-100 px-2 py-1 text-xs dark:bg-white/10">{labels[a.status]}</span></div><div className="flex flex-wrap gap-2">{a.status!=="enrolled"&&<button disabled={busy} className="rounded-full border border-slate-200 px-3 py-2 text-sm dark:border-white/15" onClick={()=>startApplication(a)}>Review</button>}{a.status==="offered"&&<button className={btn} disabled={busy} onClick={()=>{setError("");setConfirm(a);}}>Enrol pupil</button>}</div></article>)}
+        {!visibleApplications.length&&<p className="py-4 text-sm text-slate-500">{classFilter !== "all" || query
+          ? "No applications match your filters."
+          : "No applications have been submitted."}</p>}
       </div>
     </section>
     {draft&&<SharedModalBackdrop title={draft.id?"Review application":"New application"} onClose={()=>{if(!busy)setDraft(null);}}>
@@ -103,7 +114,8 @@ export function LiveOperationsWorkspace({view,result,academics,schoolId,isAdmin,
       <label className="block text-sm">Roll number<input required name="roll" maxLength={40} className={field}/></label>
       {error&&<p role="alert" className="text-sm text-red-600">{error}</p>}<button className={btn} disabled={busy}>{busy?"Enrolling…":"Confirm enrolment"}</button>
     </form></SharedModalBackdrop>}
-  </div>;
+    </div>;
+  }
   const filtered=classes.filter(c=>classFilter==="all"||c.id===classFilter);
   const attendanceActions:[AttendanceStatus,string][]=[["absent","Absent"],["not_marked","Not marked"],["present","Present"]];
   const saveAdminAttendance=async(cls:NonNullable<typeof year> extends never?never:typeof classes[number],enrollmentId:string,nextStatus:AttendanceStatus)=>{
