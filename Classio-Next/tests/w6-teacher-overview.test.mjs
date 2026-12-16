@@ -23,7 +23,14 @@ function loadTeacherOverview() {
   );
   const exports = {};
   const modules = {
-    "lucide-react": { BookOpen: "icon", CalendarCheck: "icon", CalendarDays: "icon", Users: "icon" },
+    react: { useState: initial => [initial, () => {}] },
+    "lucide-react": { CalendarCheck: "icon", CalendarDays: "icon" },
+    "./CircularRing": {
+      CircularRing: ({ item }) => ({
+        type: "ring",
+        props: { children: `${item.label}: ${item.subtitle}` },
+      }),
+    },
     "./teacher-timetable-data": timetableData,
   };
   new Function("require", "exports", code)(name => modules[name] ?? require(name), exports);
@@ -34,6 +41,7 @@ function collectText(node) {
   if (node == null || typeof node === "boolean") return "";
   if (typeof node === "string" || typeof node === "number") return String(node);
   if (Array.isArray(node)) return node.map(collectText).join(" ");
+  if (typeof node.type === "function") return collectText(node.type(node.props));
   if (node.props) return collectText(node.props.children);
   return "";
 }
@@ -108,7 +116,7 @@ test("LiveTeacherOverview renders today spotlight, marked counts, and navigation
   const text = collectText(tree).replace(/\s+/g, " ");
   assert.match(text, /Maths · Fractions/);
   assert.match(text, /Class 4A/);
-  assert.match(text, /1 of 2/);
+  assert.match(text, /1 of 2 marked/);
   assert.match(text, /Marked today: 1 \/ 2/);
 
   findElement(tree, n => n.type === "button" && collectText(n).includes("Open attendance register")).props.onClick();
