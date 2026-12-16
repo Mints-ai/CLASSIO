@@ -350,9 +350,10 @@ export default function LoginView({
                   <ArrowRight className="h-4 w-4" />
                 </button>
                 {isSupabaseMode && (
-                  <a href="/staff/invite" className="block text-center text-sm font-medium text-indigo-700 underline">
-                    Activate a verified staff invitation
-                  </a>
+                  <div className="space-y-2 text-center text-sm font-medium text-indigo-700 underline">
+                    <a href="/staff/recovery" className="block">Forgot password?</a>
+                    <a href="/staff/invite" className="block">Activate a verified staff invitation</a>
+                  </div>
                 )}
               </form>
             )}

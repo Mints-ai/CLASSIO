@@ -315,6 +315,30 @@ describe("Phase 3 Proxy & Route Isolation (updateSupabaseSession)", () => {
     assert.match(missingCfgRes.headers.get("cache-control") ?? "", /no-store/);
   });
 
+  it("keeps the recovery callback outside workspace session handling and protects neighboring routes", async () => {
+    process.env.NEXT_PUBLIC_CLASSIO_AUTH_MODE = "supabase";
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "https://example.supabase.co";
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_test";
+    let workspaceChecks = 0;
+    const workspace = () => ({ auth: { getClaims: async () => {
+      workspaceChecks++;
+      return { data: null, error: null };
+    } } });
+    const headers = { cookie: "classio-staff-recovery=opaque-fixture" };
+
+    for (const path of ["/staff/recovery", "/staff/recovery/callback", "/staff/recovery/action"]) {
+      const response = await updateSupabaseSession(new NextRequest(`http://localhost:3000${path}`, { headers }), workspace);
+      assert.equal(response.status, 200);
+    }
+    assert.equal(workspaceChecks, 0);
+    for (const path of ["/teacher", "/management"]) {
+      const response = await updateSupabaseSession(new NextRequest(`http://localhost:3000${path}`, { headers }), workspace);
+      assert.equal(response.headers.get("location"), "http://localhost:3000/login");
+    }
+    await updateSupabaseSession(new NextRequest("http://localhost:3000/staff/recovery-other", { headers }), workspace);
+    assert.equal(workspaceChecks, 3);
+  });
+
   it("blocks /api/demo/* in supabase mode and preserves refreshed cookies + no-store on redirects", async () => {
     process.env.NEXT_PUBLIC_CLASSIO_AUTH_MODE = "supabase";
     process.env.NEXT_PUBLIC_SUPABASE_URL = "https://example.supabase.co";

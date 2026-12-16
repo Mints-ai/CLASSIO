@@ -62,7 +62,8 @@ export async function updateSupabaseSession(
     );
   }
 
-  if (mode === "demo") {
+  if (mode === "demo" || request.nextUrl.pathname === "/staff/recovery" ||
+      request.nextUrl.pathname.startsWith("/staff/recovery/")) {
     return NextResponse.next({ request });
   }
 
