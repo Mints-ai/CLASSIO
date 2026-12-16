@@ -180,6 +180,39 @@ Configure the Supabase Auth redirect allowlist for the approved server origin's
 `/auth/callback` route (with internal redirects restricted to `/`, `/login`,
 `/mfa`, `/management`, `/teacher`, and `/staff/invite`).
 
+### Staff password recovery
+
+Apply `202612150003_staff_password_recovery.sql` after the invitation activation
+migration. Reuse the server-only Auth secret, invitation key, and canonical app
+origin above. Add the exact `<app-origin>/staff/recovery/callback` URL to the
+Supabase Auth redirect allowlist. Use the provider's password-recovery email and
+SMTP configuration. Public and anonymous signup must stay disabled. Open the
+link in the same browser that requested it. The request window is 15 minutes,
+and the verified reset window is 10 minutes, subject to the provider's shorter
+token expirations. Redact the callback query string and recovery request bodies
+from application, proxy, and observability logs.
+
+The CLASSIO route returns the same request acknowledgment for eligible, unknown,
+inactive, and throttled addresses. It applies a shared 20-request-per-minute
+budget and a 90-second recipient cooldown, keyed by an HMAC of the normalized
+address. Use edge abuse controls for sustained floods. Administrators need a
+verified TOTP factor to use self-service recovery. An administrator who lost all
+verified factors follows the [assisted MFA procedure](../docs/handover/staff-mfa-recovery.md).
+
+The recovery session uses a separate encrypted, HttpOnly cookie scoped to the
+recovery routes. A successful reset revokes refresh sessions globally, clears
+the browser session, and requires a fresh password login. Already issued access
+JWTs can remain usable until expiry on endpoints that check JWTs alone. Confirm
+the hosted JWT lifetime and session behavior before release.
+
+The eligibility and rate-limit rules apply to CLASSIO's route. Direct requests
+to Supabase Auth still follow the provider's own recovery rules and limits. The
+provider's password-update endpoint enforces verified MFA independently where
+configured. A provider-wide eligibility rule requires a separately reviewed
+change that preserves parent authentication. Verify the hosted provider's MFA,
+password policy, email delivery, link-scanner behavior, and session invalidation
+before releasing recovery.
+
 For read-only parent attendance in an approved family-enabled environment, set
 `CLASSIO_PARENT_ATTENDANCE_ENABLED=true` on the Next.js server and open
 `/student`. The route requires the database's `is_staff_only_pilot_mode()`
