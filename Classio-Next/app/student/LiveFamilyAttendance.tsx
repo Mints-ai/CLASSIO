@@ -85,6 +85,12 @@ export function LiveFamilyAttendance({ rows }: { rows: FamilyAttendanceRow[] }) 
   const summary = summarizeAttendanceMonth(rows, monthKey);
   const selectedStatus = byDate.get(selectedDate);
 
+  const navigateMonth = (delta: number) => {
+    const nextMonth = shiftMonthKey(monthKey, delta);
+    setMonthKey(nextMonth);
+    setSelectedDate(`${nextMonth}-01`);
+  };
+
   const cells: (number | null)[] = [
     ...Array.from({ length: startWeekday }, () => null),
     ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
@@ -110,7 +116,7 @@ export function LiveFamilyAttendance({ rows }: { rows: FamilyAttendanceRow[] }) 
       <div className="flex items-center justify-between gap-2 rounded-2xl bg-slate-50 px-3 py-2">
         <button
           type="button"
-          onClick={() => setMonthKey((m) => shiftMonthKey(m, -1))}
+          onClick={() => navigateMonth(-1)}
           className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
         >
           Previous
@@ -118,7 +124,7 @@ export function LiveFamilyAttendance({ rows }: { rows: FamilyAttendanceRow[] }) 
         <p className="text-sm font-semibold text-slate-900">{formatMonthLabel(monthKey)}</p>
         <button
           type="button"
-          onClick={() => setMonthKey((m) => shiftMonthKey(m, 1))}
+          onClick={() => navigateMonth(1)}
           className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
         >
           Next

@@ -38,6 +38,7 @@ export function LiveStaffShell({ staff, academics, operations, timetable, adminM
   const { signOut, signingOut, logoutError } = useStaffLogout();
   const logoutInProgress = useRef(false);
   const [activeView, setActiveView] = useState<LiveTab>("overview");
+  const [selectedClassId, setSelectedClassId] = useState("");
   const [darkMode, setDarkMode] = useState(false);
 
   const isAdmin = staff.role === "school_admin";
@@ -195,21 +196,23 @@ export function LiveStaffShell({ staff, academics, operations, timetable, adminM
             <LiveTimetableWorkspace result={timetable} academics={academics} schoolId={staff.schoolId} staffId={staff.staffId} isAdmin onRefresh={refreshWorkspace} />
           ) : (
             <LiveTeacherTimetable
-              key={JSON.stringify([staff.schoolId, staff.staffId, academics.status === "ready" ? academics.data.year?.id : null])}
+              key={JSON.stringify([staff.schoolId, staff.staffId, academics.status === "ready" ? academics.data.year?.id : null, selectedClassId])}
               result={timetable}
               academics={academics}
               schoolId={staff.schoolId}
               staffId={staff.staffId}
+              initialClassId={selectedClassId}
               onRefresh={refreshWorkspace}
               refreshDisabled={signingOut}
             />
           )
         ) : activeView === "operations" && !isAdmin ? (
           <LiveTeacherRegister
-            key={JSON.stringify([staff.schoolId, staff.staffId, academics.status === "ready" ? academics.data.year?.id : null])}
+            key={JSON.stringify([staff.schoolId, staff.staffId, academics.status === "ready" ? academics.data.year?.id : null, selectedClassId])}
             operations={operations}
             academics={academics}
             schoolId={staff.schoolId}
+            initialClassId={selectedClassId}
             onRefresh={refreshWorkspace}
             signingOut={signingOut}
           />
@@ -220,8 +223,14 @@ export function LiveStaffShell({ staff, academics, operations, timetable, adminM
             timetable={timetable}
             schoolId={staff.schoolId}
             staffId={staff.staffId}
-            onOpenRegister={() => setActiveView("operations")}
-            onOpenTimetable={() => setActiveView("timetable")}
+            onOpenRegister={(classId) => {
+              setSelectedClassId(classId ?? "");
+              setActiveView("operations");
+            }}
+            onOpenTimetable={(classId) => {
+              setSelectedClassId(classId ?? "");
+              setActiveView("timetable");
+            }}
             onRefresh={refreshWorkspace}
           />
         ) : activeView === "admissions" || activeView === "operations" ? (

@@ -6,16 +6,17 @@ import type { TimetableResult } from "../../../lib/academics/live-timetable";
 import { TeacherTimetable } from "./TeacherTimetable";
 import { getLiveSchoolWeek, mapLiveTeacherTimetable, selectTeacherTimetableSlots, type ScheduleView } from "./teacher-timetable-data";
 
-export function LiveTeacherTimetable({ result, academics, schoolId, staffId, onRefresh, refreshDisabled }: {
+export function LiveTeacherTimetable({ result, academics, schoolId, staffId, initialClassId = "", onRefresh, refreshDisabled }: {
   result: TimetableResult;
   academics: AcademicResult;
   schoolId: string;
   staffId: string;
+  initialClassId?: string;
   onRefresh: () => void;
   refreshDisabled: boolean;
 }) {
-  const [scheduleView, setScheduleView] = useState<ScheduleView>("teaching");
-  const [classId, setClassId] = useState("");
+  const [scheduleView, setScheduleView] = useState<ScheduleView>(initialClassId ? "class" : "teaching");
+  const [classId, setClassId] = useState(initialClassId);
   const [day, setDay] = useState("");
   const [refreshing, startRefresh] = useTransition();
   const schedule = mapLiveTeacherTimetable(result, academics, schoolId, staffId);

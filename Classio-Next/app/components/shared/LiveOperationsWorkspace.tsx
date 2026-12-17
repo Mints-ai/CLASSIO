@@ -18,6 +18,7 @@ export function LiveOperationsWorkspace({view,result,academics,schoolId,isAdmin,
   view:"admissions"|"operations";result:LiveOperations;academics:AcademicResult;schoolId:string;isAdmin:boolean;onRefresh:()=>void;
 }){
   const [draft,setDraft]=useState<Draft|null>(null);
+  const [draftDirty,setDraftDirty]=useState(false);
   const [confirm,setConfirm]=useState<AdmissionRow|null>(null);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
@@ -42,10 +43,15 @@ export function LiveOperationsWorkspace({view,result,academics,schoolId,isAdmin,
     finally{setBusy(false);}
   };
   function startApplication(row?:AdmissionRow){
-    setError("");setSuccess("");
+    setError("");setSuccess("");setDraftDirty(false);
     if(row&&row.status!=="enrolled"){setDraft({...row,status:row.status});return;}
     if(!classes.length)return;
     setDraft({class_id:classes[0].id,application_reference:"",pupil_name:"",guardian_name:"",guardian_contact:"",received_on:today,status:"new"});
+  }
+  function closeDraft(){
+    if(busy)return;
+    if(draftDirty&&typeof window!=="undefined"&&!window.confirm("Discard unsaved application changes?"))return;
+    setDraft(null);setDraftDirty(false);
   }
   async function save(e:FormEvent){
     e.preventDefault();if(!draft||!year)return;
@@ -61,20 +67,26 @@ export function LiveOperationsWorkspace({view,result,academics,schoolId,isAdmin,
       }
       return db.from("admission_applications").insert({...fields,school_id:schoolId,academic_year_id:year.id,application_reference:d.application_reference.trim()}).select("id").single();
     },"Application saved to Supabase.");
-    if(ok)setDraft(null);
+    if(ok){setDraft(null);setDraftDirty(false);}
   }
   async function enrol(e:FormEvent<HTMLFormElement>){
     e.preventDefault();if(!confirm||busy)return;const form=new FormData(e.currentTarget);
     const code=String(form.get("code")??"").trim(),roll=String(form.get("roll")??"").trim();
     if(!code||!roll){setError("Enter the admission code and roll number.");return;}
+    if(confirm.status==="enrolled"){
+      setSuccess("This application was already enrolled. Showing the latest roster.");
+      setConfirm(null);
+      onRefresh();
+      return;
+    }
     if(busy)return;
     setBusy(true);setError("");setSuccess("");
     try{
       const response=await createSupabaseBrowserClient().rpc("confirm_admission",{p_school_id:schoolId,p_application_id:confirm.id,p_admission_code:code,p_roll_number:roll});
       if(response.error||!response.data){
         const errCode=response.error?.code;
-        if(errCode==="P0005"||errCode==="23505"){
-          setSuccess("This application was already enrolled or conflicts with a saved enrolment. Showing the latest roster.");
+        if(errCode==="P0005"){
+          setSuccess("This application was already enrolled. Showing the latest roster.");
           setConfirm(null);
           onRefresh();
           return;
@@ -114,15 +126,15 @@ export function LiveOperationsWorkspace({view,result,academics,schoolId,isAdmin,
           : "No applications have been submitted."}</p>}
       </div>
     </section>
-    {draft&&<SharedModalBackdrop title={draft.id?"Review application":"New application"} onClose={()=>{if(!busy)setDraft(null);}}>
+    {draft&&<SharedModalBackdrop title={draft.id?"Review application":"New application"} onClose={closeDraft}>
       <form className="space-y-3" onSubmit={save}>
-        <label className="block text-sm">Application reference<input required maxLength={80} className={field} value={draft.application_reference} disabled={!!draft.id} onChange={e=>setDraft({...draft,application_reference:e.target.value})}/></label>
-        <label className="block text-sm">Pupil name<input required maxLength={150} className={field} value={draft.pupil_name} onChange={e=>setDraft({...draft,pupil_name:e.target.value})}/></label>
-        <label className="block text-sm">Class<select className={field} value={draft.class_id} onChange={e=>setDraft({...draft,class_id:e.target.value})}>{classes.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-        <label className="block text-sm">Guardian name<input required maxLength={150} className={field} value={draft.guardian_name} onChange={e=>setDraft({...draft,guardian_name:e.target.value})}/></label>
-        <label className="block text-sm">Guardian contact (optional)<input maxLength={180} className={field} value={draft.guardian_contact} onChange={e=>setDraft({...draft,guardian_contact:e.target.value})}/></label>
-        <label className="block text-sm">Application date<input required type="date" className={field} value={draft.received_on} onChange={e=>setDraft({...draft,received_on:e.target.value})}/></label>
-        <label className="block text-sm">Status<select className={field} value={draft.status} onChange={e=>setDraft({...draft,status:e.target.value as Draft["status"]})}>{Object.entries(labels).filter(([key])=>key!=="enrolled").map(([key,label])=><option value={key} key={key}>{label}</option>)}</select></label>
+        <label className="block text-sm">Application reference<input required maxLength={80} className={field} value={draft.application_reference} disabled={!!draft.id} onChange={e=>{setDraftDirty(true);setDraft({...draft,application_reference:e.target.value});}}/></label>
+        <label className="block text-sm">Pupil name<input required maxLength={150} className={field} value={draft.pupil_name} onChange={e=>{setDraftDirty(true);setDraft({...draft,pupil_name:e.target.value});}}/></label>
+        <label className="block text-sm">Class<select className={field} value={draft.class_id} onChange={e=>{setDraftDirty(true);setDraft({...draft,class_id:e.target.value});}}>{classes.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        <label className="block text-sm">Guardian name<input required maxLength={150} className={field} value={draft.guardian_name} onChange={e=>{setDraftDirty(true);setDraft({...draft,guardian_name:e.target.value});}}/></label>
+        <label className="block text-sm">Guardian contact (optional)<input maxLength={180} className={field} value={draft.guardian_contact} onChange={e=>{setDraftDirty(true);setDraft({...draft,guardian_contact:e.target.value});}}/></label>
+        <label className="block text-sm">Application date<input required type="date" className={field} value={draft.received_on} onChange={e=>{setDraftDirty(true);setDraft({...draft,received_on:e.target.value});}}/></label>
+        <label className="block text-sm">Status<select className={field} value={draft.status} onChange={e=>{setDraftDirty(true);setDraft({...draft,status:e.target.value as Draft["status"]});}}>{Object.entries(labels).filter(([key])=>key!=="enrolled").map(([key,label])=><option value={key} key={key}>{label}</option>)}</select></label>
         {error&&<p role="alert" className="text-sm text-red-600">{error}</p>}<button className={btn} disabled={busy}>{busy?"Saving…":"Save application"}</button>
       </form>
     </SharedModalBackdrop>}

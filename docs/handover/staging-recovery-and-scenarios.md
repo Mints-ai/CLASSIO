@@ -22,8 +22,11 @@ Use this worksheet to record staging verification, database/migration reconcilia
 | `202612090003` | `202612090003_pilot_invites_register_recaps.sql` | Applied on `classio-dev` | Pilot invites, register drafts/versions, recaps |
 | `202612090004` | `202612090004_pilot_hardening_and_boundaries.sql` | Applied on `classio-dev` | Pilot hardening & boundaries |
 | `202612100001` | `202612100001_learning_storage_hardening.sql` | Pending hosted check | Metadata MIME/size validation & stale pending cleanup |
+| `202612150001` | `202612150001_staff_offboarding_authorization.sql` | Pending hosted check | Staff offboarding authorization & session invalidation |
+| `202612150002` | `202612150002_staff_invitation_activation.sql` | Pending hosted check | Staff invitation token & activation lifecycle |
+| `202612150003` | `202612150003_staff_password_recovery.sql` | Pending hosted check | Staff password recovery & audit controls |
 
-SQL Verification Suites: `supabase/tests/01` through `15` (`15_learning_storage_hardening_test.sql`).
+SQL Verification Suites: `supabase/tests/01` through `18` (`18_learning_storage_hardening_test.sql`).
 
 ---
 

@@ -77,6 +77,9 @@ test("LiveTeacherOverview renders today spotlight, marked counts, and navigation
   let registerClicks = 0;
   let timetableClicks = 0;
 
+  let registerClassId = null;
+  let timetableClassId = null;
+
   const tree = LiveTeacherOverview({
     schoolId: "s1",
     staffId: "t1",
@@ -84,13 +87,19 @@ test("LiveTeacherOverview renders today spotlight, marked counts, and navigation
       status: "ready",
       data: {
         year: { id: "y1", name: "2026-2027", start_date: "2026-06-01", end_date: "2027-04-30", is_current: true },
-        classes: [{
-          id: "c1", name: "Class 4A", grade_code: "4A", subject_focus: "Maths", teacher_names: ["Ms. Meera"],
-          pupils: [
-            { enrollmentId: "e1", studentId: "st1", fullName: "Anaya Nair", rollNumber: "01", admissionCode: "C-1" },
-            { enrollmentId: "e2", studentId: "st2", fullName: "Kabir Thomas", rollNumber: "02", admissionCode: "C-2" },
-          ],
-        }],
+        classes: [
+          {
+            id: "c1", name: "Class 4A", grade_code: "4A", subject_focus: "Maths", teacher_names: ["Ms. Meera"],
+            pupils: [
+              { enrollmentId: "e1", studentId: "st1", fullName: "Anaya Nair", rollNumber: "01", admissionCode: "C-1" },
+              { enrollmentId: "e2", studentId: "st2", fullName: "Kabir Thomas", rollNumber: "02", admissionCode: "C-2" },
+            ],
+          },
+          {
+            id: "c2", name: "Class 3A", grade_code: "3A", subject_focus: "EVS", teacher_names: ["Ms. Meera"],
+            pupils: [],
+          },
+        ],
         staff: [{ id: "t1", full_name: "Ms. Meera", title: "Class 4A Teacher", staff_role: "teacher", is_active: true }],
       },
     },
@@ -109,8 +118,8 @@ test("LiveTeacherOverview renders today spotlight, marked counts, and navigation
         subject: "Maths", title: "Fractions", room: "Room 4A", description: "", updated_at: "2026-12-15T00:00:00Z",
       }],
     },
-    onOpenRegister: () => { registerClicks++; },
-    onOpenTimetable: () => { timetableClicks++; },
+    onOpenRegister: (classId) => { registerClicks++; registerClassId = classId ?? null; },
+    onOpenTimetable: (classId) => { timetableClicks++; timetableClassId = classId ?? null; },
   });
 
   const text = collectText(tree).replace(/\s+/g, " ");
@@ -123,6 +132,12 @@ test("LiveTeacherOverview renders today spotlight, marked counts, and navigation
   findElement(tree, n => n.type === "button" && collectText(n).includes("Open timetable")).props.onClick();
   assert.equal(registerClicks, 1);
   assert.equal(timetableClicks, 1);
+
+  const class3Card = findElement(tree, n => n.type === "article" && collectText(n).includes("Class 3A"));
+  findElement(class3Card, n => n.type === "button" && collectText(n).includes("Register")).props.onClick();
+  assert.equal(registerClassId, "c2");
+  findElement(class3Card, n => n.type === "button" && collectText(n).includes("Schedule")).props.onClick();
+  assert.equal(timetableClassId, "c2");
 });
 
 test("LiveTeacherOverview shows empty day message and unavailable academics alert", () => {

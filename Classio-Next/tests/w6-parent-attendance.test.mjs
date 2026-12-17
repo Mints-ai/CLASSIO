@@ -36,8 +36,10 @@ function collectText(node) {
   return "";
 }
 
-test("buildMonthGrid aligns December 2026 Sunday-to-Saturday and summarizeAttendanceMonth never counts missing marks as absences", () => {
-  const { buildMonthGrid, summarizeAttendanceMonth } = loadAttendanceModule();
+test("buildMonthGrid aligns December 2026 Sunday-to-Saturday, shifts across year boundaries, and summarizeAttendanceMonth never counts missing marks as absences", () => {
+  const { buildMonthGrid, shiftMonthKey, summarizeAttendanceMonth } = loadAttendanceModule();
+  assert.equal(shiftMonthKey("2026-12", 1), "2027-01");
+  assert.equal(shiftMonthKey("2027-01", -1), "2026-12");
   const grid = buildMonthGrid("2026-12");
   // Dec 1, 2026 is Tuesday (0=Sun, 1=Mon, 2=Tue) and has 31 days
   assert.equal(grid.startWeekday, 2);

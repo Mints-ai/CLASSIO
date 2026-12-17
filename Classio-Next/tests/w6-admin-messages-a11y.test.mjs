@@ -95,7 +95,7 @@ test("LiveAcademicWorkspace distinguishes invite acceptance and staff membership
   const text = collectText(tree).replace(/\s+/g, " ");
   assert.match(text, /Accepted · Auth linked/);
   assert.match(text, /Membership: Active/);
-  assert.match(text, /Invite sent · awaiting acceptance/);
+  assert.match(text, /Invitation pending · awaiting acceptance/);
   assert.match(text, /Membership: Inactive/);
 });
 

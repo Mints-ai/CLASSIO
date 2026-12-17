@@ -36,16 +36,18 @@ export function LiveTeacherRegister({
   operations,
   academics,
   schoolId,
+  initialClassId = "",
   onRefresh,
   signingOut,
 }: {
   operations: LiveOperations;
   academics: AcademicResult;
   schoolId: string;
+  initialClassId?: string;
   onRefresh: () => void;
   signingOut: boolean;
 }) {
-  const [selectedClass, setSelectedClass] = useState("");
+  const [selectedClass, setSelectedClass] = useState(initialClassId);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [draftMarks, setDraftMarks] = useState<Record<string, PupilAttendance>>({});
   const [reason, setReason] = useState("");

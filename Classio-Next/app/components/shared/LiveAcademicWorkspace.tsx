@@ -175,6 +175,16 @@ export function LiveAcademicWorkspace({
   const count = yearClasses.reduce((total, cls) => total + cls.pupils.length, 0);
   const title = view === "overview" ? "Academic overview" : view === "classes" ? (isAdmin ? "Classes & staff" : "My classes") : "Class roster";
   const filtered = yearClasses.filter((cls) => selectedClass === "all" || cls.id === selectedClass);
+  const filteredPupilCount = filtered.reduce((total, cls) => {
+    if (view !== "people" || !search.trim()) return total + cls.pupils.length;
+    const q = search.toLowerCase();
+    return (
+      total +
+      cls.pupils.filter((p) =>
+        [p.full_name, p.admission_code, p.rollNumber].some((v) => v.toLowerCase().includes(q)),
+      ).length
+    );
+  }, 0);
 
   const runAction = async (work: () => Promise<string>) => {
     if (busy) return false;
@@ -331,10 +341,11 @@ export function LiveAcademicWorkspace({
             Refresh records
           </button>
         </div>
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[
-            ["Classes", yearClasses.length],
-            ["Enrolled pupils", count],
+            ["Classes", filtered.length],
+            ["Enrolled pupils", filteredPupilCount],
+            ["Occupied places", count],
             ...(isAdmin ? [["Active staff", staffList.filter((row) => row.is_active).length]] : []),
           ].map(([label, value]) => (
             <div key={label} className="rounded-xl bg-slate-50 p-3 dark:bg-white/5">
@@ -544,9 +555,11 @@ export function LiveAcademicWorkspace({
                             >
                               {row.user_id
                                 ? "Accepted · Auth linked"
-                                : pendingInvite
-                                  ? "Invite sent · awaiting acceptance"
-                                  : "Not invited"}
+                                : inviteRequests[row.id]
+                                  ? "Delivery failed — retry"
+                                  : pendingInvite
+                                    ? "Invitation pending · awaiting acceptance"
+                                    : "Not invited"}
                             </span>
                           )}
                           <span

@@ -31,8 +31,8 @@ export function LiveTeacherOverview({
   timetable: TimetableResult;
   schoolId: string;
   staffId: string;
-  onOpenRegister: () => void;
-  onOpenTimetable: () => void;
+  onOpenRegister: (classId?: string) => void;
+  onOpenTimetable: (classId?: string) => void;
   onRefresh?: () => void;
 }) {
   const [spotlightId, setSpotlightId] = useState("");
@@ -169,7 +169,7 @@ export function LiveTeacherOverview({
               <div>
                 <button
                   type="button"
-                  onClick={onOpenTimetable}
+                  onClick={() => onOpenTimetable()}
                   className="inline-flex items-center gap-2 rounded-full border border-slate-200 px-4 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10"
                 >
                   <CalendarDays className="h-3.5 w-3.5" />
@@ -196,7 +196,7 @@ export function LiveTeacherOverview({
                 </div>
                 <button
                   type="button"
-                  onClick={onOpenTimetable}
+                  onClick={() => onOpenTimetable()}
                   className="rounded-full bg-white/15 px-3.5 py-2 text-[12px] font-medium text-white backdrop-blur-xs transition hover:bg-white/25"
                 >
                   Open timetable
@@ -246,7 +246,7 @@ export function LiveTeacherOverview({
             </div>
             <button
               type="button"
-              onClick={onOpenRegister}
+              onClick={() => onOpenRegister()}
               className="inline-flex items-center gap-1.5 rounded-full bg-indigo-700 px-3.5 py-1.5 text-xs font-medium text-white transition hover:bg-indigo-800"
             >
               <CalendarCheck className="h-3.5 w-3.5" />
@@ -303,14 +303,14 @@ export function LiveTeacherOverview({
                 <div className="mt-3 flex gap-2">
                   <button
                     type="button"
-                    onClick={onOpenRegister}
+                    onClick={() => onOpenRegister(cls.id)}
                     className="rounded-full border border-slate-200 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-white dark:border-white/15 dark:text-slate-200"
                   >
                     Register
                   </button>
                   <button
                     type="button"
-                    onClick={onOpenTimetable}
+                    onClick={() => onOpenTimetable(cls.id)}
                     className="rounded-full border border-slate-200 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-white dark:border-white/15 dark:text-slate-200"
                   >
                     Schedule
