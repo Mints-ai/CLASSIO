@@ -1,0 +1,151 @@
+CLASSIO | PROJECT STATUS AND REMAINING WORK
+17 December 2026 | Web repository revision 9720488
+
+SUMMARY
+
+The web application supports a staff-only pilot and optional family access.
+The latest work added family invitations and passwordless onboarding.
+Local checks passed. Production readiness has not been established.
+The mobile application is tracked separately.
+
+Recommended next step
+Run one complete family journey in staging with synthetic accounts. Invite
+a guardian, activate access, mark attendance as a teacher, confirm the
+parent sees it, then revoke the link and confirm access disappears.
+This checks email delivery, authentication and child privacy together.
+
+
+1. IMPLEMENTED IN THE WEB PROJECT
+
+School administration
+- Manage academic years, classes, staff invitations and teacher assignments.
+- Review applications, filter admissions and confirm enrolment. Repeated
+  confirmation returns the existing enrolment.
+- Notify assigned teachers about new pupils. Support transfers and rollover.
+- Manage timetables, attendance, manual fees, transport and assessments.
+- Review learning submissions and approve lesson recap replacements.
+
+Teacher workspace
+- View today's classes, assigned rosters, timetables and enrolment alerts.
+- Take attendance using the school date in India. Keep unsaved edits when
+  another teacher updates the register and reconcile conflicting changes.
+- Review corrections, record assessments and track transport boarding.
+- Submit learning posts, homework, materials and lesson recaps for review.
+
+Family authentication and onboarding
+- MFA-verified school administrators can invite guardians, replace or
+  revoke invitations and manage child links in Management > Families.
+- A one-time school code expires after 48 hours. The database stores its
+  hash. Activation requires the matching confirmed email address.
+- Initial activation verifies the invited child link. Additional children
+  require separate administrator verification.
+- Returning guardians can request a fresh sign-in link or email code.
+  This requires access to the registered mailbox.
+- Public signup remains disabled. Onboarding defaults to off and requires
+  a family-enabled database plus at least one enabled family module.
+
+Family dashboard
+- Switch between verified children and view monthly attendance, selected
+  day details, recorded totals and previous enrolment periods.
+- Missing marks are not counted as absences.
+- View approved learning posts, respond and download authorized files.
+- Exchange messages with assigned teachers when messaging is enabled.
+
+Messaging and private attachments
+- Failed messages can be retried using the same request ID. Sent means
+  the database accepted the message. Delivered means the recipient's app
+  acknowledged it. Neither status proves a person read the message.
+- Private storage supports PDF, MP4 and WebM files. Access checks and
+  interrupted-upload cleanup are implemented.
+
+Draft protection, accessibility and layout
+- Shared editors warn before discarding changes. Message drafts survive
+  tab and child changes in memory, but a reload clears them.
+- Shared dialogs support keyboard navigation, Escape and focus restoration.
+  Responsive layouts and accessible attendance labels are implemented.
+
+Authentication, database and engineering
+- Staff authentication, invitations, password recovery, administrator MFA
+  and staff deactivation controls are implemented.
+- Supabase policies and database functions restrict access by school,
+  role, teacher assignment and verified family relationships.
+- The repository includes 18 ordered migrations, a synthetic development
+  seed, environment examples and a staging and recovery worksheet.
+- GitHub Actions runs offline checks on pull requests to main and manual
+  runs. These checks include tests, TypeScript and a production build.
+
+
+2. REMAINING WORK IN RECOMMENDED ORDER
+
+Priority 1 | Verify the hosted environment before enabling families
+[ ] Compare all 18 migrations, permissions, database policies and private
+    storage settings with the hosted Supabase project.
+[ ] Configure the approved staging origin, SMTP, Auth email templates and
+    redirect allowlist for /student and /family/invite.
+[ ] Rehearse new and existing recipients, delayed or failed delivery,
+    reissue, expiry, revocation, activation and repeat sign-in.
+[ ] Confirm staff-only deployments still block family access. Verify
+    staff password setup, MFA, recovery and deactivated staff sessions.
+[ ] Document recovery when a guardian loses mailbox access or an
+    administrator loses their MFA device.
+
+Priority 2 | Verify privacy and complete browser journeys
+Use two synthetic schools and separate administrator, teacher and family
+sessions. Check that the unrelated school cannot see the target records.
+
+[ ] Admission creates one enrolment and alerts the assigned teacher.
+[ ] Saved attendance appears for the correct child. Two teachers editing
+    the same register can resolve a conflict without losing drafts.
+[ ] Teacher reassignment removes prior access to rosters, conversations
+    and files. Check revoked family links and cached screens too.
+[ ] An approved notice and private attachment reach the intended family.
+    Confirm denied downloads after revocation and cleanup after failure.
+[ ] Recheck guardian contact visibility, revised recaps, messaging receipts
+    and staff offboarding against the deployed policies.
+[ ] Capture demo and live evidence for all roles in light and dark themes
+    at 390, 768 and 1440 px. Check keyboard focus, zoom, sidebar overlap
+    and closing dialogs with unsaved edits.
+
+Priority 3 | Testing, recovery and deployment
+[ ] Automate database migrations, SQL authorization checks and browser
+    journeys in CI. Run remaining database and concurrency tests.
+[ ] Revalidate the earlier security review against the release candidate.
+[ ] Rehearse restoring the database and private files together. Verify
+    restored records, file contents and access permissions.
+[ ] Prepare deployment automation, secret configuration, monitoring,
+    rollback steps and production smoke tests.
+
+Separate feature backlog
+[ ] Integrate the mobile client with shared Supabase authentication,
+    verified child selection, learning, messaging and private files.
+    Verify secure session storage, sign-out and child-specific cache cleanup.
+[ ] Agree on device revocation and push notification privacy before rollout.
+[ ] Add live family timetable, fee, transport and progress views if required.
+    These are outside the current three live family modules.
+[ ] Configure and verify Moodle if required. Its endpoint reports needs_setup.
+
+
+3. VERIFICATION RECORD
+
+Rechecked at revision 9720488
+- Offline application tests                 83 passed, 0 failed, 0 skipped
+- TypeScript check                          Passed
+
+Recorded during the family onboarding implementation
+- Next.js production build                  Passed with offline settings
+- PostgreSQL 16 with local Auth and Storage fixtures
+                                            18 migrations and seed applied
+- SQL suites 04, 08, 09, 13, 14, 18 and 19  Passed
+
+The local tests used synthetic data and mocked services. They do not verify
+real inbox delivery, hosted sessions, managed Storage or production recovery.
+Unchecked items above are either pending work or checks without recorded
+evidence. They are not all confirmed defects.
+
+Reference files
+- README.md
+- Classio-Next/README.md
+- docs/handover/staging-recovery-and-scenarios.md
+- docs/handover/mobile-roadmap.md
+- SECURITY-README.md
+- supabase/tests/19_family_onboarding_test.sql
