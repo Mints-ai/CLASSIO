@@ -141,7 +141,7 @@ export function LiveStaffShell({ messagingEnabled = false, staff, academics, ope
       currentRole={isAdmin ? "management" : "teacher"}
       toast={null}
     >
-      <div className="classio-scroll grid min-h-0 flex-1 grid-cols-1 content-start gap-5 overflow-y-auto pr-1">
+      <div className="classio-scroll grid min-h-0 min-w-0 flex-1 text-slate-900 dark:text-slate-100 grid-cols-1 content-start gap-5 overflow-y-auto pr-1">
         {logoutError && (
           <p role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700 dark:border-rose-500/30 dark:bg-rose-950/40 dark:text-rose-200">
             {logoutError}

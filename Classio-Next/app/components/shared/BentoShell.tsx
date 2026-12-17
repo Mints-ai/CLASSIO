@@ -71,6 +71,7 @@ export function SharedModalBackdrop({
   busy?: boolean;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const original = useRef<string | null>(null);
   const hasChanges = () => original.current !== null && formSnapshot(panelRef.current) !== original.current;
   function requestClose() {
@@ -98,19 +99,25 @@ export function SharedModalBackdrop({
 
   useEffect(() => {
     const previous = typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null;
+    const dialog = dialogRef.current;
+    dialog?.showModal();
     panelRef.current?.focus();
     const handleKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || (dialog && !dialog.contains(document.activeElement))) return;
       if (event.key === "Escape") {
+        event.preventDefault();
         event.stopPropagation();
+        if (event.repeat) return;
         onCloseRef.current();
         return;
       }
       if (event.key === "Tab" && panelRef.current) {
         const focusable = Array.from(
           panelRef.current.querySelectorAll<HTMLElement>(
-            'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+            'a[href], button, textarea, input, select, [tabindex]',
           ),
-        );
+        ).filter(el => el.tabIndex >= 0 && !el.matches(":disabled") && !el.closest("[inert]") &&
+          el.getClientRects().length > 0 && getComputedStyle(el).visibility === "visible");
         if (focusable.length === 0) {
           event.preventDefault();
           panelRef.current.focus();
@@ -130,6 +137,7 @@ export function SharedModalBackdrop({
     window.addEventListener("keydown", handleKey);
     return () => {
       window.removeEventListener("keydown", handleKey);
+      dialog?.close();
       if (previous && typeof previous.focus === "function") {
         previous.focus();
       }
@@ -137,8 +145,10 @@ export function SharedModalBackdrop({
   }, []);
 
   return (
-    <div
-      className="animate-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-slate-950/35 p-3 backdrop-blur-xs sm:p-5"
+    <dialog
+      ref={dialogRef}
+      onCancel={event => { event.preventDefault(); requestClose(); }}
+      className="animate-backdrop-in fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none items-center justify-center bg-slate-950/35 p-2 text-inherit backdrop-blur-xs open:flex backdrop:bg-transparent sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -154,13 +164,13 @@ export function SharedModalBackdrop({
       <div
         ref={panelRef}
         tabIndex={-1}
-        className={`relative flex max-h-[90vh] flex-col overflow-hidden rounded-[28px] border border-white/80 bg-white shadow-[0_24px_64px_-12px_rgba(15,23,42,0.24)] focus:outline-none dark:border-white/[0.08] dark:bg-[#17162B] ${drawer
+        className={`relative flex max-h-[calc(100dvh-2.5rem)] min-w-0 flex-col overflow-hidden rounded-[28px] border border-white/80 bg-white text-slate-900 shadow-[0_24px_64px_-12px_rgba(15,23,42,0.24)] focus:outline-none dark:border-white/[0.08] dark:bg-[#17162B] dark:text-slate-100 ${drawer
           ? "animate-drawer-in ml-auto h-full max-h-[92vh] w-full max-w-lg"
           : "animate-pop-in w-full max-w-lg"
           }`}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-5 dark:border-white/10">
-          <div>
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-100 p-4 sm:px-6 sm:py-5 dark:border-white/10">
+          <div className="min-w-0 wrap-anywhere">
             <h3 className="text-lg font-medium tracking-tight text-[#0F172A] dark:text-white">{title}</h3>
             {subtitle && <p className="mt-0.5 text-xs text-[#64748B] dark:text-slate-400">{subtitle}</p>}
           </div>
@@ -174,11 +184,11 @@ export function SharedModalBackdrop({
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="classio-scroll flex-1 overflow-y-auto px-6 py-5">
+        <div className="classio-scroll min-h-0 flex-1 overscroll-contain overflow-y-auto p-4 sm:px-6 sm:py-5">
           {protectEdits ? <fieldset className="min-w-0" disabled={busy}>{children}</fieldset> : children}
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }
 
@@ -241,15 +251,53 @@ export function BentoShell<TView extends string>({
 }) {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const notificationButton = useRef<HTMLButtonElement>(null);
+  const profileButton = useRef<HTMLButtonElement>(null);
+  const popover = useRef<HTMLDivElement>(null);
+  const workspace = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!notificationsOpen && !profileOpen) return;
+    const trigger = notificationsOpen ? notificationButton.current : profileButton.current;
+    function dismiss() {
+      setNotificationsOpen(false);
+      setProfileOpen(false);
+    }
+    function handleOutside(event: Event) {
+      if (event.target instanceof Node && !popover.current?.contains(event.target) && !trigger?.contains(event.target)) dismiss();
+    }
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      dismiss();
+      trigger?.focus();
+    }
+    const panel = popover.current;
+    if (panel) (panel.querySelector<HTMLElement>("button:enabled") ?? panel).focus();
+    document.addEventListener("keydown", handleEscape);
+    document.addEventListener("focusin", handleOutside);
+    document.addEventListener("pointerdown", handleOutside);
+    return () => {
+      document.removeEventListener("keydown", handleEscape);
+      document.removeEventListener("focusin", handleOutside);
+      document.removeEventListener("pointerdown", handleOutside);
+    };
+  }, [notificationsOpen, profileOpen]);
+
   const [sidebarHovered, setSidebarHovered] = useState(false);
   const [sidebarPinned, setSidebarPinned] = useState(false);
-  const sidebarCollapsed = !(sidebarHovered || sidebarPinned);
+  const [keyboardNav, setKeyboardNav] = useState(false);
+  const sidebarCollapsed = !(sidebarHovered || sidebarPinned || keyboardNav);
   const [isThemeMorphing, setIsThemeMorphing] = useState(false);
   const [rippleWave, setRippleWave] = useState<{ x: number; y: number; size: number; dark: boolean; key: number } | null>(null);
 
   // Circular ripple reveal from clicked Sun/Moon button on Light <-> Dark switch
   const triggerThemeChange = (nextDark: boolean, event: MouseEvent<HTMLButtonElement>) => {
     if (nextDark === darkMode) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      onToggleDarkMode(nextDark);
+      return;
+    }
 
     const rect = event.currentTarget.getBoundingClientRect();
     const x = rect.left + rect.width / 2;
@@ -261,17 +309,13 @@ export function BentoShell<TView extends string>({
 
     setRippleWave({ x, y, size: (maxRadius * 2) / 120, dark: nextDark, key: Date.now() });
 
-    const prefersReduced =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
     const startViewTransition = (
       document as Document & {
         startViewTransition?: (cb: () => void) => { ready: Promise<void> };
       }
     ).startViewTransition?.bind(document);
 
-    if (startViewTransition && !prefersReduced) {
+    if (startViewTransition) {
       const transition = startViewTransition(() => {
         flushSync(() => {
           onToggleDarkMode(nextDark);
@@ -324,11 +368,11 @@ export function BentoShell<TView extends string>({
       <button
         key={item.id}
         type="button"
-        onClick={() => onSelectView(item.id)}
+        onClick={() => { onSelectView(item.id); workspace.current?.focus(); }}
         aria-label={item.label}
         aria-current={active ? "page" : undefined}
         title={sidebarCollapsed ? item.label : undefined}
-        className={`group relative flex w-full items-center gap-2.5 rounded-full transition-all duration-200 ${
+        className={`group relative flex w-auto shrink-0 items-center gap-2.5 lg:w-full rounded-full transition-all duration-200 ${
           sidebarCollapsed ? "justify-center" : "justify-start"
         }`}
       >
@@ -341,9 +385,10 @@ export function BentoShell<TView extends string>({
         >
           <Icon className="h-[17px] w-[17px] stroke-[1.8]" />
         </span>
+        <span className="hidden whitespace-nowrap pr-2 text-xs font-medium max-lg:group-focus-visible:block">{item.label}</span>
         {!sidebarCollapsed && (
           <span
-            className={`hidden flex-1 truncate rounded-full md:block px-3.5 py-2 text-left text-[12.5px] font-medium transition-all duration-200 ${
+            className={`hidden flex-1 truncate rounded-full lg:block px-3.5 py-2 text-left text-[12.5px] font-medium transition-all duration-200 ${
               active
                 ? "bg-[#18181B] font-semibold text-white shadow-xs dark:bg-white dark:text-[#18181B]"
                 : "text-[#475569] group-hover:bg-slate-100 group-hover:text-[#0F172A] dark:text-slate-300 dark:group-hover:bg-white/[0.06] dark:group-hover:text-white"
@@ -358,22 +403,23 @@ export function BentoShell<TView extends string>({
 
   return (
     <div className={`${darkMode ? "dark" : ""} ${isThemeMorphing ? "theme-morphing" : ""}`}>
+      <a href="#classio-workspace" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-xl focus:bg-white focus:p-3 focus:text-indigo-800">Skip to workspace</a>
       <div
         className="classio-dashboard relative flex min-h-dvh w-full min-w-0 transition-[background] duration-500"
         style={{ background: darkMode ? LAVENDER_CANVAS.dark : LAVENDER_CANVAS.light }}
       >
-        <div className="classio-dashboard-frame relative z-10 flex w-full min-w-0 flex-1 flex-col gap-4 px-3 py-4 sm:px-6 sm:py-5 md:flex-row md:gap-5">
+        <div className="classio-dashboard-frame relative z-10 flex w-full min-w-0 flex-1 flex-col gap-4 px-3 py-4 sm:px-6 sm:py-5 lg:flex-row lg:gap-5">
           {/* LEFT HOVER-TO-EXPAND SIDEBAR */}
           <div
             className={`classio-dashboard-rail relative z-40 min-h-0 min-w-0 shrink-0 transition-[width] duration-200 ease-out ${
-              sidebarCollapsed ? "md:w-[68px]" : "md:w-[228px]"
+              sidebarCollapsed ? "lg:w-[68px]" : "lg:w-[244px]"
             }`}
           >
             <aside
               aria-label="Primary navigation"
-              onMouseEnter={() => setSidebarHovered(true)}
+              onMouseEnter={() => setSidebarHovered(window.matchMedia("(hover: hover) and (min-width: 64rem)").matches)}
               onMouseLeave={() => setSidebarHovered(false)}
-              className={`flex h-full min-h-0 w-full min-w-0 flex-row items-center justify-between gap-3 rounded-[24px] border border-white/95 bg-white p-3 text-[#475569] transition-[box-shadow,background-color] duration-200 ease-out md:flex-col md:items-stretch md:justify-between dark:border-white/[0.08] dark:bg-[#161528]/95 dark:text-slate-300 ${
+              className={`flex h-full min-h-0 w-full min-w-0 flex-row items-center justify-between gap-3 rounded-[24px] border border-white/95 bg-white p-3 text-[#475569] transition-[box-shadow,background-color] duration-200 ease-out lg:flex-col lg:items-stretch lg:justify-between dark:border-white/[0.08] dark:bg-[#161528]/95 dark:text-slate-300 ${
                 sidebarCollapsed
                   ? "shadow-[0_12px_32px_-8px_rgba(30,27,75,0.06)]"
                   : "shadow-[0_20px_48px_-10px_rgba(15,23,42,0.16)]"
@@ -384,18 +430,18 @@ export function BentoShell<TView extends string>({
                 type="button"
                 onClick={() => {
                   const home = railItems[0]?.id ?? topTabs?.[0]?.id;
-                  if (home) onSelectView(home);
+                  if (home) { onSelectView(home); workspace.current?.focus(); }
                 }}
                 className={`group flex items-center gap-3 text-left ${
-                  sidebarCollapsed ? "md:justify-center" : "px-1 pt-1"
+                  sidebarCollapsed ? "lg:justify-center" : "px-1 pt-1"
                 }`}
-                title="classio. · Sunrise Public School"
+                aria-label="Workspace home" title="Workspace home"
               >
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#18181B] text-white shadow-sm transition-transform duration-300 group-hover:scale-105 dark:bg-white dark:text-[#18181B]">
                   <BookOpen className="h-[18px] w-[18px] stroke-[2]" />
                 </span>
                 {!sidebarCollapsed && (
-                  <span className="hidden whitespace-nowrap text-[18px] font-semibold tracking-[-0.02em] text-[#0F172A] md:inline dark:text-white">
+                  <span className="hidden whitespace-nowrap text-[18px] font-semibold tracking-[-0.02em] text-[#0F172A] lg:inline dark:text-white">
                     classio<span className="text-indigo-500">.</span>
                   </span>
                 )}
@@ -404,12 +450,14 @@ export function BentoShell<TView extends string>({
               {/* Navigation items */}
               <nav
                 aria-label="Portal sections"
-                className="classio-scroll flex min-h-0 min-w-0 flex-1 flex-row items-center gap-1.5 overflow-x-auto md:my-auto md:flex-none md:flex-col md:items-stretch md:gap-2.5 md:overflow-x-hidden md:overflow-y-auto"
+                onFocus={event => setKeyboardNav(event.target.matches(":focus-visible"))}
+                onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setKeyboardNav(false); }}
+                className="classio-scroll flex min-h-0 min-w-0 flex-1 flex-row items-center gap-1.5 overflow-x-auto lg:my-auto lg:flex-none lg:flex-col lg:items-stretch lg:gap-2.5 lg:overflow-x-hidden lg:overflow-y-auto"
               >
                 {firstRailItem && <div className="shrink-0">{renderSidebarItem(firstRailItem)}</div>}
 
                 {groupedRailItems.length > 0 && (
-                  <div className="flex flex-row gap-1.5 rounded-2xl bg-[#F5F6FA] p-1.5 md:flex-col md:gap-1.5 dark:bg-white/[0.04]">
+                  <div className="flex shrink-0 flex-row gap-1.5 lg:shrink rounded-2xl bg-[#F5F6FA] p-1.5 lg:flex-col lg:gap-1.5 dark:bg-white/[0.04]">
                     {groupedRailItems.map(renderSidebarItem)}
                   </div>
                 )}
@@ -419,9 +467,10 @@ export function BentoShell<TView extends string>({
               <button
                 type="button"
                 onClick={() => setSidebarPinned((prev) => !prev)}
+                aria-pressed={sidebarPinned}
                 aria-label={sidebarPinned ? "Unpin sidebar" : "Pin sidebar open"}
                 title={sidebarPinned ? "Unpin sidebar" : "Pin sidebar open"}
-                className={`hidden items-center gap-2.5 rounded-full py-1.5 text-[#64748B] transition hover:text-[#0F172A] md:flex dark:text-slate-400 dark:hover:text-white ${
+                className={`hidden items-center gap-2.5 rounded-full py-1.5 text-[#64748B] transition hover:text-[#0F172A] lg:flex dark:text-slate-400 dark:hover:text-white ${
                   sidebarCollapsed ? "justify-center" : "px-1"
                 }`}
               >
@@ -445,25 +494,25 @@ export function BentoShell<TView extends string>({
           <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4">
             {/* TOP UTILITY BAR */}
             <header className="animate-fade-up relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-4">
-              <div key={activeView} className="animate-fade-up">
+              <div key={activeView} className="animate-fade-up min-w-0 wrap-anywhere">
                 <h1 className="break-words text-[clamp(1.6rem,5vw,2.25rem)] font-medium leading-[1.12] tracking-[-0.03em] text-[#0F172A] transition-colors duration-500 dark:text-white">
                   {pageTitle}
                 </h1>
-                <p className="mt-1 text-[12.5px] font-normal text-[#64748B] transition-colors duration-500 dark:text-slate-400">
+                <p className="mt-1 text-[12.5px] font-normal text-slate-600 transition-colors duration-500 dark:text-slate-300">
                   {pageSubtitle}
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3 max-lg:w-full">
                 {headerActions && <div className="flex flex-wrap items-center gap-2">{headerActions}</div>}
 
                 {/* Right unified white capsule pill */}
-                <div className="relative ml-auto flex items-center gap-2 rounded-full bg-white py-1.5 pr-1.5 pl-3 shadow-[0_6px_20px_rgba(30,27,75,0.04)] transition-colors duration-500 dark:border dark:border-white/[0.08] dark:bg-[#161528]">
+                <div className="relative ml-auto flex min-w-0 max-w-full items-center gap-2 rounded-full bg-white py-1.5 pr-1.5 pl-3 shadow-[0_6px_20px_rgba(30,27,75,0.04)] transition-colors duration-500 dark:border dark:border-white/[0.08] dark:bg-[#161528]">
                   {onOpenSearch && (
                     <button
                       type="button"
                       onClick={onOpenSearch}
-                      className="flex h-8 w-8 items-center justify-center rounded-full text-[#334155] transition duration-200 hover:scale-110 hover:bg-slate-100 hover:text-[#0F172A] active:scale-95 dark:text-slate-200 dark:hover:bg-white/10"
+                      className="flex h-8 w-8 items-center justify-center rounded-full text-[#334155] transition duration-200 hover:scale-110 hover:bg-slate-100 hover:text-[#0F172A] active:scale-95 dark:text-slate-200 dark:hover:bg-white/10 dark:hover:text-white"
                       aria-label="Quick search"
                       title="Quick search"
                     >
@@ -477,7 +526,10 @@ export function BentoShell<TView extends string>({
                       setNotificationsOpen((prev) => !prev);
                       setProfileOpen(false);
                     }}
-                    className="group relative flex h-8 w-8 items-center justify-center rounded-full text-[#334155] transition duration-200 hover:scale-110 hover:bg-slate-100 hover:text-[#0F172A] active:scale-95 dark:text-slate-200 dark:hover:bg-white/10"
+                    className="group relative flex h-8 w-8 items-center justify-center rounded-full text-[#334155] transition duration-200 hover:scale-110 hover:bg-slate-100 hover:text-[#0F172A] active:scale-95 dark:text-slate-200 dark:hover:bg-white/10 dark:hover:text-white"
+                    ref={notificationButton}
+                    aria-expanded={notificationsOpen}
+                    aria-controls={notificationsOpen ? "classio-notifications" : undefined}
                     aria-label="Notifications"
                     title="Notifications"
                   >
@@ -490,14 +542,14 @@ export function BentoShell<TView extends string>({
                   <button
                     type="button"
                     onClick={(e) => triggerThemeChange(!darkMode, e)}
-                    className="flex h-8 w-8 items-center justify-center rounded-full text-[#334155] transition duration-200 hover:scale-110 hover:bg-slate-100 hover:text-[#0F172A] active:scale-95 dark:text-slate-200 dark:hover:bg-white/10"
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-[#334155] transition duration-200 hover:scale-110 hover:bg-slate-100 hover:text-[#0F172A] active:scale-95 dark:text-slate-200 dark:hover:bg-white/10 dark:hover:text-white"
                     aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
                     title={darkMode ? "Switch to light mode" : "Switch to dark mode"}
                   >
                     {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
                   </button>
 
-                  <span className="hidden sm:inline-flex items-center rounded-full bg-[#F5F6FA] px-3 py-1 text-[11.5px] font-medium text-[#334155] transition-colors duration-500 dark:bg-white/10 dark:text-slate-200">
+                  <span className="hidden min-w-0 truncate sm:inline-block rounded-full bg-[#F5F6FA] px-3 py-1 text-[11.5px] font-medium text-[#334155] transition-colors duration-500 dark:bg-white/10 dark:text-slate-200">
                     {roleBadge}
                   </span>
 
@@ -509,32 +561,37 @@ export function BentoShell<TView extends string>({
                     }}
                     className={`flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br ${avatarGradient} text-[11px] font-semibold text-white ring-2 ring-white transition duration-200 hover:scale-105 active:scale-95 dark:ring-[#181A2A]`}
                     title={`${profileName} · ${roleBadge}`}
+                    ref={profileButton}
+                    aria-expanded={profileOpen}
+                    aria-controls={profileOpen ? "classio-profile" : undefined}
                     aria-label="Profile and role menu"
                   >
                     {avatarInitials}
                   </button>
 
                   {notificationsOpen && (
-                    <div className="animate-pop-in absolute top-13 right-0 z-50 w-72 max-h-[65dvh] max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-[22px] border border-slate-100 bg-white p-3.5 shadow-xl dark:border-white/[0.08] dark:bg-[#1C1A32]">
+                    <div ref={popover} id="classio-notifications" role="region" aria-label="Notifications" tabIndex={-1} className="animate-pop-in absolute top-13 right-0 z-50 w-72 wrap-anywhere text-slate-900 dark:text-slate-100 max-h-[58dvh] max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-[22px] border border-slate-100 bg-white p-3.5 shadow-xl dark:border-white/[0.08] dark:bg-[#1C1A32]">
                       <div className="flex items-center justify-between">
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                           Notifications
                         </p>
                         <button
                           type="button"
-                          onClick={() => setNotificationsOpen(false)}
+                          onClick={() => { setNotificationsOpen(false); notificationButton.current?.focus(); }}
                           className="text-xs font-medium text-indigo-600 dark:text-indigo-300"
                         >
                           Close
                         </button>
                       </div>
                       <div className="mt-2.5 space-y-2">
+                        {!notifications.length && <p className="text-sm">No new notifications.</p>}
                         {notifications.map((note) => (
                           <button
                             key={note.id}
                             type="button"
                             onClick={() => {
                               setNotificationsOpen(false);
+                              notificationButton.current?.focus();
                               note.onClick();
                             }}
                             className={`w-full rounded-2xl p-2.5 text-left text-xs transition hover:opacity-90 ${note.toneClass}`}
@@ -548,7 +605,7 @@ export function BentoShell<TView extends string>({
                   )}
 
                   {profileOpen && (
-                    <div className="animate-pop-in absolute top-13 right-0 z-50 w-64 max-h-[65dvh] max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-[22px] border border-slate-100 bg-white p-3.5 shadow-xl dark:border-white/[0.08] dark:bg-[#1C1A32]">
+                    <div ref={popover} id="classio-profile" role="region" aria-label="Profile and role menu" tabIndex={-1} className="animate-pop-in absolute top-13 right-0 z-50 w-72 wrap-anywhere max-h-[58dvh] max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-[22px] border border-slate-100 bg-white p-3.5 shadow-xl dark:border-white/[0.08] dark:bg-[#1C1A32]">
                       <p className="text-sm font-semibold text-[#0F172A] dark:text-white">{profileName}</p>
                       <p className="text-xs text-[#64748B] dark:text-slate-400">{profileSubtitle}</p>
                       <p className="mt-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-300">
@@ -560,7 +617,7 @@ export function BentoShell<TView extends string>({
                           <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-[#94A3B8]">
                             Switch Demo Portal
                           </p>
-                          <div className="grid grid-cols-3 gap-1 rounded-full bg-[#F5F6FA] p-1 dark:bg-white/5">
+                          <div className="grid grid-cols-1 gap-1 rounded-2xl bg-[#F5F6FA] p-1 dark:bg-white/5">
                             {(
                               [
                                 { id: "student", label: "Parents" },
@@ -587,7 +644,7 @@ export function BentoShell<TView extends string>({
                         </div>
                       )}
 
-                      <div className="mt-3 flex gap-2 border-t border-slate-100 pt-2.5 dark:border-white/10">
+                      <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-2.5 dark:border-white/10">
                         {onResetDemo && (
                         <button
                           type="button"
@@ -620,7 +677,7 @@ export function BentoShell<TView extends string>({
             </header>
 
             {/* MAIN WORKSPACE */}
-            <main className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+            <main id="classio-workspace" ref={workspace} tabIndex={-1} aria-label={railItems.find(item => item.id === activeView)?.label ?? pageTitle} className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col overflow-auto">
               <div key={activeView} className="animate-tab-enter flex min-h-0 flex-1 flex-col">
                 {children}
               </div>
@@ -652,7 +709,7 @@ export function BentoShell<TView extends string>({
           <div
             role="status"
             aria-live="polite"
-            className="animate-toast-in fixed right-5 bottom-5 z-50 flex items-center gap-2 rounded-full bg-[#18181B] px-4 py-2.5 text-xs font-medium text-white shadow-xl dark:bg-white dark:text-[#18181B]"
+            className="animate-toast-in fixed right-5 bottom-5 z-50 flex max-w-[calc(100vw-2.5rem)] wrap-anywhere items-center gap-2 rounded-full bg-[#18181B] px-4 py-2.5 text-xs font-medium text-white shadow-xl dark:bg-white dark:text-[#18181B]"
           >
             <Sparkles className="h-3.5 w-3.5 text-indigo-400 dark:text-indigo-600" />
             <span>{toast}</span>

@@ -152,6 +152,7 @@ test("SharedModalBackdrop sets dialog role, aria-modal, and tabIndex=-1 for focu
     children: "Body",
   });
 
+  assert.equal(tree.type, "dialog");
   assert.equal(tree.props.role, "dialog");
   assert.equal(tree.props["aria-modal"], "true");
   assert.equal(tree.props["aria-label"], "Confirm enrolment");
@@ -189,9 +190,15 @@ test("edited forms guard Escape, backdrop, close, Cancel and reload until revert
   const tree = render();
   tree.props.children.props.ref.current = { focus() {}, querySelectorAll: () => fields };
   const cleanup = effects.map(fn => fn());
-  const escape = () => listeners.keydown({ key: "Escape", stopPropagation() {} });
+  const escape = () => listeners.keydown({ key: "Escape", preventDefault() {}, stopPropagation() {} });
   const backdrop = {};
   fields[0].value = "Changed";
+  let cancelPrevented = false;
+  tree.props.onCancel({ preventDefault() { cancelPrevented = true; } });
+  assert.equal(cancelPrevented, true);
+  assert.equal(prompts, 1);
+  assert.equal(closes, 0);
+  prompts = 0;
   escape();
   tree.props.onClick({ target: backdrop, currentTarget: backdrop });
   findElement(tree, n => n.props["aria-label"] === "Close").props.onClick();

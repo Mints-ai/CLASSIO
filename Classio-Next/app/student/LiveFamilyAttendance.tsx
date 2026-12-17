@@ -107,25 +107,25 @@ export function LiveFamilyAttendance({ rows }: { rows: FamilyAttendanceRow[] }) 
           <p className="text-xs text-rose-700">Absent ({formatMonthLabel(monthKey)})</p>
           <p className="mt-1 text-xl font-semibold">{summary.absentCount}</p>
         </div>
-        <div className="col-span-2 rounded-2xl bg-slate-50 p-3 text-xs text-slate-600 sm:col-span-1">
-          <p className="font-medium text-slate-800">Read-only record</p>
+        <div className="col-span-2 rounded-2xl bg-slate-50 dark:bg-white/5 p-3 text-xs text-slate-600 dark:text-slate-300 sm:col-span-1">
+          <p className="font-medium text-slate-800 dark:text-white">Read-only record</p>
           <p className="mt-1">Days with no recorded mark are never counted as absences.</p>
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-2 rounded-2xl bg-slate-50 px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-slate-50 dark:bg-white/5 px-3 py-2">
         <button
           type="button"
           onClick={() => navigateMonth(-1)}
-          className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+          className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-700 dark:text-slate-200 dark:bg-[#24243c] hover:bg-slate-100 dark:hover:bg-slate-700"
         >
           Previous
         </button>
-        <p className="text-sm font-semibold text-slate-900">{formatMonthLabel(monthKey)}</p>
+        <p aria-live="polite" className="text-sm font-semibold text-slate-900 dark:text-white">{formatMonthLabel(monthKey)}</p>
         <button
           type="button"
           onClick={() => navigateMonth(1)}
-          className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+          className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-700 dark:text-slate-200 dark:bg-[#24243c] hover:bg-slate-100 dark:hover:bg-slate-700"
         >
           Next
         </button>
@@ -133,13 +133,13 @@ export function LiveFamilyAttendance({ rows }: { rows: FamilyAttendanceRow[] }) 
 
       <div className="grid grid-cols-7 gap-1.5 text-center text-xs">
         {WEEKDAYS.map((day) => (
-          <div key={day} className="py-1 font-medium text-slate-500">
+          <div key={day} className="py-1 font-medium text-slate-600 dark:text-slate-300">
             {day}
           </div>
         ))}
         {cells.map((day, idx) => {
           if (day === null) {
-            return <div key={`blank-${idx}`} className="h-14 rounded-xl bg-slate-50/50" />;
+            return <div key={`blank-${idx}`} className="h-14 rounded-xl bg-slate-50/50 dark:bg-white/5" />;
           }
           const iso = `${monthKey}-${String(day).padStart(2, "0")}`;
           const status = byDate.get(iso);
@@ -151,7 +151,7 @@ export function LiveFamilyAttendance({ rows }: { rows: FamilyAttendanceRow[] }) 
                 ? "border-rose-200 bg-rose-50 text-rose-900"
                 : status === "not_marked"
                   ? "border-amber-200 bg-amber-50 text-amber-900"
-                  : "border-slate-100 bg-white text-slate-700";
+                  : "border-slate-100 bg-white text-slate-700 dark:text-slate-200 dark:bg-[#24243c]";
           const label =
             status === "present"
               ? "Present"
@@ -166,21 +166,24 @@ export function LiveFamilyAttendance({ rows }: { rows: FamilyAttendanceRow[] }) 
               type="button"
               onClick={() => setSelectedDate(iso)}
               aria-pressed={isSelected}
-              className={`flex h-14 flex-col items-center justify-between rounded-xl border p-1.5 transition ${tone} ${
-                isSelected ? "ring-2 ring-indigo-600 ring-offset-1" : ""
+              aria-label={`${iso}, ${label || "No mark recorded"}`}
+              className={`flex h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-xl border px-0.5 py-1 transition ${tone} ${
+                isSelected ? "ring-2 ring-indigo-600 ring-offset-1 dark:ring-indigo-300 dark:ring-offset-[#181A2A]" : ""
               }`}
             >
               <span className="text-xs font-semibold">{day}</span>
-              <span className="truncate text-[10px] font-medium">{label || "—"}</span>
+              <span aria-hidden="true" className="hidden text-[10px] font-medium sm:inline">{label || "—"}</span>
+              <span aria-hidden="true" className="text-xs font-semibold sm:hidden">{status==="present"?"P":status==="absent"?"A":status==="not_marked"?"?":"—"}</span>
             </button>
           );
         })}
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm">
-        <p className="text-xs font-medium text-slate-500">Selected day</p>
+      <p className="text-xs text-slate-600 dark:text-slate-300 sm:hidden">P = Present · A = Absent · ? = Not marked · — = No record</p>
+      <div aria-live="polite" aria-atomic="true" className="rounded-2xl border border-slate-200 bg-slate-50 dark:bg-white/5 p-4 text-sm">
+        <p className="text-xs font-medium text-slate-600 dark:text-slate-300">Selected day</p>
         <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-          <time dateTime={selectedDate} className="font-semibold text-slate-900">
+          <time dateTime={selectedDate} className="font-semibold text-slate-900 dark:text-white">
             {selectedDate}
           </time>
           {selectedStatus === "present" ? (
@@ -196,13 +199,13 @@ export function LiveFamilyAttendance({ rows }: { rows: FamilyAttendanceRow[] }) 
               Not marked
             </span>
           ) : (
-            <span className="text-xs text-slate-500">No attendance mark recorded for this date.</span>
+            <span className="text-xs text-slate-600 dark:text-slate-300">No attendance mark recorded for this date.</span>
           )}
         </div>
       </div>
 
       {rows.length === 0 && (
-        <p role="status" className="text-sm text-slate-500">
+        <p role="status" className="text-sm text-slate-600 dark:text-slate-300">
           No attendance records for this enrolment yet.
         </p>
       )}

@@ -56,6 +56,28 @@ test("buildMonthGrid aligns December 2026 Sunday-to-Saturday, shifts across year
   assert.deepEqual(summary, { presentCount: 2, absentCount: 1, notMarkedCount: 1 });
 });
 
+test("each calendar button announces its full date and mark even when phone labels are abbreviated", () => {
+  const { LiveFamilyAttendance } = loadAttendanceModule();
+  const calendar = LiveFamilyAttendance({ rows: [
+    { attendance_date: "2026-12-01", status: "present" },
+    { attendance_date: "2026-12-02", status: "absent" },
+    { attendance_date: "2026-12-03", status: "not_marked" },
+  ] });
+  const dates = [];
+  function visit(node) {
+    if (Array.isArray(node)) return node.forEach(visit);
+    if (!node?.props) return;
+    if (node.type === "button" && "aria-pressed" in node.props) dates.push(node.props);
+    visit(node.props.children);
+  }
+  visit(calendar);
+  assert.equal(dates.length, 31);
+  assert.deepEqual(dates.slice(0, 4).map(day => day["aria-label"]), [
+    "2026-12-01, Present", "2026-12-02, Absent", "2026-12-03, Not marked", "2026-12-04, No mark recorded",
+  ]);
+  assert.equal(dates.filter(day => day["aria-pressed"]).length, 1);
+});
+
 test("LiveFamilyAttendance renders Sunday-to-Saturday headers, summary, and empty-record message", () => {
   const { LiveFamilyAttendance } = loadAttendanceModule();
   const populated = LiveFamilyAttendance({

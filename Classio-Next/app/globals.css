@@ -6,6 +6,69 @@
   body {
     font-family: var(--font-jakarta), "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
   }
+
+  :where(button, input, select, textarea, a[href], [tabindex]) {
+    scroll-margin: 0.5rem;
+  }
+
+  :where(.classio-dashboard, .classio-family, dialog) :where(input, select, textarea) {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  :where(.classio-dashboard, .classio-family, dialog) :where(h1, h2, h3, p, dt, dd) {
+    overflow-wrap: anywhere;
+  }
+
+  .dark {
+    color-scheme: dark;
+  }
+}
+
+/* Secondary labels on the dashboard's light and dark cards. */
+:where(.classio-dashboard, .classio-family) :is(.text-\[\#94A3B8\], .text-slate-400, .text-slate-500) {
+  color: var(--color-slate-600);
+}
+
+.dark :is(.text-\[\#94A3B8\], .text-slate-400, .text-slate-500) {
+  color: var(--color-slate-300);
+}
+
+.classio-dashboard input::placeholder {
+  color: var(--color-slate-600);
+}
+
+.dark .classio-dashboard input::placeholder {
+  color: var(--color-slate-300);
+}
+
+:is(button, input, select, textarea, a[href], [tabindex="0"]):focus-visible {
+  outline: 3px solid #4338ca;
+  outline-offset: 2px;
+}
+
+.dark :is(button, input, select, textarea, a[href], [tabindex="0"]):focus-visible {
+  outline-color: #c4b5fd;
+}
+
+.classio-dashboard-rail button:focus-visible,
+#classio-workspace:focus-visible {
+  outline: 3px solid #6366f1;
+  outline-offset: -3px;
+}
+
+html:has(dialog:modal) {
+  overflow: hidden;
+}
+
+@media (pointer: coarse) {
+  .classio-dashboard-rail button, .classio-dashboard header button[aria-label] {
+    min-width: 44px;
+  }
+
+  :where(.classio-dashboard, .classio-family, dialog) :is(button, select, input:not([type="checkbox"], [type="radio"])) {
+    min-height: 44px;
+  }
 }
 
 /* Smooth custom scrollbar for airy bento panels */
@@ -210,6 +273,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
   .animate-fade-up,
   .animate-tab-enter,
   .animate-pop-in,
@@ -222,7 +292,7 @@
 }
 
 /* Short windows use normal page scrolling so dashboard panels retain their content height. */
-@media (min-width: 1024px) and (min-height: 780px) {
+@media (min-width: 80rem) and (min-height: 49rem) {
   .classio-dashboard {
     height: 100dvh;
     overflow: hidden;
@@ -234,8 +304,8 @@
   }
 }
 
-@media (min-width: 768px) and (max-height: 779px),
-       (min-width: 768px) and (max-width: 1023px) {
+@media (min-width: 64rem) and (max-height: 48.999rem),
+       (min-width: 64rem) and (max-width: 79.999rem) {
   .classio-dashboard-rail {
     align-self: start;
     justify-content: flex-start;

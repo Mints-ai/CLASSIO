@@ -32,10 +32,8 @@ export function FeePaymentDialog({ pupil, onClose, onRecord }: {
   }
 
   return (
-    <SharedModalBackdrop title="Record fee payment" subtitle={`${pupil.name} · Class ${pupil.grade}`} onClose={onClose}>
-      <form className="space-y-4" onSubmit={submit} onKeyDown={(event) => {
-        if (event.key === "Escape") onClose();
-      }}>
+    <SharedModalBackdrop title="Record fee payment" subtitle={`${pupil.name} · Class ${pupil.grade}`} protectEdits onClose={onClose}>
+      <form className="space-y-4" onSubmit={submit}>
         <dl className="grid grid-cols-2 gap-3 rounded-2xl bg-slate-50 p-3.5 text-slate-900 dark:bg-white/5 dark:text-white">
           <div>
             <dt className="text-xs text-slate-600 dark:text-slate-300">Paid so far</dt>
@@ -63,7 +61,7 @@ export function FeePaymentDialog({ pupil, onClose, onRecord }: {
           {error && <p id={`${amountId}-error`} role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
         </div>
         <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" onClick={onClose} className="rounded-full border border-slate-300 px-4 py-2 text-sm font-medium text-slate-800 dark:border-white/20 dark:text-white">Cancel</button>
+          <button type="reset" className="rounded-full border border-slate-300 px-4 py-2 text-sm font-medium text-slate-800 dark:border-white/20 dark:text-white">Cancel</button>
           <button type="submit" className="rounded-full bg-[#18181B] px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 dark:bg-white dark:text-[#18181B]">Save payment</button>
         </div>
       </form>

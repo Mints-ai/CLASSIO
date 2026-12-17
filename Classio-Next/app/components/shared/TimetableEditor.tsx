@@ -121,9 +121,7 @@ export function TimetableEditor({
   }
 
   return (
-    <section className="classio-scroll min-h-0 min-w-0 flex-1 overflow-y-auto rounded-[24px] bg-white p-5 text-slate-900 sm:p-6 dark:bg-[#181A2A] dark:text-white" onKeyDown={(event) => {
-      if (event.key === "Escape" && (editor || removing)) close();
-    }}>
+    <section className="classio-scroll min-h-0 min-w-0 flex-1 overflow-y-auto rounded-[24px] bg-white p-5 text-slate-900 sm:p-6 dark:bg-[#181A2A] dark:text-white">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <label className="w-44 text-sm font-medium">Class
           <select className={inputClass} value={grade} onChange={(event) => setGrade(event.target.value)}>

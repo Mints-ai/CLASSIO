@@ -86,7 +86,8 @@ test("LiveFamilyDashboard renders logout failure, disables pending button and re
   });
 
   const render = () => LiveFamilyDashboard({ children: [] });
-  const signOutBtn = tree => findElement(tree, node => node.type === "button");
+  const signOutBtn = tree => findElement(tree, node => node.type === "button" &&
+    ["Sign out", "Signing out…"].includes(node.props.children));
 
   signOutBtn(render()).props.onClick();
   const first = lastSignOut;

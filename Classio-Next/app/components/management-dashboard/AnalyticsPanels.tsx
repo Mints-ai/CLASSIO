@@ -72,7 +72,7 @@ export function GrowthAnalytics({ groups, observations, open, completed }: {
         ))}
       </ul>
       {groups.length === 0 && <p className={`text-sm ${analyticsMuted}`}>No pupils match the selected filters.</p>}
-      <dl className="grid grid-cols-3 gap-2">
+      <dl className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         {[
           { label: "Observations", value: observations },
           { label: "Open support", value: open },
