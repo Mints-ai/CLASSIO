@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { getAuthMode, isParentAttendanceEnabled } from "../../lib/supabase/config";
+import { getAuthMode, enabledFamilyModules } from "../../lib/supabase/config";
 import { resolveAuthenticatedStaff } from "../../lib/auth/server-auth";
 import { resolveLiveFamily } from "../../lib/auth/live-family";
 import { createSupabaseServerClient } from "../../lib/supabase/server";
@@ -28,7 +28,8 @@ export default async function StudentPage() {
   if (auth.status === "authorized") {
     redirect(auth.staff.role === "school_admin" ? "/management" : "/teacher");
   }
-  if (isParentAttendanceEnabled() &&
+  const modules = enabledFamilyModules();
+  if (modules.length &&
       (auth.status === "unauthenticated" || (auth.status === "denied" && auth.reason === "family_unavailable"))) {
     const db = await createSupabaseServerClient();
     const pilot = await db.rpc("is_staff_only_pilot_mode");
@@ -37,7 +38,7 @@ export default async function StudentPage() {
       if (auth.status === "unauthenticated") return <ParentAttendanceSignIn />;
       const family = await resolveLiveFamily();
       if (family.status === "ready") {
-        return <LiveFamilyDashboard children={family.children} history={family.history} historyUnavailable={family.historyUnavailable} attendanceOnly />;
+        return <LiveFamilyDashboard children={family.children} history={family.history} historyUnavailable={family.historyUnavailable} modules={modules} />;
       }
       if (family.status === "unavailable" || family.status === "migration_required") {
         return <ServiceUnavailableView retryHref="/student" />;

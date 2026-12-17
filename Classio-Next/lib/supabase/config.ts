@@ -56,3 +56,13 @@ export function getSupabasePublicConfig(): { url: string; publishableKey: string
 
   return { url, publishableKey };
 }
+
+export type FamilyModule = "attendance" | "learning" | "messages";
+
+export function enabledFamilyModules(): FamilyModule[] {
+  const modules: FamilyModule[] = [];
+  if (isParentAttendanceEnabled()) modules.push("attendance");
+  if (process.env.CLASSIO_FAMILY_LEARNING_ENABLED === "true") modules.push("learning");
+  if (process.env.CLASSIO_FAMILY_MESSAGING_ENABLED === "true") modules.push("messages");
+  return modules;
+}

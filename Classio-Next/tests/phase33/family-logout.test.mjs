@@ -149,7 +149,7 @@ test("family attendance reads the selected enrollment and distinguishes empty, f
   });
   function render() {
     cursor = 0;
-    const tree = Dashboard({ children, history });
+    const tree = Dashboard({ children, history, modules: ["attendance", "learning", "messages"] });
     if (nextEffect) {
       cancel?.();
       cancel = nextEffect();
@@ -160,7 +160,13 @@ test("family attendance reads the selected enrollment and distinguishes empty, f
   const text = (tree, value) => findElement(tree, node => node.props.children === value);
   const respond = async (read, result) => { read.resolve(result); await Promise.resolve(); };
   cursor = 0;
-  text(Dashboard({ children, history }), "attendance").props.onClick();
+  const portal = Dashboard({ children, history, modules: ["attendance", "learning", "messages"] });
+  assert.equal(text(portal, "fees"), undefined);
+  text(portal, "learning").props.onClick();
+  assert.equal(findElement(render(), node => node.type === "test-learning").props.child, children[0]);
+  text(render(), "messages").props.onClick();
+  assert.equal(findElement(render(), node => node.type === "test-messages").props.child, children[0]);
+  text(render(), "attendance").props.onClick();
   assert.ok(text(render(), "Loading attendance…"));
   assert.equal(reads[0].id, "enrollment-a");
   await respond(reads[0], { data: [{ attendance_date: "2026-12-09", status: "present" }], error: null });
@@ -201,7 +207,7 @@ test("parent route opens only the attendance view after app opt-in and a family-
   let auth = { status: "unauthenticated" };
   let family = { status: "ready", children: [{ enrollment_id: "linked" }], history: [] };
   let databaseReads = 0;
-  const config = { getAuthMode: () => mode, isParentAttendanceEnabled: () => enabled };
+  const config = { getAuthMode: () => mode, enabledFamilyModules: () => enabled ? ["attendance"] : [] };
   const { default: StudentPage } = loadComponent("../../app/student/page.tsx", {
     "next/navigation": { redirect: (path) => { throw Error(path); } },
     "../../lib/supabase/config": config,
@@ -234,7 +240,7 @@ test("parent route opens only the attendance view after app opt-in and a family-
   auth = { status: "denied", reason: "family_unavailable" };
   const dashboard = await StudentPage();
   assert.equal(dashboard.type, "family");
-  assert.equal(dashboard.props.attendanceOnly, true);
+  assert.deepEqual(dashboard.props.modules, ["attendance"]);
   assert.equal(dashboard.props.children[0].enrollment_id, "linked");
   family = { status: "denied" };
   await assert.rejects(StudentPage(), /family_unavailable/);

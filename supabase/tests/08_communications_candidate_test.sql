@@ -4,28 +4,54 @@ do $$ begin if to_regclass('public.deployment_settings') is not null then update
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"10000000-0000-0000-0000-000000000004","role":"authenticated","aal":"aal1"}';
 do $$
-declare s uuid:='aaaaaaaa-0000-0000-0000-000000000001'; e uuid; t uuid:='a1111111-0000-0000-0000-000000000003'; f uuid; thread uuid; m uuid; req uuid:=gen_random_uuid();
+declare s uuid:='aaaaaaaa-0000-0000-0000-000000000001'; e uuid; t uuid:='a1111111-0000-0000-0000-000000000002'; f uuid; thread uuid; m uuid; req uuid:=gen_random_uuid();
 begin
  select enrollment_id into strict e from public.get_my_family_children() where student_id='51111111-0000-0000-0000-000000000001';
  f:=public.current_active_family_id();
- if not exists(select 1 from public.get_family_message_contacts(e) where teacher_id=t) then raise exception 'Parent cannot contact another school teacher';end if;
+ if not exists(select 1 from public.get_family_message_contacts(e) where teacher_id=t) then raise exception 'Assigned teacher missing';end if;
+ if exists(select 1 from public.get_family_message_contacts(e) where teacher_id<>t) then raise exception 'Unassigned contact visible';end if;
+ begin
+   perform public.open_family_teacher_thread(s,e,f,'a1111111-0000-0000-0000-000000000003');
+   raise exception 'Family opened unassigned thread';
+ exception when insufficient_privilege then null; end;
  thread:=public.open_family_teacher_thread(s,e,f,t);
  m:=public.send_family_teacher_message(s,thread,'Synthetic parent message',req);
+ if public.acknowledge_family_messages(s,thread,array[m])<>0 then raise exception 'Sender acknowledged own message'; end if;
+ perform set_config('classio_test.message',m::text,true);
  if m is distinct from public.send_family_teacher_message(s,thread,'Synthetic parent message',req) then raise exception 'Message retry duplicated';end if;
  if (select count(*) from public.family_teacher_messages where thread_id=thread)<>1 then raise exception 'Message duplication';end if;
  perform set_config('classio_test.thread',thread::text,true);perform set_config('classio_test.enrollment',e::text,true);
 end $$;
-set local request.jwt.claims to '{"sub":"10000000-0000-0000-0000-000000000003","role":"authenticated","aal":"aal1"}';
+set local request.jwt.claims to '{"sub":"10000000-0000-0000-0000-000000000002","role":"authenticated","aal":"aal1"}';
 do $$ declare s uuid:='aaaaaaaa-0000-0000-0000-000000000001';thread uuid:=current_setting('classio_test.thread')::uuid;
 begin
  if not exists(select 1 from public.list_my_conversations() where id=thread) then raise exception 'Recipient teacher cannot read conversation';end if;
- perform public.send_family_teacher_message(s,thread,'Synthetic reply',gen_random_uuid());
+ if public.acknowledge_family_messages(s,thread,array[current_setting('classio_test.message')::uuid])<>1 then raise exception 'Missing receipt';end if;
+ if public.acknowledge_family_messages(s,thread,array[current_setting('classio_test.message')::uuid])<>0 then raise exception 'Duplicate receipt';end if;
+ perform set_config('classio_test.reply',public.send_family_teacher_message(s,thread,'Synthetic reply',gen_random_uuid())::text,true);
 end $$;
+set local request.jwt.claims to '{"sub":"10000000-0000-0000-0000-000000000003","role":"authenticated","aal":"aal1"}';
+do $$ begin
+ if exists(select 1 from public.family_teacher_messages where thread_id=current_setting('classio_test.thread')::uuid) then raise exception 'Unrelated teacher reads private message';end if;
+end $$;
+reset role;
+savepoint before_reassignment;
+delete from public.teacher_class_assignments where staff_id='a1111111-0000-0000-0000-000000000002';
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"10000000-0000-0000-0000-000000000002","role":"authenticated","aal":"aal1"}';
+do $$ begin
+ if exists(select 1 from public.list_my_conversations() where id=current_setting('classio_test.thread')::uuid) then raise exception 'Reassigned teacher retained thread'; end if;
+ begin
+   perform public.acknowledge_family_messages('aaaaaaaa-0000-0000-0000-000000000001',current_setting('classio_test.thread')::uuid,array[current_setting('classio_test.message')::uuid]);
+   raise exception 'Reassigned teacher acknowledged messages';
+ exception when insufficient_privilege then null; end;
+end $$;
+rollback to before_reassignment;
+set local role authenticated;
 set local request.jwt.claims to '{"sub":"10000000-0000-0000-0000-000000000002","role":"authenticated","aal":"aal1"}';
 do $$
 declare s uuid:='aaaaaaaa-0000-0000-0000-000000000001'; y uuid:='aa202600-0000-0000-0000-000000000002'; c uuid:='ac202600-0000-0000-0000-000000000001'; p uuid;stamp timestamptz;
 begin
- if exists(select 1 from public.family_teacher_messages where thread_id=current_setting('classio_test.thread')::uuid) then raise exception 'Unrelated teacher reads private message';end if;
  p:=public.save_learning_post(s,y,c,'homework','Synthetic homework','Read the chapter',current_date,'');
  select updated_at into stamp from public.school_learning_posts where id=p;
  perform public.transition_learning_post(s,p,'pending_approval','',stamp);
@@ -56,6 +82,8 @@ set local request.jwt.claims to '{"sub":"10000000-0000-0000-0000-000000000004","
 do $$ declare p uuid:=current_setting('classio_test.post')::uuid;e uuid:=current_setting('classio_test.enrollment')::uuid;
 begin
  if not exists(select 1 from public.get_my_child_learning_posts(e) where id=p) then raise exception 'Approved homework missing';end if;
+ if not exists(select 1 from public.family_teacher_messages where id=current_setting('classio_test.message')::uuid and delivered_at is not null) then raise exception 'Sender cannot see receipt';end if;
+ if public.acknowledge_family_messages('aaaaaaaa-0000-0000-0000-000000000001',current_setting('classio_test.thread')::uuid,array[current_setting('classio_test.reply')::uuid])<>1 then raise exception 'Family receipt missing';end if;
  if exists(select 1 from public.school_learning_posts where id=p) then raise exception 'Family exposed private author metadata';end if;
  perform public.set_family_learning_response(p,e,'done');
  if not exists(select 1 from public.get_my_child_learning_posts(e) where id=p and response='done') then raise exception 'Response missing';end if;

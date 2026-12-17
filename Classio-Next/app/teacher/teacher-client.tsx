@@ -13,12 +13,14 @@ import { ServiceUnavailableView } from "../components/shared/ServiceUnavailableV
 
 export default function TeacherClient({
   authMode,
+  messagingEnabled,
   staff,
   academics,
   operations,
   timetable,
 }: {
   authMode: ClassioAuthMode;
+  messagingEnabled?: boolean;
   staff?: AuthenticatedStaffContext;
   academics?: AcademicResult;
   operations?: LiveOperations;
@@ -28,7 +30,7 @@ export default function TeacherClient({
 
   if (authMode === "supabase") {
     if (!staff) return <ServiceUnavailableView retryHref="/teacher" />;
-    return <LiveStaffShell staff={staff} academics={academics ?? {status:"unavailable"}} operations={operations ?? {status:"unavailable"}} timetable={timetable ?? {status:"unavailable"}} />;
+    return <LiveStaffShell messagingEnabled={messagingEnabled} staff={staff} academics={academics ?? {status:"unavailable"}} operations={operations ?? {status:"unavailable"}} timetable={timetable ?? {status:"unavailable"}} />;
   }
 
   return (

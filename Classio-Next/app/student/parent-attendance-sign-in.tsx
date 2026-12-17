@@ -32,7 +32,7 @@ export default function ParentAttendanceSignIn() {
   }
 
   return <main className="mx-auto max-w-md p-6">
-    <h1 className="text-2xl font-semibold">Parent attendance</h1>
+    <h1 className="text-2xl font-semibold">Family sign-in</h1>
     <form className="mt-4 space-y-3" onSubmit={sendLink}>
       <label className="block text-sm">School-verified email
         <input name="email" type="email" required autoComplete="email" className="mt-1 block w-full rounded-xl border p-2" />

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { NextRequest } from "next/server.js";
 import {
   AuthConfigurationError,
+  enabledFamilyModules,
   getAuthMode,
   getSupabasePublicConfig,
   isExplicitDemoMode,
@@ -402,6 +403,27 @@ describe("Phase 3 Proxy & Route Isolation (updateSupabaseSession)", () => {
       else process.env.CLASSIO_PARENT_ATTENDANCE_ENABLED = originalOptIn;
     }
   });
+});
+
+it("family modules opt in independently and keep unrelated routes closed", () => {
+  const flags = ["CLASSIO_PARENT_ATTENDANCE_ENABLED", "CLASSIO_FAMILY_LEARNING_ENABLED", "CLASSIO_FAMILY_MESSAGING_ENABLED"];
+  const saved = flags.map(key => process.env[key]);
+  try {
+    for (const key of flags) delete process.env[key];
+    assert.deepEqual(enabledFamilyModules(), []);
+    for (const [index, module] of ["attendance", "learning", "messages"].entries()) {
+      process.env[flags[index]] = "true";
+      assert.deepEqual(enabledFamilyModules(), [module]);
+      assert.equal(sanitizeInternalRedirect("/student"), "/student");
+      assert.equal(sanitizeInternalRedirect("/student/fees"), "/");
+      delete process.env[flags[index]];
+    }
+  } finally {
+    flags.forEach((key,i) => {
+      if (saved[i] === undefined) delete process.env[key];
+      else process.env[key] = saved[i];
+    });
+  }
 });
 
 describe("Phase 3 Logout Route & MFA Helpers", () => {

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
-import { getAuthMode } from "../../lib/supabase/config";
+import { createSupabaseServerClient } from "../../lib/supabase/server";
+import { enabledFamilyModules, getAuthMode } from "../../lib/supabase/config";
 import { loadLiveTimetable } from "../../lib/academics/live-timetable";
 import { loadLiveOperations } from "../../lib/academics/live-operations";
 import { loadLiveAcademics } from "../../lib/academics/live-academics";
@@ -8,6 +9,17 @@ import TeacherClient from "./teacher-client";
 import { ServiceUnavailableView } from "../components/shared/ServiceUnavailableView";
 
 export const dynamic = "force-dynamic";
+
+async function teacherMessagingEnabled() {
+  if (!enabledFamilyModules().includes("messages")) return false;
+  try {
+    const db = await createSupabaseServerClient();
+    const pilot = await db.rpc("is_staff_only_pilot_mode");
+    return !pilot.error && pilot.data === false;
+  } catch {
+    return false;
+  }
+}
 
 export default async function TeacherPage() {
   const mode = getAuthMode();
@@ -40,6 +52,6 @@ export default async function TeacherPage() {
   }
 
   const academics = await loadLiveAcademics(auth.staff);
-  const [operations,timetable] = await Promise.all([loadLiveOperations(auth.staff,academics),loadLiveTimetable(auth.staff.schoolId,academics.status==="ready"?academics.data.year?.id??null:null)]);
-  return <TeacherClient authMode="supabase" staff={auth.staff} academics={academics} operations={operations} timetable={timetable} />;
+  const [messagingEnabled,operations,timetable] = await Promise.all([teacherMessagingEnabled(),loadLiveOperations(auth.staff,academics),loadLiveTimetable(auth.staff.schoolId,academics.status==="ready"?academics.data.year?.id??null:null)]);
+  return <TeacherClient authMode="supabase" messagingEnabled={messagingEnabled} staff={auth.staff} academics={academics} operations={operations} timetable={timetable} />;
 }

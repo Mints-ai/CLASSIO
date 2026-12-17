@@ -628,16 +628,27 @@ export function LiveFamilyLearning({ child }: { child: FamilyChild }) {
   const [busy, setBusy] = useState(false);
   const [epoch, setEpoch] = useState(0);
 
+  const [loading, setLoading] = useState(true);
+  const visible = rows.filter(p => kind === "all" || p.kind === kind);
+
   useEffect(() => {
     let ignore = false;
+    setLoading(true);
+    setError("");
     setRows([]);
     setOpen("");
     void createSupabaseBrowserClient()
       .rpc("get_my_child_learning_posts", { p_enrollment_id: child.enrollment_id })
       .then((r) => {
         if (!ignore) {
+          setLoading(false);
           if (r.error) setError("Learning records unavailable.");
           else setRows(r.data ?? []);
+        }
+      }, () => {
+        if (!ignore) {
+          setLoading(false);
+          setError("Learning records unavailable.");
         }
       });
     return () => {
@@ -688,12 +699,14 @@ export function LiveFamilyLearning({ child }: { child: FamilyChild }) {
           {error}
         </p>
       )}
-      {rows
-        .filter((p) => kind === "all" || p.kind === kind)
-        .map((p) => (
-          <article key={p.id} className="mt-3 rounded-xl border p-4">
-            <p className="text-xs text-slate-500 capitalize">{label(p.kind)}</p>
-            <h3 className="font-semibold">{p.title}</h3>
+      {loading && <p role="status" className="mt-4 text-sm">Loading learning posts…</p>}
+      {visible.map((p) => (
+          <article key={p.id} className="mt-4 rounded-3xl border border-slate-100 bg-slate-50 p-5 shadow-sm dark:border-white/10 dark:bg-white/5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="rounded-full bg-indigo-100 px-3 py-1 font-medium capitalize text-indigo-800">{label(p.kind)}</span>
+              <time className="text-slate-500" dateTime={p.created_at}>{new Date(p.created_at).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"})}</time>
+            </div>
+            <h3 className="mt-3 break-words text-lg font-semibold">{p.title}</h3>
             <p className="mt-2 whitespace-pre-wrap break-words text-sm">{p.body}</p>
             {p.due_date && <p className="mt-2 text-xs">Date: {p.due_date}</p>}
             {p.event_location && <p className="text-xs">Location: {p.event_location}</p>}
@@ -718,7 +731,7 @@ export function LiveFamilyLearning({ child }: { child: FamilyChild }) {
             {open === p.id && <LearningFiles schoolId={p.school_id} postId={p.id} editable={false} />}
           </article>
         ))}
-      {!rows.length && <p className="mt-4 text-sm text-slate-500">No approved posts available.</p>}
+      {!loading && !error && !visible.length && <p className="mt-4 text-sm text-slate-500">No approved posts for this selection.</p>}
     </section>
   );
 }

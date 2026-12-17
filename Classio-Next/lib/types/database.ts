@@ -26,7 +26,7 @@ export type FamilyAssessment=Pick<AssessmentResult,"id"|"subject"|"assessment"|"
 export type MessageContact={enrollment_id:string;family_id:string;teacher_id:string;school_id:string;pupil_name:string;family_name:string;class_name:string};
 export type FamilyTeacherContact={teacher_id:string;teacher_name:string;school_id:string;family_id:string};
 export type Conversation={id:string;school_id:string;enrollment_id:string;pupil_name:string;counterpart:string;last_message_at:string};
-export type FamilyMessage={id:string;school_id:string;thread_id:string;sender_user_id:string;sender_role:"teacher"|"family";body:string;request_id:string;created_at:string};
+export type FamilyMessage={delivered_at:string|null;id:string;school_id:string;thread_id:string;sender_user_id:string;sender_role:"teacher"|"family";body:string;request_id:string;created_at:string};
 export type LearningKind="notice"|"homework"|"event"|"activity"|"lesson_recap"|"material";
 export type LearningStatus="draft"|"pending_approval"|"approved"|"changes_requested"|"archived";
 export type LearningPost={id:string;school_id:string;academic_year_id:string;class_id:string|null;author_staff_id:string;kind:LearningKind;title:string;body:string;due_date:string|null;event_location:string;status:LearningStatus;review_note:string;replaces_post_id?:string|null;approved_by:string|null;approved_at:string|null;created_at:string;updated_at:string};
@@ -306,6 +306,7 @@ export interface Database {
       get_teacher_message_contacts:{Args:Record<string,never>;Returns:MessageContact[]};
       open_family_teacher_thread:{Args:{p_school_id:string;p_enrollment_id:string;p_family_id:string;p_teacher_id:string};Returns:string};
       list_my_conversations:{Args:Record<string,never>;Returns:Conversation[]};
+      acknowledge_family_messages:{Args:{p_school_id:string;p_thread_id:string;p_message_ids:string[]};Returns:number};
       send_family_teacher_message:{Args:{p_school_id:string;p_thread_id:string;p_body:string;p_request_id:string};Returns:string};
       save_learning_post:{Args:{p_school_id:string;p_year_id:string;p_class_id:string|null;p_kind:LearningKind;p_title:string;p_body:string;p_due_date:string|null;p_location:string;p_id?:string;p_expected_updated_at?:string};Returns:string};
       save_learning_post_idempotent:{Args:{p_school_id:string;p_year_id:string;p_class_id:string|null;p_kind:LearningKind;p_title:string;p_body:string;p_due_date:string|null;p_location:string;p_request_id:string;p_id?:string;p_expected_updated_at?:string;p_replaces_post_id?:string|null};Returns:string};

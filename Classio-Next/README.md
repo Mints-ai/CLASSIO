@@ -220,6 +220,35 @@ to return false before offering a sign-in link for existing accounts. Approve
 the test origin's `/auth/callback?next=/student` in the Auth redirect allowlist.
 Keep the opt-in unset for the two-role staff pilot.
 
+### Family learning and messages
+
+Apply migrations through `202612170001_assigned_teacher_message_receipts.sql`
+before enabling these modules. Use a family-enabled staging database with
+synthetic users first. Keep the staff-only deployment unchanged.
+
+Each Next.js server setting defaults to false. Set only the required modules
+to `true` and restart Next.js. The existing sign-in callback above also applies
+when attendance is disabled.
+
+- `CLASSIO_FAMILY_LEARNING_ENABLED` enables Learning on `/student`. Families
+  can respond to approved posts and download authorized private attachments.
+- `CLASSIO_FAMILY_MESSAGING_ENABLED` enables Messages on `/student` and
+  `/teacher`. Only assigned teachers and verified families can participate.
+  Reassignment also affects previously opened threads.
+
+These flags control navigation. The database enforces access separately.
+Sent means the database accepted the message. Delivered means the other
+participant's app fetched the message in the selected conversation and
+acknowledged it. It does not prove that a person read it.
+
+For staging verification, open two independent sessions. Send a message
+from a teacher, open the thread as the linked family and verify the receipt
+after refresh. Reply and repeat in reverse. Change pupils and verify no
+conversation or post carries over. Approve a notice with a private file,
+download it as the linked family, then revoke the link and verify that
+refresh removes access and that a fresh file request fails. Check an
+unrelated school and the staff-only deployment separately.
+
 In `classio-dev`, migrations through `202612090002` are applied while
 `202612090003_pilot_invites_register_recaps.sql` and forward migration
 `202612090004_pilot_hardening_and_boundaries.sql` remain to be applied after

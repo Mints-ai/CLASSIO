@@ -205,7 +205,7 @@ test("LiveAcademicWorkspace distinguishes invite acceptance and staff membership
   assert.match(text, /Membership: Inactive/);
 });
 
-test("LiveMessagesWorkspace shows Retry on failed send, preserves draft and idempotency key, then confirms delivery", async () => {
+test("LiveMessagesWorkspace shows Retry on failed send, preserves draft and idempotency key, then confirms submission", async () => {
   let stateVals = {
     threads: [{ id: "th-1", school_id: "s1", enrollment_id: "e1", pupil_name: "Anaya", counterpart: "Ms. Meera", last_message_at: "2026-12-17T00:00:00Z" }],
     contacts: [],
@@ -277,5 +277,10 @@ test("LiveMessagesWorkspace shows Retry on failed send, preserves draft and idem
   assert.equal(calls[0].args.p_request_id, calls[1].args.p_request_id);
   assert.equal(stateVals.draft, "");
   assert.equal(stateVals.sendState, "sent");
-  assert.match(collectText(sentTree), /Message delivered/);
+  assert.match(collectText(sentTree), /Message sent/);
+  assert.doesNotMatch(collectText(sentTree), /Delivered/);
+  stateVals.messages = [{ id: "msg-new", sender_role: "teacher", body: "Hello", created_at: "2026-12-17T00:00:00Z" }];
+  assert.match(collectText(render()), /· Sent/);
+  stateVals.messages[0].delivered_at = "2026-12-17T00:00:01Z";
+  assert.match(collectText(render()), /· Delivered/);
 });

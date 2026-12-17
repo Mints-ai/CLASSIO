@@ -14,12 +14,14 @@ import {
   ShieldCheck,
   Users,
   BookOpen,
+  MessageCircle,
 } from "lucide-react";
 import { SharedModalBackdrop, BentoShell, type NavTabItem, type RailNavItem } from "./BentoShell";
 import type { AuthenticatedStaffContext } from "../../../lib/auth/server-auth";
 import { useStaffLogout } from "../../../lib/auth/useStaffLogout";
 import type { AcademicResult, AdminAcademicManagementResult } from "../../../lib/academics/live-academics";
 import type { LiveEnrollmentNotice, LiveOperations } from "../../../lib/academics/live-operations";
+import {LiveMessagesWorkspace} from "./LiveMessagesWorkspace";
 import {LiveLearningWorkspace} from "./LiveLearningWorkspace";
 import { LiveExtendedWorkspace } from "./LiveExtendedWorkspace";
 import { LiveTimetableWorkspace } from "./LiveTimetableWorkspace";
@@ -31,9 +33,9 @@ import { LiveTeacherOverview } from "./LiveTeacherOverview";
 import { LiveAcademicWorkspace } from "./LiveAcademicWorkspace";
 import { createSupabaseBrowserClient } from "../../../lib/supabase/client";
 
-type LiveTab = "overview" | "classes" | "people" | "admissions" | "operations" | "timetable" | "fees" | "transport" | "reports" | "learning";
+type LiveTab = "overview" | "classes" | "people" | "admissions" | "operations" | "timetable" | "fees" | "transport" | "reports" | "learning" | "messages";
 
-export function LiveStaffShell({ staff, academics, operations, timetable, adminManagement }: { staff: AuthenticatedStaffContext; academics: AcademicResult; operations: LiveOperations; timetable: TimetableResult; adminManagement?: AdminAcademicManagementResult }) {
+export function LiveStaffShell({ messagingEnabled = false, staff, academics, operations, timetable, adminManagement }: { messagingEnabled?: boolean; staff: AuthenticatedStaffContext; academics: AcademicResult; operations: LiveOperations; timetable: TimetableResult; adminManagement?: AdminAcademicManagementResult }) {
   const router = useRouter();
   const { signOut, signingOut, logoutError } = useStaffLogout();
   const logoutInProgress = useRef(false);
@@ -77,6 +79,7 @@ export function LiveStaffShell({ staff, academics, operations, timetable, adminM
     return () => window.clearInterval(timer);
   }, [isAdmin, refreshWorkspace, signingOut]);
 
+  const showMessages = messagingEnabled && staff.role === "teacher";
   const topTabs: NavTabItem<LiveTab>[] = [
     { id: "overview", label: "Overview" },
     { id: "classes", label: isAdmin ? "Classes & Staff" : "Assigned Classes" },
@@ -88,6 +91,7 @@ export function LiveStaffShell({ staff, academics, operations, timetable, adminM
     {id:"transport",label:"Transport"},
     {id:"reports",label:"Reports"},
     {id:"learning",label:"Learning & Notices"},
+    ...(showMessages ? [{id:"messages" as const,label:"Messages"}] : []),
   ];
 
   const railItems: RailNavItem<LiveTab>[] = [
@@ -101,6 +105,7 @@ export function LiveStaffShell({ staff, academics, operations, timetable, adminM
     {id:"transport",label:"Transport",icon:Bus},
     {id:"reports",label:"Reports",icon:BarChart3},
     {id:"learning",label:"Learning & Notices",icon:BookOpen},
+    ...(showMessages ? [{id:"messages" as const,label:"Messages",icon:MessageCircle}] : []),
   ];
 
   const initials = staff.fullName
@@ -187,7 +192,9 @@ export function LiveStaffShell({ staff, academics, operations, timetable, adminM
         {!isAdmin&&activeView==="overview"&&unread.length>0&&<section className="rounded-[20px] border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-800 dark:bg-emerald-950">
           <h2 className="font-semibold">New pupil enrolled</h2><p className="text-sm">{unread[0].pupilName} · {unread[0].className}</p><button className="mt-2 rounded-full bg-emerald-700 px-4 py-2 text-sm text-white" onClick={()=>void openNotice(unread[0])}>View enrolment details</button>
         </section>}
-        {activeView === "learning" ? (
+        {activeView === "messages" ? (
+          showMessages ? <LiveMessagesWorkspace key={staff.staffId} pollingPaused={signingOut} /> : <p>Messaging unavailable.</p>
+        ) : activeView === "learning" ? (
           <LiveLearningWorkspace schoolId={staff.schoolId} staffId={staff.staffId} isAdmin={isAdmin} academics={academics} />
         ) : activeView === "fees" || activeView === "transport" || activeView === "reports" ? (
           <LiveExtendedWorkspace key={activeView} view={activeView} academics={academics} schoolId={staff.schoolId} isAdmin={isAdmin} adminManagement={adminManagement} />

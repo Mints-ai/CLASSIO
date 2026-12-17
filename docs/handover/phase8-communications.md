@@ -17,10 +17,13 @@ foundation as phases 5–7. Demo/local-storage messaging remains separate.
   owner-reviewed signup restriction/Auth hook must be configured and tested
   before an actual school pilot.
 - Parent–teacher messaging on explicitly opened conversations. Families can
-  contact active teachers in the same school about their verified current child;
+  contact active teachers assigned to their verified child's current class;
   teachers can open conversations with verified families of assigned pupils.
   Only current participants can read or send; admin MFA does not confer access
   to private conversations. Revoked relationships immediately lose DB access.
+  Migration `202612170001` applies assignment checks to existing family-opened
+  threads and adds recipient acknowledgements. See the Next.js README for
+  the independent learning and messaging opt-ins.
 - Teacher drafts for homework, materials, lesson recaps, activities, events
   and notices. School admins approve or request revisions; families see only
   approved posts matching their current enrollment. Parents can mark homework

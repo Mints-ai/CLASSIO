@@ -180,7 +180,69 @@ function findElement(node, match) {
   return match(node) ? node : findElement(node.props.children, match);
 }
 
-test("teacher message polling pauses during sign-out and resumes when sign-out fails", () => {
+test("family messaging acknowledges only incoming messages from the selected child's accessible thread", async () => {
+  const receipts = [];
+  const child = { school_id: "school", enrollment_id: "a" };
+  let threads = [
+    { id: "one", school_id: "school", enrollment_id: "a", counterpart: "Assigned" },
+    { id: "two", school_id: "school", enrollment_id: "b", counterpart: "Sibling" },
+  ];
+  const db = {
+    async rpc(name, args) {
+      if (name === "list_my_conversations") return { data: threads };
+      if (name === "get_family_message_contacts") return { data: [] };
+      if (name === "acknowledge_family_messages") receipts.push(args);
+      return { data: 1 };
+    },
+    from() { return this; }, select() { return this; }, eq() { return this; }, order() { return this; },
+    async limit() {
+      return { data: [
+        { id: "incoming", sender_role: "teacher", body: "New" },
+        { id: "own", sender_role: "family", body: "Own" },
+        { id: "old", sender_role: "teacher", body: "Old", delivered_at: "previous" },
+      ] };
+    },
+  };
+  let index, effect, tick;
+  const state = [];
+  const { LiveMessagesWorkspace } = loadComponent("../../app/components/shared/LiveMessagesWorkspace.tsx", {
+    react: {
+      ...componentReact,
+      useEffect(fn) { effect = fn; },
+      useState(initial) {
+        const i = index++;
+        if (!(i in state)) state[i] = initial;
+        return [state[i], value => { state[i] = typeof value === "function" ? value(state[i]) : value; }];
+      },
+    },
+    "../../../lib/supabase/client": { createSupabaseBrowserClient: () => db },
+  }, {
+    window: { setInterval(fn) { tick = fn; }, clearInterval() {} },
+    document: { hidden: false },
+  });
+  const render = () => { index = 0; return LiveMessagesWorkspace({ child }); };
+  const flush = () => new Promise(resolve => setImmediate(resolve));
+  render();
+  const stop = effect();
+  await flush();
+  const list = render();
+  assert.equal(findElement(list, node => node.props.children === "Sibling"), undefined);
+  assert.equal(receipts.length, 0);
+  findElement(list, node => node.type === "button" && node.props["aria-pressed"] === false).props.onClick();
+  stop();
+  render();
+  const cleanup = effect();
+  await flush();
+  assert.deepEqual(receipts, [{ p_school_id: "school", p_thread_id: "one", p_message_ids: ["incoming"] }]);
+  assert.ok(findElement(render(), node => node.props.children === "New"));
+  threads = [];
+  tick();
+  await flush();
+  assert.equal(findElement(render(), node => node.props.children === "New"), undefined);
+  cleanup();
+});
+
+test("teacher message polling pauses during sign-out and resumes when sign-out fails", async () => {
   const effects = [];
   let polls = 0;
   let tick;
@@ -189,6 +251,7 @@ test("teacher message polling pauses during sign-out and resumes when sign-out f
     "../../../lib/supabase/client": {
       createSupabaseBrowserClient: () => ({
         rpc: async name => {
+          if (name === "get_teacher_message_contacts") return { data: [], error: null };
           assert.equal(name, "list_my_conversations");
           polls++;
           return { data: [], error: null };
@@ -212,12 +275,15 @@ test("teacher message polling pauses during sign-out and resumes when sign-out f
   const startPollingEffect = pollingPaused => {
     effects.length = 0;
     LiveMessagesWorkspace({ pollingPaused });
-    return effects[1]();
+    return effects[0]();
   };
 
   const stopPolling = startPollingEffect(false);
   assert.equal(polls, 1);
   const queuedTick = tick;
+  queuedTick();
+  assert.equal(polls, 1, "overlapping polls are skipped");
+  await new Promise(resolve => setImmediate(resolve));
   queuedTick();
   assert.equal(polls, 2);
   stopPolling();
@@ -304,10 +370,11 @@ for (const screen of ["staff", "MFA"]) {
         "../../lib/supabase/client": {},
         "../../lib/auth/mfa-helpers": {},
       }).default;
-    const render = () => {
+    const render = (messagingEnabled = false, role = screen === "staff" ? "teacher" : "school_admin") => {
       effects.length = 0;
       return component({
-        staff: { fullName: "Dev Staff", schoolName: "Test School", schoolCode: "TEST", role: screen === "staff" ? "teacher" : "school_admin", aal: "aal1" },
+        messagingEnabled,
+        staff: { fullName: "Dev Staff", schoolName: "Test School", schoolCode: "TEST", role, aal: "aal1" },
         academics: { status: "ready", data: { year: null, classes: [], staff: [] } },
         operations: { status: "ready", admissions: [], notices: [], attendance: {}, today: "2026-12-03" },
         timetable: { status: "ready", periods: [] },
@@ -318,6 +385,13 @@ for (const screen of ["staff", "MFA"]) {
     const disabled = node => node.props[screen === "staff" ? "signingOut" : "disabled"];
     const returnToSignIn = tree => findElement(tree, node => node.type === "button" && node.props.children === "Return to Sign In");
 
+    if (screen === "staff") {
+      const hasMessages = item => item.id === "messages";
+      assert.equal(render().props.railItems.some(hasMessages), false);
+      assert.equal(render(true).props.railItems.some(hasMessages), true);
+      assert.equal(render(true).props.topTabs.some(hasMessages), true);
+      assert.equal(render(true, "school_admin").props.railItems.some(hasMessages), false);
+    }
     const initial = render();
     let stopTimer;
     let refreshWorkspace;

@@ -25,6 +25,7 @@ Use this worksheet to record staging verification, database/migration reconcilia
 | `202612150001` | `202612150001_staff_offboarding_authorization.sql` | Pending hosted check | Staff offboarding authorization & session invalidation |
 | `202612150002` | `202612150002_staff_invitation_activation.sql` | Pending hosted check | Staff invitation token & activation lifecycle |
 | `202612150003` | `202612150003_staff_password_recovery.sql` | Pending hosted check | Staff password recovery & audit controls |
+| `202612170001` | `202612170001_assigned_teacher_message_receipts.sql` | Pending hosted check | Assigned teacher contacts and recipient acknowledgements |
 
 SQL Verification Suites: `supabase/tests/01` through `18` (`18_learning_storage_hardening_test.sql`).
 

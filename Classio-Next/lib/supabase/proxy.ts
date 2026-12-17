@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "../types/database";
-import { getAuthMode, getSupabasePublicConfig, isParentAttendanceEnabled } from "./config";
+import { getAuthMode, getSupabasePublicConfig, enabledFamilyModules } from "./config";
 
 const PROTECTED_PREFIXES = ["/management", "/teacher", "/student", "/mfa"];
 
@@ -98,10 +98,10 @@ export async function updateSupabaseSession(
   const { data, error } = await supabase.auth.getClaims();
   const hasUser = !error && Boolean(data?.claims?.sub);
   const { pathname } = request.nextUrl;
-  const parentAttendance = pathname === "/student" && isParentAttendanceEnabled();
+  const familyPortal = pathname === "/student" && enabledFamilyModules().length > 0;
 
   if (
-    (pathname === "/student" && !parentAttendance) ||
+    (pathname === "/student" && !familyPortal) ||
     pathname.startsWith("/student/") ||
     pathname === "/family/invite" ||
     pathname.startsWith("/family/invite/")
@@ -112,7 +112,7 @@ export async function updateSupabaseSession(
     return redirectWithCookies(loginUrl, supabaseResponse);
   }
 
-  if (!hasUser && isProtectedPath(pathname) && !parentAttendance) {
+  if (!hasUser && isProtectedPath(pathname) && !familyPortal) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
     loginUrl.search = "";
