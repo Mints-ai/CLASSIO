@@ -542,7 +542,11 @@ export function LiveAcademicWorkspace({
                                   : "bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-200"
                               }`}
                             >
-                              {row.user_id ? "Verified Auth" : pendingInvite ? "Invite pending" : "Pending invite"}
+                              {row.user_id
+                                ? "Accepted · Auth linked"
+                                : pendingInvite
+                                  ? "Invite sent · awaiting acceptance"
+                                  : "Not invited"}
                             </span>
                           )}
                           <span
@@ -552,7 +556,7 @@ export function LiveAcademicWorkspace({
                                 : "bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-300"
                             }`}
                           >
-                            {row.is_active ? "Active" : "Inactive"}
+                            {row.is_active ? "Membership: Active" : "Membership: Inactive"}
                           </span>
                           {!isSelf && !row.user_id && row.is_active && row.email && (
                             <button

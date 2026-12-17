@@ -2,6 +2,7 @@
 
 import {
   useEffect,
+  useRef,
   useState,
   type CSSProperties,
   type MouseEvent,
@@ -55,6 +56,28 @@ export function SharedModalBackdrop({
   children: ReactNode;
   drawer?: boolean;
 }) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    const previous = typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null;
+    panelRef.current?.focus();
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        onCloseRef.current();
+      }
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => {
+      window.removeEventListener("keydown", handleKey);
+      if (previous && typeof previous.focus === "function") {
+        previous.focus();
+      }
+    };
+  }, []);
+
   return (
     <div
       className="animate-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-slate-950/35 p-3 backdrop-blur-xs sm:p-5"
@@ -66,7 +89,9 @@ export function SharedModalBackdrop({
       }}
     >
       <div
-        className={`relative flex max-h-[90vh] flex-col overflow-hidden rounded-[28px] border border-white/80 bg-white shadow-[0_24px_64px_-12px_rgba(15,23,42,0.24)] dark:border-white/[0.08] dark:bg-[#17162B] ${drawer
+        ref={panelRef}
+        tabIndex={-1}
+        className={`relative flex max-h-[90vh] flex-col overflow-hidden rounded-[28px] border border-white/80 bg-white shadow-[0_24px_64px_-12px_rgba(15,23,42,0.24)] focus:outline-none dark:border-white/[0.08] dark:bg-[#17162B] ${drawer
           ? "animate-drawer-in ml-auto h-full max-h-[92vh] w-full max-w-lg"
           : "animate-pop-in w-full max-w-lg"
           }`}

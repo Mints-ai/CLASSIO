@@ -36,7 +36,7 @@ export function LiveOperationsWorkspace({view,result,academics,schoolId,isAdmin,
     setBusy(true);setError("");setSuccess("");
     try{
       const response=await action();
-      if(response.error||response.data===false){setError(dbError(response.error?.code));return false;}
+      if(response.error||!response.data){setError(dbError(response.error?.code));return false;}
       setSuccess(message);onRefresh();return true;
     }catch{setError("Connection unavailable. The change could not be confirmed.");return false;}
     finally{setBusy(false);}
@@ -67,8 +67,26 @@ export function LiveOperationsWorkspace({view,result,academics,schoolId,isAdmin,
     e.preventDefault();if(!confirm||busy)return;const form=new FormData(e.currentTarget);
     const code=String(form.get("code")??"").trim(),roll=String(form.get("roll")??"").trim();
     if(!code||!roll){setError("Enter the admission code and roll number.");return;}
-    const ok=await update(()=>createSupabaseBrowserClient().rpc("confirm_admission",{p_school_id:schoolId,p_application_id:confirm.id,p_admission_code:code,p_roll_number:roll}),"Pupil enrolled, and assigned teacher notifications created.");
-    if(ok)setConfirm(null);
+    if(busy)return;
+    setBusy(true);setError("");setSuccess("");
+    try{
+      const response=await createSupabaseBrowserClient().rpc("confirm_admission",{p_school_id:schoolId,p_application_id:confirm.id,p_admission_code:code,p_roll_number:roll});
+      if(response.error||!response.data){
+        const errCode=response.error?.code;
+        if(errCode==="P0005"||errCode==="23505"){
+          setSuccess("This application was already enrolled or conflicts with a saved enrolment. Showing the latest roster.");
+          setConfirm(null);
+          onRefresh();
+          return;
+        }
+        setError(dbError(errCode));
+        return;
+      }
+      setSuccess("Pupil enrolled, and assigned teacher notifications created.");
+      setConfirm(null);
+      onRefresh();
+    }catch{setError("Connection unavailable. The change could not be confirmed.");}
+    finally{setBusy(false);}
   }
   const feedback=<>{error&&<p className="mt-2 rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200" role="alert">{error}</p>}{success&&<p className="mt-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" role="status">{success}</p>}</>;
   if(view==="admissions"&&!isAdmin)return null;
@@ -86,7 +104,7 @@ export function LiveOperationsWorkspace({view,result,academics,schoolId,isAdmin,
       <div className="flex flex-wrap justify-between gap-3"><div><h2 className="text-lg font-semibold">Admissions</h2><p className="text-sm text-slate-500">Live applications · {year?.name??"No current academic year"}</p></div><button className={btn} disabled={!year||!classes.length||busy} onClick={()=>startApplication()}>New application</button></div>
       {feedback}
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {[["Applications",visibleApplications.length],["Awaiting review",visibleApplications.filter(a=>["new","under_review"].includes(a.status)).length],["Offered",visibleApplications.filter(a=>a.status==="offered").length],["Enrolled",visibleApplications.filter(a=>a.status==="enrolled").length]].map(([label,count])=><div key={label} className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-sm text-slate-500">{label}</p><p className="text-2xl font-semibold">{count}</p></div>)}
+        {[["Applications",visibleApplications.length],["Awaiting review",visibleApplications.filter(a=>["new","under_review"].includes(a.status)).length],["Offered",visibleApplications.filter(a=>a.status==="offered").length],["Enrolled",visibleApplications.filter(a=>a.status==="enrolled").length]].map(([label,count])=><div key={label} className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-sm text-slate-500">{label}</p><p className="text-2xl font-semibold">{count}</p><p className="mt-0.5 text-[11px] text-slate-400">{year?.name??"Current year"}</p></div>)}
       </div>
       <div className="mt-4 flex flex-wrap gap-3"><label className="flex-1 text-sm">Class<select className={field} value={classFilter} onChange={e=>setClassFilter(e.target.value)}><option value="all">All classes</option>{classes.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label className="flex-1 text-sm">Search<input className={field} value={search} onChange={e=>setSearch(e.target.value)} placeholder="Pupil or application reference"/></label></div>
       <div className="mt-4 divide-y divide-slate-100 dark:divide-white/10">
