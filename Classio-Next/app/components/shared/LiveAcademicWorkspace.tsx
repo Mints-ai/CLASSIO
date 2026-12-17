@@ -84,7 +84,10 @@ export function LiveAcademicWorkspace({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
-  const [inviteRequests, setInviteRequests] = useState<Record<string, string | null>>({});
+  const [inviteRequests, setInviteRequests] = useState<Record<string, {
+    requestId: string;
+    state: "sending" | "retry";
+  } | null>>({});
   const [promoteYearId, setPromoteYearId] = useState("");
 
   if (view === "operations") {
@@ -172,19 +175,17 @@ export function LiveAcademicWorkspace({
     ? adminData.enrollments.filter((e) => e.status === "active" && e.academic_year_id !== year?.id)
     : [];
 
-  const count = yearClasses.reduce((total, cls) => total + cls.pupils.length, 0);
   const title = view === "overview" ? "Academic overview" : view === "classes" ? (isAdmin ? "Classes & staff" : "My classes") : "Class roster";
-  const filtered = yearClasses.filter((cls) => selectedClass === "all" || cls.id === selectedClass);
-  const filteredPupilCount = filtered.reduce((total, cls) => {
-    if (view !== "people" || !search.trim()) return total + cls.pupils.length;
-    const q = search.toLowerCase();
-    return (
-      total +
-      cls.pupils.filter((p) =>
-        [p.full_name, p.admission_code, p.rollNumber].some((v) => v.toLowerCase().includes(q)),
-      ).length
-    );
-  }, 0);
+  const query = view === "people" ? search.trim().toLowerCase() : "";
+  const filtered = yearClasses
+    .filter((cls) => view !== "people" || selectedClass === "all" || cls.id === selectedClass)
+    .map((cls) => ({
+      ...cls,
+      pupils: query ? cls.pupils.filter((p) =>
+        [p.full_name, p.admission_code, p.rollNumber].some((v) => v.toLowerCase().includes(query))
+      ) : cls.pupils,
+    }));
+  const filteredPupilCount = filtered.reduce((total, cls) => total + cls.pupils.length, 0);
 
   const runAction = async (work: () => Promise<string>) => {
     if (busy) return false;
@@ -345,7 +346,7 @@ export function LiveAcademicWorkspace({
           {[
             ["Classes", filtered.length],
             ["Enrolled pupils", filteredPupilCount],
-            ["Occupied places", count],
+            ["Occupied places", filteredPupilCount],
             ...(isAdmin ? [["Active staff", staffList.filter((row) => row.is_active).length]] : []),
           ].map(([label, value]) => (
             <div key={label} className="rounded-xl bg-slate-50 p-3 dark:bg-white/5">
@@ -529,6 +530,7 @@ export function LiveAcademicWorkspace({
                 <div className="mt-3 divide-y divide-slate-100 dark:divide-white/10">
                   {staffList.map((row) => {
                     const isSelf = Boolean(staffId && row.id === staffId);
+                    const delivery = inviteRequests[row.id];
                     const pendingInvite = adminData?.staffInvitations?.find(
                       (inv) => inv.staff_id === row.id && inv.status === "pending"
                     );
@@ -555,8 +557,8 @@ export function LiveAcademicWorkspace({
                             >
                               {row.user_id
                                 ? "Accepted · Auth linked"
-                                : inviteRequests[row.id]
-                                  ? "Delivery failed — retry"
+                                : delivery
+                                  ? delivery.state === "sending" ? "Sending invitation…" : "Delivery unconfirmed — retry"
                                   : pendingInvite
                                     ? "Invitation pending · awaiting acceptance"
                                     : "Not invited"}
@@ -578,22 +580,34 @@ export function LiveAcademicWorkspace({
                               className={secondaryBtn}
                               onClick={() =>
                                 void runAction(async () => {
-                                  const requestId = inviteRequests[row.id] ?? crypto.randomUUID();
-                                  setInviteRequests((prev) => ({ ...prev, [row.id]: requestId }));
-                                  const response = await fetch("/api/admin/staff/invitation", {
-                                    method: "POST", headers: { "Content-Type": "application/json" },
-                                    body: JSON.stringify({ staffId: row.id, requestId }),
-                                  });
-                                  const result = await response.json().catch(() => null);
-                                  if (response.ok || result?.status === "closed") {
-                                    setInviteRequests((prev) => ({ ...prev, [row.id]: null }));
+                                  const requestId = delivery?.requestId ?? crypto.randomUUID();
+                                  const setDelivery = (state: "sending" | "retry" | null) =>
+                                    setInviteRequests((prev) => ({ ...prev, [row.id]: state && { requestId, state } }));
+                                  setDelivery("sending");
+                                  let next: "sending" | "retry" | null = "retry";
+                                  try {
+                                    const response = await fetch("/api/admin/staff/invitation", {
+                                      method: "POST", headers: { "Content-Type": "application/json" },
+                                      body: JSON.stringify({ staffId: row.id, requestId }),
+                                    });
+                                    const result = await response.json().catch(() => null);
+                                    if (response.ok && result?.status === "sent") {
+                                      next = null;
+                                      return "Staff invitation email sent.";
+                                    }
+                                    if (result?.status === "closed") next = null;
+                                    if (result?.status === "sending") {
+                                      next = "sending";
+                                      return "Delivery is in progress. Check again shortly.";
+                                    }
+                                    throw new Error(result?.error ?? "Could not confirm invitation delivery.");
+                                  } finally {
+                                    setDelivery(next);
                                   }
-                                  if (!response.ok) throw new Error(result?.error ?? "Could not send the invitation.");
-                                  return "Staff invitation email sent.";
                                 })
                               }
                             >
-                              {inviteRequests[row.id] ? "Retry email" : pendingInvite ? "Reissue invitation" : "Send invitation"}
+                              {delivery?.state === "sending" ? "Check delivery" : delivery ? "Retry email" : pendingInvite ? "Reissue invitation" : "Send invitation"}
                             </button>
                           )}
                           {!isSelf && pendingInvite && (
@@ -694,9 +708,7 @@ export function LiveAcademicWorkspace({
               <p className={`mt-4 ${muted}`}>No accessible classes.</p>
             ) : (
               filtered.map((cls) => {
-                const rows = cls.pupils.filter((p) =>
-                  [p.full_name, p.admission_code, p.rollNumber].some((v) => v.toLowerCase().includes(search.toLowerCase()))
-                );
+                const rows = cls.pupils;
                 return (
                   <div key={cls.id} className="mt-5">
                     <h3 className="rounded-xl bg-slate-100 px-3 py-2 font-medium dark:bg-white/10">

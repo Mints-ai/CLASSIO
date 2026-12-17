@@ -28,6 +28,112 @@ function collectText(node) {
   return "";
 }
 
+function renderWorkspace(name, props, modules = {}) {
+  const state = [];
+  let index;
+  const component = loadModule(`../app/components/shared/${name}.tsx`, {
+    react: { useState(initial) {
+      const i = index++;
+      if (!(i in state)) state[i] = initial;
+      return [state[i], value => {
+        state[i] = typeof value === "function" ? value(state[i]) : value;
+      }];
+    } },
+    "./BentoShell": { SharedModalBackdrop: "modal" },
+    ...modules,
+  })[name];
+  return () => {
+    index = 0;
+    return component(props);
+  };
+}
+
+function findElement(node, match) {
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const found = findElement(child, match);
+      if (found) return found;
+    }
+  }
+  if (node?.props) return match(node) ? node : findElement(node.props.children, match);
+}
+
+test("occupied places and enrolled pupils follow both roster filters", () => {
+  const classes = ["A", "B"].map(id => ({
+    id, name: id, teachers: [],
+    pupils: ["Anaya", "Rohan"].map(full_name => ({
+      id: id + full_name, full_name, enrollmentId: id + full_name, admission_code: "AC", rollNumber: "1",
+    })),
+  }));
+  const render = renderWorkspace("LiveAcademicWorkspace", {
+    view: "people", isAdmin: true,
+    result: { status: "ready", data: { classes, staff: [], year: { name: "2026-27" } } },
+  });
+  const text = () => collectText(render()).replace(/\s+/g, " ");
+  assert.match(text(), /Enrolled pupils 4 Occupied places 4/);
+  findElement(render(), n => n.type === "select" && n.props.value === "all").props.onChange({ target: { value: "B" } });
+  assert.match(text(), /Enrolled pupils 2 Occupied places 2/);
+  const search = value => findElement(render(), n => n.type === "input" && n.props.placeholder?.startsWith("Name,")).props.onChange({ target: { value } });
+  search(" aNaYa ");
+  assert.match(text(), /Enrolled pupils 1 Occupied places 1/);
+  assert.doesNotMatch(text(), /Rohan/);
+  search("unknown");
+  assert.match(text(), /Enrolled pupils 0 Occupied places 0/);
+});
+
+test("two stale admission tabs confirm the same ID without claiming fresh alerts", async t => {
+  t.mock.method(globalThis, "FormData", function () { return { get: () => "123" }; });
+  let refreshes = 0;
+  const tab = () => renderWorkspace("LiveOperationsWorkspace", {
+    view: "admissions", isAdmin: true, schoolId: "school", onRefresh: () => refreshes++,
+    academics: { status: "ready", data: { year: { name: "2026" }, classes: [] } },
+    result: { status: "ready", admissions: [{ id: "app", pupil_name: "Anaya", status: "offered" }] },
+  }, { "../../../lib/supabase/client": { createSupabaseBrowserClient: () => ({
+    rpc: async () => ({ data: "same-enrolment", error: null }),
+  }) } });
+  const tabs = [tab(), tab()];
+  for (const render of tabs) findElement(render(), n => n.type === "button" && collectText(n) === "Enrol pupil").props.onClick();
+  for (const render of tabs) {
+    await findElement(render(), n => n.type === "form").props.onSubmit({ preventDefault() {} });
+    assert.match(collectText(render()), /Enrolment confirmed/);
+    assert.doesNotMatch(collectText(render()), /notifications created/);
+  }
+  assert.equal(refreshes, 2);
+});
+
+test("staff invite distinguishes pending delivery from retry and preserves the request ID", async t => {
+  const requests = [];
+  let respond;
+  t.mock.method(globalThis, "fetch", (_, options) => new Promise(resolve => {
+    requests.push(JSON.parse(options.body).requestId);
+    respond = resolve;
+  }));
+  const render = renderWorkspace("LiveAcademicWorkspace", {
+    view: "classes", isAdmin: true, onRefresh() {},
+    result: { status: "ready", data: { classes: [], staff: [], year: null } },
+    adminManagement: { status: "ready", data: {
+      years: [], classes: [], assignments: [], enrollments: [], students: [],
+      staff: [{ id: "s1", staff_role: "teacher", is_active: true, user_id: null, email: "a@example.com" }],
+    } },
+  });
+  const click = label => findElement(render(), n => n.type === "button" && collectText(n) === label).props.onClick();
+  const finish = async (status, body) => {
+    respond(Response.json(body, { status }));
+    await new Promise(resolve => setImmediate(resolve));
+  };
+  click("Send invitation");
+  assert.match(collectText(render()), /Sending invitation/);
+  assert.doesNotMatch(collectText(render()), /failed|Retry email/);
+  await finish(409, { status: "sending" });
+  click("Check delivery");
+  await finish(502, { error: "Delivery unconfirmed" });
+  click("Retry email");
+  await finish(200, { status: "sent" });
+  assert.match(collectText(render()), /Staff invitation email sent/);
+  assert.ok(requests[0]);
+  assert.deepEqual(requests, Array(3).fill(requests[0]));
+});
+
 test("SharedModalBackdrop sets dialog role, aria-modal, and tabIndex=-1 for focus", () => {
   const { SharedModalBackdrop } = loadModule("../app/components/shared/BentoShell.tsx", {
     react: {

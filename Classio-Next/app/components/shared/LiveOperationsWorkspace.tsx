@@ -73,32 +73,11 @@ export function LiveOperationsWorkspace({view,result,academics,schoolId,isAdmin,
     e.preventDefault();if(!confirm||busy)return;const form=new FormData(e.currentTarget);
     const code=String(form.get("code")??"").trim(),roll=String(form.get("roll")??"").trim();
     if(!code||!roll){setError("Enter the admission code and roll number.");return;}
-    if(confirm.status==="enrolled"){
-      setSuccess("This application was already enrolled. Showing the latest roster.");
-      setConfirm(null);
-      onRefresh();
-      return;
-    }
-    if(busy)return;
-    setBusy(true);setError("");setSuccess("");
-    try{
-      const response=await createSupabaseBrowserClient().rpc("confirm_admission",{p_school_id:schoolId,p_application_id:confirm.id,p_admission_code:code,p_roll_number:roll});
-      if(response.error||!response.data){
-        const errCode=response.error?.code;
-        if(errCode==="P0005"){
-          setSuccess("This application was already enrolled. Showing the latest roster.");
-          setConfirm(null);
-          onRefresh();
-          return;
-        }
-        setError(dbError(errCode));
-        return;
-      }
-      setSuccess("Pupil enrolled, and assigned teacher notifications created.");
-      setConfirm(null);
-      onRefresh();
-    }catch{setError("Connection unavailable. The change could not be confirmed.");}
-    finally{setBusy(false);}
+    // The RPC returns the same ID for first and repeated confirmations.
+    const ok = await update(() => createSupabaseBrowserClient().rpc("confirm_admission", {
+      p_school_id: schoolId, p_application_id: confirm.id, p_admission_code: code, p_roll_number: roll,
+    }), "Enrolment confirmed. If already enrolled, the existing record was kept.");
+    if (ok) setConfirm(null);
   }
   const feedback=<>{error&&<p className="mt-2 rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200" role="alert">{error}</p>}{success&&<p className="mt-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" role="status">{success}</p>}</>;
   if(view==="admissions"&&!isAdmin)return null;

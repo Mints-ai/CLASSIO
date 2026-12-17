@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
       staffId.toLowerCase(), requestId.toLowerCase());
     switch (status) {
       case "sent": return jsonNoStore({ status });
-      case "sending": return jsonNoStore({ error: "Delivery is in progress. Check again shortly." }, 409);
+      case "sending": return jsonNoStore({ status, error: "Delivery is in progress. Check again shortly." }, 409);
       case "closed": return jsonNoStore({ status, error: "This invitation is closed. Issue another invitation if needed." }, 409);
       case "denied": return jsonNoStore({ error: "You cannot invite this staff member." }, 403);
       case "failed": return jsonNoStore({ error: "Invitation delivery could not be confirmed. Retry or contact support." }, 502);
