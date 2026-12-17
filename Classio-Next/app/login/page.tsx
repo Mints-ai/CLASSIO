@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { familyPortalAvailable } from "../../lib/auth/family-access";
 import { getAuthMode } from "../../lib/supabase/config";
 import { resolveAuthenticatedStaff } from "../../lib/auth/server-auth";
 import DemoLoginGate from "./demo-login-gate";
@@ -41,12 +42,19 @@ export default async function LoginPage({
     redirect("/mfa");
   }
 
+  const familyEnabled = await familyPortalAvailable();
+  if (familyEnabled && auth.status === "denied" && auth.reason === "family_unavailable") {
+    redirect("/student");
+  }
   const errorKey = auth.status === "denied" ? auth.reason : params.error;
-  const initialError = errorKey ? DENIED_MESSAGES[errorKey] ?? "Access denied." : undefined;
+  const initialError = familyEnabled && errorKey === "family_unavailable"
+    ? "Family access is unavailable. Contact your school."
+    : errorKey ? DENIED_MESSAGES[errorKey] ?? "Access denied." : undefined;
 
   return (
     <LoginView
       authMode="supabase"
+      familyEnabled={familyEnabled}
       initialError={initialError}
       clearExistingSession={auth.status === "denied"}
     />

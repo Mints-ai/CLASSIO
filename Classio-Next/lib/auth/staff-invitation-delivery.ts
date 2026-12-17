@@ -17,7 +17,7 @@ type DeliveryContext = {
   birth_marker: string;
 };
 
-function configuration() {
+export function invitationConfiguration() {
   const key = process.env.CLASSIO_STAFF_AUTH_SECRET;
   const signingKey = process.env.CLASSIO_STAFF_INVITATION_KEY;
   const smtp = new URL(process.env.CLASSIO_STAFF_SMTP_URL ?? "");
@@ -51,9 +51,9 @@ function configuration() {
 export async function deliverStaffInvitation(
   session: AdminRpcClient, schoolId: string, staffId: string, requestId: string
 ): Promise<"sent" | "sending" | "closed" | "denied" | "failed" | "unavailable"> {
-  let config: ReturnType<typeof configuration>;
+  let config: ReturnType<typeof invitationConfiguration>;
   try {
-    config = configuration();
+    config = invitationConfiguration();
   } catch {
     return "unavailable";
   }

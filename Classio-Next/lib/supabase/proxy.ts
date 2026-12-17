@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "../types/database";
-import { getAuthMode, getSupabasePublicConfig, enabledFamilyModules } from "./config";
+import { getAuthMode, getSupabasePublicConfig, enabledFamilyModules, familyOnboardingEnabled } from "./config";
 
 const PROTECTED_PREFIXES = ["/management", "/teacher", "/student", "/mfa"];
 
@@ -103,7 +103,7 @@ export async function updateSupabaseSession(
   if (
     (pathname === "/student" && !familyPortal) ||
     pathname.startsWith("/student/") ||
-    pathname === "/family/invite" ||
+    (pathname === "/family/invite" && !familyOnboardingEnabled()) ||
     pathname.startsWith("/family/invite/")
   ) {
     const loginUrl = request.nextUrl.clone();

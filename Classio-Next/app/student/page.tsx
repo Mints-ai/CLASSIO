@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { getAuthMode, enabledFamilyModules } from "../../lib/supabase/config";
+import { getAuthMode, enabledFamilyModules, familyOnboardingEnabled } from "../../lib/supabase/config";
 import { resolveAuthenticatedStaff } from "../../lib/auth/server-auth";
 import { resolveLiveFamily } from "../../lib/auth/live-family";
 import { createSupabaseServerClient } from "../../lib/supabase/server";
@@ -28,14 +28,17 @@ export default async function StudentPage() {
   if (auth.status === "authorized") {
     redirect(auth.staff.role === "school_admin" ? "/management" : "/teacher");
   }
+  const onboarding = familyOnboardingEnabled();
   const modules = enabledFamilyModules();
-  if (modules.length &&
-      (auth.status === "unauthenticated" || (auth.status === "denied" && auth.reason === "family_unavailable"))) {
+  const pending = onboarding && auth.status === "denied" && auth.reason === "inactive_or_missing_staff";
+  const familySession = auth.status === "denied" && auth.reason === "family_unavailable";
+  if (modules.length && (auth.status === "unauthenticated" || familySession || pending)) {
     const db = await createSupabaseServerClient();
     const pilot = await db.rpc("is_staff_only_pilot_mode");
     if (pilot.error) return <ServiceUnavailableView retryHref="/student" />;
     if (pilot.data === false) {
-      if (auth.status === "unauthenticated") return <ParentAttendanceSignIn />;
+      if (auth.status === "unauthenticated") return <ParentAttendanceSignIn onboarding={onboarding} />;
+      if (pending) redirect("/family/invite");
       const family = await resolveLiveFamily();
       if (family.status === "ready") {
         return <LiveFamilyDashboard key={family.userId} children={family.children} history={family.history} historyUnavailable={family.historyUnavailable} modules={modules} />;
@@ -43,6 +46,7 @@ export default async function StudentPage() {
       if (family.status === "unavailable" || family.status === "migration_required") {
         return <ServiceUnavailableView retryHref="/student" />;
       }
+      return <ParentAttendanceSignIn onboarding={onboarding} denied />;
     }
   }
   if (auth.status === "denied") {

@@ -1,4 +1,4 @@
-import { enabledFamilyModules } from "../supabase/config";
+import { enabledFamilyModules, familyOnboardingEnabled } from "../supabase/config";
 
 const ALLOWED_INTERNAL_PREFIXES = ["/", "/login", "/mfa", "/management", "/teacher", "/staff/invite"] as const;
 
@@ -33,6 +33,7 @@ export function sanitizeInternalRedirect(
       (prefix !== "/" && parsed.pathname.startsWith(`${prefix}/`))
   );
 
+  if (trimmed === "/family/invite" && familyOnboardingEnabled()) return trimmed;
   if (!isAllowed && !(parsed.pathname === "/student" && enabledFamilyModules().length > 0)) {
     return fallback;
   }

@@ -66,3 +66,7 @@ export function enabledFamilyModules(): FamilyModule[] {
   if (process.env.CLASSIO_FAMILY_MESSAGING_ENABLED === "true") modules.push("messages");
   return modules;
 }
+
+export function familyOnboardingEnabled() {
+  return process.env.CLASSIO_FAMILY_ONBOARDING_ENABLED === "true" && enabledFamilyModules().length > 0;
+}

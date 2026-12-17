@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { LiveFamilyManagement } from "./LiveFamilyManagement";
 import { useRouter } from "next/navigation";
 import {
   Building2,
@@ -33,9 +34,9 @@ import { LiveTeacherOverview } from "./LiveTeacherOverview";
 import { LiveAcademicWorkspace } from "./LiveAcademicWorkspace";
 import { createSupabaseBrowserClient } from "../../../lib/supabase/client";
 
-type LiveTab = "overview" | "classes" | "people" | "admissions" | "operations" | "timetable" | "fees" | "transport" | "reports" | "learning" | "messages";
+type LiveTab = "overview" | "classes" | "people" | "admissions" | "operations" | "timetable" | "fees" | "transport" | "reports" | "learning" | "messages" | "families";
 
-export function LiveStaffShell({ messagingEnabled = false, staff, academics, operations, timetable, adminManagement }: { messagingEnabled?: boolean; staff: AuthenticatedStaffContext; academics: AcademicResult; operations: LiveOperations; timetable: TimetableResult; adminManagement?: AdminAcademicManagementResult }) {
+export function LiveStaffShell({ onboarding = false, messagingEnabled = false, staff, academics, operations, timetable, adminManagement }: { onboarding?: boolean; messagingEnabled?: boolean; staff: AuthenticatedStaffContext; academics: AcademicResult; operations: LiveOperations; timetable: TimetableResult; adminManagement?: AdminAcademicManagementResult }) {
   const router = useRouter();
   const { signOut, signingOut, logoutError } = useStaffLogout();
   const messageDrafts = useMessageDrafts(signingOut);
@@ -80,6 +81,7 @@ export function LiveStaffShell({ messagingEnabled = false, staff, academics, ope
     return () => window.clearInterval(timer);
   }, [isAdmin, refreshWorkspace, signingOut]);
 
+  const showFamilies = onboarding && staff.role === "school_admin" && staff.aal === "aal2";
   const showMessages = messagingEnabled && staff.role === "teacher";
   const topTabs: NavTabItem<LiveTab>[] = [
     { id: "overview", label: "Overview" },
@@ -92,6 +94,7 @@ export function LiveStaffShell({ messagingEnabled = false, staff, academics, ope
     {id:"transport",label:"Transport"},
     {id:"reports",label:"Reports"},
     {id:"learning",label:"Learning & Notices"},
+    ...(showFamilies ? [{id:"families" as const,label:"Families"}] : []),
     ...(showMessages ? [{id:"messages" as const,label:"Messages"}] : []),
   ];
 
@@ -106,6 +109,7 @@ export function LiveStaffShell({ messagingEnabled = false, staff, academics, ope
     {id:"transport",label:"Transport",icon:Bus},
     {id:"reports",label:"Reports",icon:BarChart3},
     {id:"learning",label:"Learning & Notices",icon:BookOpen},
+    ...(showFamilies ? [{id:"families" as const,label:"Families",icon:UserPlus}] : []),
     ...(showMessages ? [{id:"messages" as const,label:"Messages",icon:MessageCircle}] : []),
   ];
 
@@ -193,7 +197,9 @@ export function LiveStaffShell({ messagingEnabled = false, staff, academics, ope
         {!isAdmin&&activeView==="overview"&&unread.length>0&&<section className="rounded-[20px] border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-800 dark:bg-emerald-950">
           <h2 className="font-semibold">New pupil enrolled</h2><p className="text-sm">{unread[0].pupilName} · {unread[0].className}</p><button className="mt-2 rounded-full bg-emerald-700 px-4 py-2 text-sm text-white" onClick={()=>void openNotice(unread[0])}>View enrolment details</button>
         </section>}
-        {activeView === "messages" ? (
+        {activeView === "families" ? (
+          showFamilies && <LiveFamilyManagement key={staff.schoolId} schoolId={staff.schoolId} academics={academics} />
+        ) : activeView === "messages" ? (
           showMessages ? <LiveMessagesWorkspace draftState={messageDrafts} key={staff.staffId} pollingPaused={signingOut} /> : <p>Messaging unavailable.</p>
         ) : activeView === "learning" ? (
           <LiveLearningWorkspace schoolId={staff.schoolId} staffId={staff.staffId} isAdmin={isAdmin} academics={academics} />

@@ -21,11 +21,13 @@ const ROLE_LABELS = {
 };
 
 export default function LoginView({
+  familyEnabled = false,
   onLogin,
   authMode = "demo",
   initialError = "",
   clearExistingSession = false,
 }: {
+  familyEnabled?: boolean;
   onLogin?: () => void;
   authMode?: ClassioAuthMode;
   initialError?: string;
@@ -352,6 +354,7 @@ export default function LoginView({
                 {isSupabaseMode && (
                   <div className="space-y-2 text-center text-sm font-medium text-indigo-700 underline">
                     <a href="/staff/recovery" className="block">Forgot password?</a>
+                    {familyEnabled && <a href="/student" className="block">Family sign-in</a>}
                     <a href="/staff/invite" className="block">Activate a verified staff invitation</a>
                   </div>
                 )}

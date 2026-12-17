@@ -388,6 +388,7 @@ describe("Phase 3 Proxy & Route Isolation (updateSupabaseSession)", () => {
       assert.match(blockedFamily.headers.get("cache-control") ?? "", /no-store/);
     }
 
+    const originalOnboarding = process.env.CLASSIO_FAMILY_ONBOARDING_ENABLED;
     const originalOptIn = process.env.CLASSIO_PARENT_ATTENDANCE_ENABLED;
     try {
       process.env.CLASSIO_PARENT_ATTENDANCE_ENABLED = "true";
@@ -398,7 +399,17 @@ describe("Phase 3 Proxy & Route Isolation (updateSupabaseSession)", () => {
         const blocked = await updateSupabaseSession(new NextRequest(`http://localhost:3000${path}`), authedFactory);
         assert.equal(blocked.headers.get("location"), "http://localhost:3000/login?error=family_unavailable");
       }
+      process.env.CLASSIO_FAMILY_ONBOARDING_ENABLED = "true";
+      const invite = await updateSupabaseSession(new NextRequest("http://localhost:3000/family/invite"), mockFactory);
+      assert.equal(invite.status, 200);
+      assert.equal(sanitizeInternalRedirect("/family/invite"), "/family/invite");
+      assert.equal(sanitizeInternalRedirect("/family/invite/sub"), "/");
+      assert.equal(sanitizeInternalRedirect("/family/invite?token=bad"), "/");
+      process.env.CLASSIO_PARENT_ATTENDANCE_ENABLED = "false";
+      assert.equal(sanitizeInternalRedirect("/family/invite"), "/");
     } finally {
+      if (originalOnboarding === undefined) delete process.env.CLASSIO_FAMILY_ONBOARDING_ENABLED;
+      else process.env.CLASSIO_FAMILY_ONBOARDING_ENABLED = originalOnboarding;
       if (originalOptIn === undefined) delete process.env.CLASSIO_PARENT_ATTENDANCE_ENABLED;
       else process.env.CLASSIO_PARENT_ATTENDANCE_ENABLED = originalOptIn;
     }

@@ -219,7 +219,63 @@ change that preserves parent authentication. Verify the hosted provider's MFA,
 password policy, email delivery, link-scanner behavior, and session invalidation
 before releasing recovery.
 
-### Family learning and messages
+## Family onboarding
+
+Choose the smallest setup that covers the intended users. All family flags
+default to `false` and are read on the Next.js server.
+
+| Deployment | Database pilot setting | Server configuration |
+| --- | --- | --- |
+| Staff only | `true` | Leave all family flags off. |
+| Existing verified families | `false` | Enable one or more [family modules](#family-learning-and-messages). Leave onboarding off. |
+| New invitations and child-link management | `false` | Enable at least one module and `CLASSIO_FAMILY_ONBOARDING_ENABLED`. Configure email delivery below. |
+
+Leave `CLASSIO_FAMILY_ONBOARDING_ENABLED=false` for the staff pilot. For an approved
+family installation, use Supabase mode, a database where `is_staff_only_pilot_mode()`
+returns false, and at least one family module below. Configure all five server-only
+staff invitation settings above. Family invitations reuse the same SMTP transport,
+canonical app origin and Supabase Auth administration client. Keep public signup off.
+Allow the app origin with both `/auth/callback?next=/family/invite` and
+`/auth/callback?next=/student` in Supabase Auth. Configure verification emails
+for links or email codes. Set `CLASSIO_FAMILY_ONBOARDING_ENABLED=true` and restart.
+
+1. In **Management → Families**, an AAL2 administrator checks the guardian's
+   authorization and selects the enrolled pupil. Use **Link additional child**
+   for an existing family and verify that relationship separately.
+2. **Email invitation** creates a pending relationship and a 48-hour code.
+   The server provisions an unconfirmed Auth identity if needed. Existing
+   accounts retain their credentials. The school email contains the code and
+   activation address. The database stores only the code hash.
+3. At `/family/invite`, enter the invited email and code. Open the verification
+   link in the same browser and paste the school code again, or use the email
+   OTP. Select **Activate family account**. Check the correct child appears.
+4. Sign out and request a fresh email at `/student` to regain access. If access
+   to the mailbox is lost, ask the school to review the relationship.
+
+SMTP acceptance does not guarantee inbox delivery. If delivery is uncertain,
+refresh family records and reissue the pending invitation. Reissuing invalidates
+the previous code. Revoking an unused invitation blocks activation. Revoke a
+verified child link to remove access. A failed send can leave an unconfirmed
+Auth identity without pupil access. The application flags control routes and
+navigation. Database policies and the pilot setting govern direct RPC access.
+
+### Staging checks
+
+Use synthetic records and separate administrator and guardian browser sessions.
+
+| Action | Expected result |
+| --- | --- |
+| Open Management as an MFA-verified administrator, then as a teacher. | Only the administrator sees **Families**. |
+| Invite a new recipient and reissue before activation. | The replacement arrives by email. The earlier school code fails. |
+| Activate with the invited email and latest code. | The correct pupil appears at `/student`. Reusing the code fails. |
+| Sign out, then request a new sign-in email. | The guardian returns to the linked pupil without another school invitation. |
+| Link a second child, verify the link, then revoke it. | The child appears only after verification and disappears after revocation and refresh. |
+| Repeat in the staff-only pilot. | Family sign-in, activation and the Families tab stay unavailable. |
+
+The [local SQL suite](../supabase/tests/19_family_onboarding_test.sql) covers
+invitation lifecycle checks. Hosted email and browser sessions require a separate rehearsal.
+
+## Family learning and messages
 
 For read-only parent attendance in an approved family-enabled environment, set
 `CLASSIO_PARENT_ATTENDANCE_ENABLED=true` on the Next.js server and open
@@ -228,8 +284,8 @@ to return false before offering a sign-in link for existing accounts. Approve
 the test origin's `/auth/callback?next=/student` in the Auth redirect allowlist.
 Keep the opt-in unset for the two-role staff pilot.
 
-The live proxy still blocks `/family/invite`. Use an existing, active family
-account with a verified pupil link. The sign-in email cannot create an account.
+Use an active family account with a verified pupil link. New families require
+[family onboarding](#family-onboarding). The sign-in email cannot create an account.
 
 Apply migrations through `202612170001_assigned_teacher_message_receipts.sql`
 before enabling these modules. Use a family-enabled staging database with
@@ -265,7 +321,7 @@ Compare the target migration ledger and deployed policies with the
 Apply missing [migrations](../supabase/migrations/) in order. Local files
 and historical handover notes cannot confirm a hosted database's current state.
 
-The [SQL checks](../supabase/tests/) span 01 through 18. File 03 describes
+The [SQL checks](../supabase/tests/) span 01 through 19. File 03 describes
 live Auth and concurrency testing. Run executable suites with synthetic
 fixtures in an isolated environment. See the [current verification results](../README.md#verification)
 for the exact subset exercised locally.

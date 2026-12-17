@@ -12,6 +12,7 @@ import { LiveStaffShell } from "../components/shared/LiveStaffShell";
 
 export default function ManagementClient({
   authMode,
+  onboarding,
   staff,
   academics,
   operations,
@@ -19,6 +20,7 @@ export default function ManagementClient({
   adminManagement,
 }: {
   authMode: ClassioAuthMode;
+  onboarding?: boolean;
   staff?: AuthenticatedStaffContext;
   academics?: AcademicResult;
   operations?: LiveOperations;
@@ -31,6 +33,7 @@ export default function ManagementClient({
     return (
       <LiveStaffShell
         staff={staff}
+        onboarding={onboarding}
         academics={academics ?? { status: "unavailable" }}
         operations={operations ?? { status: "unavailable" }}
         timetable={timetable ?? { status: "unavailable" }}

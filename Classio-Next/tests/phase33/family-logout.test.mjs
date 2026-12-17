@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
@@ -208,7 +209,7 @@ test("parent route opens only the attendance view after app opt-in and a family-
   let auth = { status: "unauthenticated" };
   let family = { status: "ready", children: [{ enrollment_id: "linked" }], history: [] };
   let databaseReads = 0;
-  const config = { getAuthMode: () => mode, enabledFamilyModules: () => enabled ? ["attendance"] : [] };
+  const config = { familyOnboardingEnabled: () => false, getAuthMode: () => mode, enabledFamilyModules: () => enabled ? ["attendance"] : [] };
   const { default: StudentPage } = loadComponent("../../app/student/page.tsx", {
     "next/navigation": { redirect: (path) => { throw Error(path); } },
     "../../lib/supabase/config": config,
@@ -244,7 +245,7 @@ test("parent route opens only the attendance view after app opt-in and a family-
   assert.deepEqual(dashboard.props.modules, ["attendance"]);
   assert.equal(dashboard.props.children[0].enrollment_id, "linked");
   family = { status: "denied" };
-  await assert.rejects(StudentPage(), /family_unavailable/);
+  assert.equal((await StudentPage()).props.denied, true);
   auth = { status: "authorized", staff: { role: "teacher" } };
   await assert.rejects(StudentPage(), /\/teacher/);
   mode = "demo";
@@ -272,7 +273,7 @@ test("FamilyInvitePage keeps signedIn state on logout failure and clears on retr
   // Render with controlled state sequence matching FamilyInvitePage's 8 useState calls
   let callIndex = 0;
   let lastSignOut;
-  const { default: InvitePage } = loadComponent("../../app/family/invite/page.tsx", {
+  const { default: InvitePage } = loadComponent("../../app/family/invite/invite-client.tsx", {
     react: {
       useState: () => {
         const states = [
@@ -337,4 +338,148 @@ test("FamilyInvitePage keeps signedIn state on logout failure and clears on retr
   assert.equal(email, "");
   assert.equal(otp, "");
   assert.equal(status, "idle");
+});
+
+test("invitation page requires live mode, explicit opt-in and family database", async () => {
+  let mode = "demo", enabled = true, available = true;
+  const { default: page } = loadComponent("../../app/family/invite/page.tsx", {
+    "next/navigation": { redirect: path => { throw Error(path); } },
+    "../../../lib/supabase/config": { getAuthMode: () => mode, familyOnboardingEnabled: () => enabled },
+    "../../../lib/auth/family-access": { familyPortalAvailable: async () => available },
+    "./invite-client": { __esModule: true, default: "activation" },
+  });
+  await assert.rejects(page(), /family_unavailable/);
+  mode = "supabase";
+  enabled = false;
+  await assert.rejects(page(), /family_unavailable/);
+  enabled = true;
+  available = false;
+  await assert.rejects(page(), /family_unavailable/);
+  available = true;
+  assert.equal((await page()).type, "activation");
+});
+
+test("family delivery requires authorization and a committed invitation, never returns the code", async () => {
+  const id = "10000000-0000-0000-0000-000000000001";
+  const body = { enrollmentId: id, familyName: "Test Family", email: "Guardian@example.com" };
+  let allowed = false, enabled = false, pilot = true, issue = false, duplicate = false, mailFails = false;
+  const calls = [], users = [], messages = [];
+  const { POST } = loadComponent("../../app/api/admin/families/invitation/route.ts", {
+    "../../../../../lib/academics/admin-route-guard": {
+      UUID_RE: /^[a-f0-9-]{36}$/,
+      jsonNoStore: (v, status = 200) => Response.json(v, { status }),
+      authorizeAdminJsonPost: async () => allowed ? {
+        ok: true, staff: { schoolId: "school" }, body,
+        supabase: { rpc: async (name, args) => {
+          if (name === "is_staff_only_pilot_mode") return { data: pilot };
+          calls.push({ name, args });
+          return issue ? { data: id } : { error: { code: "42501" } };
+        } },
+      } : { ok: false, response: new Response(null, { status: 403 }) },
+    },
+    "../../../../../lib/supabase/config": { familyOnboardingEnabled: () => enabled },
+    "../../../../../lib/auth/staff-invitation-delivery": { invitationConfiguration: () => ({
+      admin: { auth: { admin: { createUser: async args => {
+        users.push(args);
+        return { error: duplicate ? { code: "email_exists" } : null };
+      } } } },
+      origin: new URL("https://school.example.com"), from: "school@example.com",
+      transport: { sendMail: async mail => {
+        if (mailFails) throw Error("sensitive SMTP details");
+        messages.push(mail);
+        return { accepted: [mail.to.address] };
+      } },
+    }) },
+  });
+  assert.equal((await POST()).status, 403);
+  allowed = true;
+  assert.equal((await POST()).status, 403);
+  enabled = true;
+  assert.equal((await POST()).status, 403);
+  pilot = false;
+  body.email = "a@x.com,b@x.com";
+  assert.equal((await POST()).status, 400);
+  assert.equal(calls.length, 0);
+  body.email = "Guardian@example.com";
+  assert.equal((await POST()).status, 409);
+  assert.equal(users.length, 0);
+  issue = true;
+  assert.deepEqual(await (await POST()).json(), { sent: true });
+  assert.deepEqual(users[0], { email: "guardian@example.com", email_confirm: false });
+  assert.equal(messages[0].to.address, users[0].email);
+  const code = messages[0].text.match(/[0-9a-f]{64}/)[0];
+  assert.equal(calls[1].args.p_token_hash, createHash("sha256").update(code).digest("hex"));
+  assert.equal(calls[1].args.p_school_id, "school");
+  assert.equal(calls[1].name, "issue_family_invitation");
+  assert.ok(messages[0].text.includes("https://school.example.com/family/invite"));
+  assert.ok(!messages[0].text.includes(body.familyName));
+  duplicate = true;
+  delete body.enrollmentId;
+  body.linkId = id;
+  assert.equal((await POST()).status, 200);
+  assert.equal(calls[2].name, "reissue_family_invitation");
+  assert.notEqual(calls[2].args.p_token_hash, calls[1].args.p_token_hash);
+  mailFails = true;
+  const failure = await POST();
+  assert.equal(failure.status, 503);
+  assert.deepEqual(await failure.json(), { issued: true, error: "Invitation delivery unconfirmed." });
+});
+
+test("family activation validates the invitation before passwordless verification and redemption", async () => {
+  const code = "d".repeat(64);
+  const state = ["Parent@example.com", code, "", false, false, false, "", true];
+  const sent = [], redeemed = [], redirects = [];
+  let index, valid = false;
+  const db = {
+    rpc: async (name, params) => {
+      if (name === "check_family_invitation") {
+        assert.deepEqual(params, { p_token: code, p_email: "parent@example.com" });
+        return { data: valid };
+      }
+      redeemed.push([name, params]);
+      return { data: { status: "active" } };
+    },
+    auth: {
+      signInWithOtp: async args => { sent.push(args); return {}; },
+      verifyOtp: async args => ({ data: { user: args.token === "123456" ? { id: "family" } : null } }),
+    },
+  };
+  const { default: Invite } = loadComponent("../../app/family/invite/invite-client.tsx", {
+    react: {
+      useState: () => { const i = index++; return [state[i], v => { state[i] = v; }]; },
+      useEffect: () => {},
+    },
+    "next/link": "a",
+    "../../../lib/supabase/client": { createSupabaseBrowserClient: () => db },
+    "../../../lib/supabase/config": { getAuthMode: () => "supabase" },
+    "../../../lib/auth/useStaffLogout": { useStaffLogout: () => ({}) },
+  });
+  const submit = async name => {
+    index = 0;
+    const form = findElement(Invite(), n => n.type === "form" && findElement(n.props.children,
+      child => child.type === "button" && child.props.children === name));
+    form.props.onSubmit({ preventDefault() {} });
+    await new Promise(resolve => setImmediate(resolve));
+  };
+  const originalWindow = globalThis.window;
+  try {
+    globalThis.window = { location: { origin: "https://school.example.com", replace: v => redirects.push(v) } };
+    await submit("Send verification email");
+    assert.equal(sent.length, 0);
+    valid = true;
+    await submit("Send verification email");
+    assert.deepEqual(sent[0].options, {
+      shouldCreateUser: false, emailRedirectTo: "https://school.example.com/auth/callback?next=/family/invite",
+    });
+    state[2] = "123456";
+    await submit("Verify code");
+    assert.equal(redeemed.length, 0);
+    await submit("Activate family account");
+    assert.deepEqual(redeemed, [["redeem_family_invitation", { p_token: code }]]);
+    assert.deepEqual(redirects, ["/student"]);
+    assert.equal(state[1], "");
+  } finally {
+    if (originalWindow === undefined) delete globalThis.window;
+    else globalThis.window = originalWindow;
+  }
 });
