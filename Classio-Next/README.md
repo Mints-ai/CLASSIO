@@ -4,14 +4,23 @@ See the [project README](../README.md) for the workspace overview and architectu
 
 ## Local development
 
-Use **Node.js 22 or newer**. From `Classio-Next/`, run:
+Use **Node.js 22 or newer**. Run the commands below from `Classio-Next/`.
+Choose a mode before starting. For a browser demo, set this line in
+`.env.local` and preserve any other local settings.
+
+```dotenv
+NEXT_PUBLIC_CLASSIO_AUTH_MODE=demo
+```
+
+For authenticated school workflows, use the [Supabase settings](#live-supabase-mode-two-role-staff-pilot) instead.
+A missing or invalid mode stops the app from loading.
 
 ```bash
 npm ci
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). The application uses browser storage by default.
+Open [http://localhost:3000](http://localhost:3000). Demo mode uses browser storage.
 
 ## Build and verify
 
@@ -66,10 +75,10 @@ or persist checkout credentials.
 
 ## PostgreSQL development
 
-The PostgreSQL endpoints can be exercised locally. The workspace UI stores its local state in the browser.
+The optional PostgreSQL endpoints serve demo state and files in explicit demo mode. Live school records use the separate Supabase migrations.
 
 1. Start PostgreSQL with `docker compose up -d db`.
-2. Copy `.env.example` to `.env.local`. Set `DATABASE_URL` and generate a value for `CLASSIO_SESSION_SECRET` using the command below.
+2. Add `DATABASE_URL` and `CLASSIO_SESSION_SECRET` to `.env.local` alongside the demo mode setting. Generate the secret using the command below.
 3. If using an existing PostgreSQL database, apply [database/schema.sql](database/schema.sql). Docker Compose applies it when creating a new database volume.
 4. Restart the development server. When a reverse proxy changes the origin seen by Next.js, set `CLASSIO_ORIGIN` to the public scheme and host.
 
@@ -82,7 +91,7 @@ The Moodle endpoint currently returns a configuration-required status. See the [
 
 ## Admissions and enrolment notifications
 
-In **School Management → Admissions**, record an application, offer a place and
+In the browser demo, use **School Management → Admissions** to record an application, offer a place and
 confirm enrolment. Alternatively, add a pupil through **Pupils & Guardians**.
 Both paths create an enrolment record, update the directory and notify the
 assigned class teacher. The pupil appears in the teacher's register with
@@ -93,8 +102,7 @@ demo additionally supports new notification syncing across sessions signed in
 to the same ChatGPT account. The server stores only teacher-relevant fields
 and isolates records by account; it does not sync fee balances or internal
 admission notes. Existing local records are not migrated automatically.
-Separate production teacher accounts and school-wide access controls still
-need the production backend. Use fictional pupil data only.
+Use fictional pupil data only. Authenticated staff accounts and school-scoped records use Supabase mode.
 
 ## Hosted demo build
 
@@ -104,19 +112,15 @@ D1 binding (`DB`), and apply the schema in `drizzle/`. Run
 `npm run build:sites` to generate the Worker bundle under `dist/server/`.
 The standard Next.js development and production build commands remain unchanged.
 
-## Phase 4 — live academic read views
+## Live academic workspaces
 
 In Supabase mode the verified staff workspace reads the current academic
 year, classes, teacher assignments and active pupil enrolments directly
 using the signed-in staff session. Administrators at AAL2 can view the
 school-wide staff and class directory; teachers see their own assignments
-and class rosters. These views are read-only and do not substitute fictional
-data on error. The existing demo workflows remain separate. Use Refresh
-records to re-read the current database.
-
-The hosted Classio app requires a server-capable Next.js deployment for
-Supabase mode; use the standard Next.js build rather than the static
-demo export. SQL migration changes are not required for these read views.
+and class rosters. The live workspace reports failed reads without substituting demo records.
+Use Refresh records to reload the database. The staff workflows below
+support authorized updates. Deploy live mode with a Next.js server.
 
 ## Live Supabase mode (two-role staff pilot)
 
@@ -130,8 +134,10 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<publishable-key>
 
 Do not commit environment files, service-role keys, or login credentials.
 
-Live `supabase` mode operates strictly as a **two-role staff pilot** (`school_admin`
-with enforced `aal2` MFA, and `teacher`):
+The default Supabase deployment is a **two-role staff pilot**. School
+administrators require `aal2` MFA. Teachers use their assigned classes.
+[Family modules](#family-learning-and-messages) require separate opt-in and a
+family-enabled database.
 
 - **Staff provisioning and verified invites** (`/api/v1/roster`, `/api/admin/staff/invitation`, `/staff/invite`):
   Direct Auth user linking and direct `school_staff` table writes are disabled
@@ -157,7 +163,7 @@ with enforced `aal2` MFA, and `teacher`):
 - **Demo isolation**: Demonstration mode (`NEXT_PUBLIC_CLASSIO_AUTH_MODE=demo`)
   remains separate and preserves all three demo workspaces.
 
-Staff invitation delivery requires B1 and migration `202612150002` plus the
+Staff invitation delivery requires migrations through `202612150002` plus the
 following server-only environment settings on the Next.js runtime:
 
 | Variable | Required value |
@@ -178,7 +184,7 @@ reissuing pending invitations that still need a delivery retry.
 
 Configure the Supabase Auth redirect allowlist for the approved server origin's
 `/auth/callback` route (with internal redirects restricted to `/`, `/login`,
-`/mfa`, `/management`, `/teacher`, and `/staff/invite`).
+`/mfa`, `/management`, `/teacher`, and `/staff/invite` for staff). The family callback is documented below.
 
 ### Staff password recovery
 
@@ -213,6 +219,8 @@ change that preserves parent authentication. Verify the hosted provider's MFA,
 password policy, email delivery, link-scanner behavior, and session invalidation
 before releasing recovery.
 
+### Family learning and messages
+
 For read-only parent attendance in an approved family-enabled environment, set
 `CLASSIO_PARENT_ATTENDANCE_ENABLED=true` on the Next.js server and open
 `/student`. The route requires the database's `is_staff_only_pilot_mode()`
@@ -220,7 +228,8 @@ to return false before offering a sign-in link for existing accounts. Approve
 the test origin's `/auth/callback?next=/student` in the Auth redirect allowlist.
 Keep the opt-in unset for the two-role staff pilot.
 
-### Family learning and messages
+The live proxy still blocks `/family/invite`. Use an existing, active family
+account with a verified pupil link. The sign-in email cannot create an account.
 
 Apply migrations through `202612170001_assigned_teacher_message_receipts.sql`
 before enabling these modules. Use a family-enabled staging database with
@@ -249,17 +258,14 @@ download it as the linked family, then revoke the link and verify that
 refresh removes access and that a fresh file request fails. Check an
 unrelated school and the staff-only deployment separately.
 
-In `classio-dev`, migrations through `202612090002` are applied while
-`202612090003_pilot_invites_register_recaps.sql` and forward migration
-`202612090004_pilot_hardening_and_boundaries.sql` remain to be applied after
-reconciling your target project's migration ledger. Automated SQL verification
-suites live under [`supabase/tests/`](../supabase/tests/) (`01`–`14`, including
-`11_staff_transfers_rollover_test.sql`, `12_complete_school_workflows_test.sql`,
-`13_pilot_invites_register_recaps_test.sql`, and
-`14_pilot_hardening_and_boundaries_test.sql`). See the
-[phase 5 checkpoint](../docs/handover/phase5-integration.md),
-[phase 6 timetable](../docs/handover/phase6-timetable.md),
-[phase 7 operations](../docs/handover/phase7-operations.md), and
-[phase 8 communications](../docs/handover/phase8-communications.md). Do not
-re-run already-applied migrations; reconcile the migration history first. A
-standard Next.js deployment is required, not the static hosted demo build.
+## Database verification
+
+Compare the target migration ledger and deployed policies with the
+[staging worksheet](../docs/handover/staging-recovery-and-scenarios.md).
+Apply missing [migrations](../supabase/migrations/) in order. Local files
+and historical handover notes cannot confirm a hosted database's current state.
+
+The [SQL checks](../supabase/tests/) span 01 through 18. File 03 describes
+live Auth and concurrency testing. Run executable suites with synthetic
+fixtures in an isolated environment. See the [current verification results](../README.md#verification)
+for the exact subset exercised locally.

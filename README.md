@@ -4,100 +4,123 @@
 
 # Classio
 
-Classio brings daily school operations, classroom activity, and child-specific progress into one platform for administrators, teachers, and families.
+Classio is a school management web app for administrators, teachers and families. It supports a browser-based demo and a separate Supabase deployment with authenticated school records.
 
-[Workspaces](#workspaces) · [Getting started](#getting-started) · [Architecture](#architecture) · [Application setup](Classio-Next/README.md) · [Security review](SECURITY-README.md)
+[Quick start](#quick-start) · [Live workspaces](#live-workspaces) · [Configuration](#supabase-configuration) · [Verification](#verification) · [Release checklist](#release-checklist)
 
-## Workspaces
+## Current status
 
-| Workspace | What it covers |
-| --- | --- |
-| **School administration** | Oversee classes, academic years, and staff provisioning/assignments; manage admissions, pupil transfers and year rollover, attendance, fees, class timetables, progress reports, transport, and family links. |
-| **Teachers** | View teaching schedules, receive class-specific enrolment notifications, mark attendance, draft lesson recaps, organise learning materials, and record pupil observations, track support actions, and manage the transport boarding register. |
-| **Parents and guardians** | Follow a child’s school day, timetable, learning materials, homework, attendance, fees, shared progress updates, school notices, activities, and their child’s transport updates. |
+**17 December 2026 · reviewed at `5b88f73` · pilot development**
 
-Teachers can save observations as drafts, share selected updates with the pupil’s family, and track follow-up actions. Families see shared updates in the child’s **Progress** workspace.
+The staff pilot and three optional family modules are implemented. The local build, offline tests and selected database checks passed. Hosted rollout and production readiness remain unverified. Use synthetic records for development and rehearsals.
 
-School administrators can record full or partial payments in **Fees**, see the updated balance, and review dated payment history. The demo saves fee records in the current browser.
+| Mode | Available workspaces | Data and access |
+| --- | --- | --- |
+| Demo | Management, teacher and family | Fictional data and browser storage. Some demo screens cover more features than the live app. |
+| Supabase staff pilot | Management and teacher | Staff sign in through Supabase Auth. Administrators require AAL2 multi-factor authentication. The database defaults to staff-only access. |
+| Family-enabled Supabase | Staff plus selected family modules | Existing family accounts can use attendance, learning and messaging when enabled. Access depends on verified pupil links and database permissions. |
 
-- **Admissions.** Track applications and offers by class, confirm enrolment, create pupil directory and fee records, and automatically notify the assigned class teacher. Direct pupil additions follow the same workflow. The new pupil is immediately available in the teacher’s register. No placeholder enrolment notifications are generated.
-- **Timetable.** School administrators can assign weekly periods for Classes 1A–4A with class, teacher, and room conflict checks. Teachers and families see the applicable schedules.
-- **Reports & Analytics.** Compare assessment checkpoints by class, subject, pupil, or score range. Review attendance by class and month, student growth, and teacher follow-ups. Open individual reports, export filtered results as CSV, or print and save to PDF. Assessment and attendance figures are sample data.
-- **Transport.** Administrators manage routes and stops, assign pupils, and post trip notices. School administrators can also update driver contact numbers. Teachers mark boarding and drop-off, and families can call their assigned driver, view their child’s status, and report travel changes. Demo updates are shared across roles in the same browser.
-- **School Notices.** Administrators post notices that teachers and families can view from their portals.
+## Quick start
 
-## Supabase integration & two-role staff pilot
-
-The main branch supports a separate authenticated Supabase live mode currently
-scoped as a **two-role staff-only pilot** (`school_admin` with MFA `aal2`, and
-`teacher`). In `supabase` mode, family portals (`/student`, `/family/invite`)
-and direct Supabase family/guardian/messaging queries and RPCs are blocked at
-both the Next.js boundary and the PostgreSQL layer (`staff_only_pilot = true`),
-while browser `demo` mode preserves all three demo roles separately.
-
-Live staff workflows cover AAL2 administrator staff provisioning and verified
-one-time `/staff/invite` activation, class assignments, atomic pupil transfers
-and academic-year rollover (`202612090001`, `202612090002`), verified staff
-invitations, atomic full-class versioned attendance registers with retained
-drafts/conflict reconciliation and correction history, and teacher-to-management
-recap revision & replacement review workflows via `/api/v1/roster`,
-`/api/v1/attendance`, and `/api/v1/recaps` (`202612090003` and forward migration
-`202612090004`).
-
-Migrations through `202612090002` are applied in `classio-dev`; review and apply
-`202612090003_pilot_invites_register_recaps.sql` and forward migration
-`202612090004_pilot_hardening_and_boundaries.sql` after reconciling your target
-project's migration history. See
-[application setup](Classio-Next/README.md#live-supabase-mode-two-role-staff-pilot),
-[operations checkpoint](docs/handover/phase7-operations.md), and
-[communications and learning checkpoint](docs/handover/phase8-communications.md).
-The prototype remains separate; hosted staging deployment of `202612090003`–`202612090004`,
-live staging end-to-end verification, and production hosting remain separate gates.
-
-## Getting started
-
-Use **Node.js 22 or newer** and npm.
+Use Node.js 22 or newer and npm. The CI workflow uses Node.js 24.24.0. Run these commands from the repository root.
 
 ```bash
-git clone https://github.com/Mints-ai/CLASSIO.git
-cd CLASSIO/Classio-Next
+cd Classio-Next
 npm ci
-npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). The local application uses browser storage by default and runs without a database. The [application setup guide](Classio-Next/README.md) covers build commands and optional PostgreSQL development.
+For the demo, create or edit `Classio-Next/.env.local` and set the following line. Preserve any other local settings.
 
-## Architecture
-
-The application uses **Next.js App Router**, **React**, **TypeScript**, and **Tailwind CSS**. The workspace UI saves local state in the browser. The optional PostgreSQL endpoints can be exercised separately in development. The hosted demo optionally syncs new teacher enrolment alerts through an account-scoped D1 store; local data and production school authentication remain separate.
-
-```mermaid
-flowchart LR
-    App["Next.js application"] --> Workspaces["Role workspaces"]
-    Workspaces --> Browser["Browser storage"]
-    App --> API["Development API"]
-    API --> Database["Local PostgreSQL"]
-    Workspaces --> Hosted["Hosted notification API"]
-    Hosted --> D1["Account-scoped D1 alerts"]
+```dotenv
+NEXT_PUBLIC_CLASSIO_AUTH_MODE=demo
 ```
+
+Run `npm run dev` from `Classio-Next/` and open [localhost:3000](http://localhost:3000). The browser demo runs without a database. The app requires an explicit `demo` or `supabase` mode and rejects missing or invalid values.
+
+## Live workspaces
+
+| Workspace | Implemented workflows |
+| --- | --- |
+| **Administration** · `/management` | Manage academic years, classes, staff invitations and assignments. Review filtered admissions, confirm enrolments, transfer pupils and roll over enrolments. Manage timetables, attendance, manual fees, transport, assessments and learning approvals. |
+| **Teacher** · `/teacher` | Review today's classes and timetable, receive enrolment alerts and open the selected class register. Save drafts, reconcile attendance conflicts, review corrections, record assessments and boarding, submit lesson recaps and exchange messages when enabled. |
+| **Family** · `/student` | Select a verified child, view monthly attendance and prior enrolment periods, respond to approved learning posts, download private files and message assigned teachers. Each module has its own switch. |
+
+### How the workflows connect
+
+- **Admissions.** Confirming an offer creates an enrolment and alerts assigned teachers. Repeated confirmation returns the existing enrolment. Fee setup and family access are separate steps.
+- **Attendance.** Registers use the school date in India. A conflicting save retains the draft for reconciliation. Family month totals count only recorded marks. Missing marks never count as absences.
+- **Learning.** Teachers submit notices, homework, materials, events, activities and lesson recaps for review. An approved recap remains visible until its replacement is approved. The private `classio-learning` bucket supports PDF, MP4 and WebM attachments.
+- **Messaging.** Verified families and currently assigned teachers can exchange private messages. Retrying a failed send reuses its request ID. **Sent** means the database accepted the message. **Delivered** means the recipient's app fetched and acknowledged it. There is no human read receipt.
+
+### Access limits
+
+Staff invitations and password recovery use `/staff/invite` and `/staff/recovery`. Family sign-in uses an email link for an existing account. Live `/family/invite` remains blocked by the proxy, and the live staff shell has no family-management tab. Family timetable, fees, transport and progress screens remain outside the live module list.
+
+## Supabase configuration
+
+Use a server-capable Next.js deployment. Configure the following settings in `Classio-Next/.env.local` for local development or in the deployment environment.
+
+```dotenv
+NEXT_PUBLIC_CLASSIO_AUTH_MODE=supabase
+NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<publishable-key>
+
+CLASSIO_PARENT_ATTENDANCE_ENABLED=false
+CLASSIO_FAMILY_LEARNING_ENABLED=false
+CLASSIO_FAMILY_MESSAGING_ENABLED=false
+```
+
+1. Reconcile the target database ledger with the [18 ordered migrations](supabase/migrations/) from `202612020001` through [`202612170001`](supabase/migrations/202612170001_assigned_teacher_message_receipts.sql). Apply missing migrations in order. The latest migration restricts existing conversations to current assignments and adds delivery receipts.
+2. Configure [staff authentication and email delivery](Classio-Next/README.md#live-supabase-mode-two-role-staff-pilot) and [password recovery](Classio-Next/README.md#staff-password-recovery). Keep server secrets and SMTP credentials out of source control and public environment variables.
+3. For the staff pilot, leave all family flags off. For an approved family environment, verify that `is_staff_only_pilot_mode()` returns `false`, configure the [family callback and modules](Classio-Next/README.md#family-learning-and-messages), then enable only the required flags. Messaging enables both ends of the conversation.
+4. Restart the server after configuration changes. Rebuild when changing public build settings. Application flags control navigation. Supabase policies and database functions authorize data access.
+
+Use the [synthetic seed](supabase/seed/dev_seed.sql) only in an isolated development database. The optional demo PostgreSQL schema, legacy bridge and draft SQL files are separate from the ordered Supabase migrations.
+
+## Verification
+
+| Check at `5b88f73` | Result |
+| --- | --- |
+| Node.js regression tests | 78 passed, 0 failed |
+| TypeScript and Next.js production build | Passed using offline build settings |
+| Fresh PostgreSQL 16 database | All 18 migrations and the synthetic seed applied with local Supabase Auth and Storage fixtures |
+| Selected SQL suites | 08, 09, 13, 14 and 18 passed. Coverage includes messaging, access revocation, storage, registers, recap review and pilot boundaries. |
+| Hosted Supabase and browser journeys | Pending. The local fixtures do not exercise hosted email, managed Storage or live sessions. |
+
+Run the application checks from `Classio-Next/` after installing dependencies and configuring a mode.
+
+```bash
+node --import ./tests/register-loader.mjs --test tests/*.test.mjs tests/phase33/*.test.mjs
+npm run typecheck
+npm run build
+```
+
+[Offline CI](.github/workflows/offline-ci.yml) checks whitespace, installs locked dependencies and runs these checks on pull requests to `main` and manual dispatch. SQL suites and deployment are separate. [SQL test 03](supabase/tests/03_invitation_mfa_concurrency_test_plan.sql) is a live Auth and concurrency test plan.
+
+## Release checklist
+
+Record expected and observed results in the [staging and recovery worksheet](docs/handover/staging-recovery-and-scenarios.md). All four shared school scenarios are still marked pending.
+
+- [ ] Reconcile hosted schema, policies, private storage and migration history.
+- [ ] Rehearse invitations, password setup, MFA, recovery and deactivated-staff access removal.
+- [ ] Verify admission alerts, teacher-to-parent attendance, teacher reassignment and approved private files across two synthetic schools. Include two-session attendance conflicts and messaging receipts.
+- [ ] Compare demo and live screens in light and dark themes at 390, 768 and 1440 px. Check keyboard focus, unsaved edits, zoom and sidebar overlap.
+- [ ] Restore database records and private objects together in isolation. Verify contents and permissions before production rollout.
+
+The [security review](SECURITY-README.md) covers an earlier revision, `94a3934`. Revalidate its findings against the deployment candidate.
+
+## Repository guide
+
+The web app uses Next.js App Router, React, TypeScript and Tailwind CSS. Live workspaces use authenticated Supabase reads and database functions alongside server-authorized Next.js route handlers.
 
 | Path | Purpose |
 | --- | --- |
-| [`Classio-Next/app/`](Classio-Next/app/) | Application routes, role navigation, and workspace components |
-| [`Classio-Next/app/components/shared/`](Classio-Next/app/components/shared/) | Shared dashboard components, browser persistence, and pupil observation data |
-| [`Classio-Next/app/api/`](Classio-Next/app/api/) | Auth logout, staff-pilot `/api/v1/{roster,attendance,recaps}`, AAL2 `/api/admin/*`, demo endpoints, and Moodle entry point |
-| [`Classio-Next/lib/`](Classio-Next/lib/) | Auth, Supabase helpers, server-enforced academic/admin handlers, session, and database utilities |
-| [`Classio-Next/database/`](Classio-Next/database/) | PostgreSQL schema for local development |
-| [`supabase/`](supabase/) | Supabase SQL migrations (`202612020001`–`202612090004`), synthetic dev seed, and SQL test suites (`01`–`14`) |
-| [`Classio-Next/worker/`](Classio-Next/worker/) and [`Classio-Next/drizzle/`](Classio-Next/drizzle/) | Hosted demo Worker and D1 notification schema |
-
-## Development status
-
-> [!NOTE]
-> Classio is under active development. A school pilot requires server-enforced access controls, verified guardian-to-pupil relationships, and durable school records. Use fictional records during local development.
-
-The [security review](SECURITY-README.md) records the findings and the commit it covers.
+| [Application](Classio-Next/app/) · [shared workspaces](Classio-Next/app/components/shared/) | Role pages, navigation, demo views and live components |
+| [API routes](Classio-Next/app/api/) · [application libraries](Classio-Next/lib/) | Staff actions, academic workflows, authentication, Supabase clients and types. The Moodle endpoint currently returns `needs_setup`. |
+| [Application tests](Classio-Next/tests/) · [database tests](supabase/tests/) | Offline regressions, synthetic SQL checks and live test plans |
+| [Demo database](Classio-Next/database/) · [Worker](Classio-Next/worker/) · [D1 schema](Classio-Next/drizzle/) | Optional demo services and account-scoped enrolment alerts. See [demo setup](Classio-Next/README.md#hosted-demo-build). |
+| [Handover](docs/handover/) · [mobile roadmap](docs/handover/mobile-roadmap.md) | Operational notes and shared backend contracts. This repository contains the web app. Mobile client integration is tracked separately. |
 
 ## Contributing
 
-Create a branch from `main`. Run `npm run typecheck` and `npm run build` from `Classio-Next/`. In the pull request, describe the affected workflows and the checks you ran. For workspace changes, verify the relevant roles on desktop and narrow screens.
+Branch from `main`, run the checks above and describe the affected roles and test results in the pull request. For UI changes, check narrow and desktop layouts. For database changes, include a forward migration and a focused SQL test.
