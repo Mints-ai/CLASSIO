@@ -1,6 +1,6 @@
 import {createSupabaseServerClient} from "../supabase/server";
 import type {FamilyChild,FamilyEnrollmentHistory} from "../types/database";
-export type FamilyResolution={status:"ready";children:FamilyChild[];history:FamilyEnrollmentHistory[];historyUnavailable?:boolean;schoolId:string}|{status:"denied"|"unavailable"|"migration_required"};
+export type FamilyResolution={status:"ready";userId:string;children:FamilyChild[];history:FamilyEnrollmentHistory[];historyUnavailable?:boolean;schoolId:string}|{status:"denied"|"unavailable"|"migration_required"};
 export async function resolveLiveFamily():Promise<FamilyResolution>{
  try{
   const db=await createSupabaseServerClient();
@@ -17,6 +17,6 @@ export async function resolveLiveFamily():Promise<FamilyResolution>{
   const hist=await db.rpc("get_my_family_enrollment_history");
   const historyUnavailable=Boolean(hist.error);
   const history=(!hist.error&&Array.isArray(hist.data)?hist.data:[]) as FamilyEnrollmentHistory[];
-  return {status:"ready",schoolId:profile.school_id,children:children.data??[],history,historyUnavailable};
+  return {status:"ready",userId:user.id,schoolId:profile.school_id,children:children.data??[],history,historyUnavailable};
  }catch{return {status:"unavailable"};}
 }

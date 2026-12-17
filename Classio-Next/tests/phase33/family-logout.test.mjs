@@ -78,7 +78,7 @@ test("LiveFamilyDashboard renders logout failure, disables pending button and re
       }),
     },
     "../../lib/supabase/client": { createSupabaseBrowserClient: () => ({}) },
-    "../components/shared/LiveMessagesWorkspace": { LiveMessagesWorkspace: "test-messages" },
+    "../components/shared/LiveMessagesWorkspace": { LiveMessagesWorkspace: "test-messages", useMessageDrafts: () => [{}, () => {}] },
     "../components/shared/LiveLearningWorkspace": { LiveFamilyLearning: "test-learning" },
     "./LiveFamilyAttendance": { LiveFamilyAttendance: "test-attendance" },
     "../components/shared/LiveTimetableWorkspace": { clock: v => String(v) },
@@ -137,7 +137,7 @@ test("family attendance reads the selected enrollment and distinguishes empty, f
         return new Promise(resolve => reads.push({ id: args.p_enrollment_id, resolve }));
       },
     }) },
-    "../components/shared/LiveMessagesWorkspace": { LiveMessagesWorkspace: "test-messages" },
+    "../components/shared/LiveMessagesWorkspace": { LiveMessagesWorkspace: "test-messages", useMessageDrafts: () => [{}, () => {}] },
     "../components/shared/LiveLearningWorkspace": { LiveFamilyLearning: "test-learning" },
     "./LiveFamilyAttendance": {
       LiveFamilyAttendance: ({ rows }) => rows.length

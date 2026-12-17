@@ -881,7 +881,9 @@ export function LiveAcademicWorkspace({
               ? `Promote ${modal.studentName}`
               : `Enrolment history · ${modal.studentName}`
           }
-          onClose={() => !busy && setModal(null)}
+          protectEdits={modal.kind !== "history"}
+          busy={busy}
+          onClose={() => setModal(null)}
         >
           {modal.kind === "history" && adminData ? (
             <div className="space-y-3 text-sm">

@@ -4,7 +4,7 @@ import {useEffect,useState} from "react";
 import {useStaffLogout} from "../../lib/auth/useStaffLogout";
 import {createSupabaseBrowserClient} from "../../lib/supabase/client";
 import type {FamilyChild,FamilyEnrollmentHistory,TimetablePeriod,AttendanceStatus,FamilyFee,FamilyTransport,FamilyAssessment} from "../../lib/types/database";
-import {LiveMessagesWorkspace} from "../components/shared/LiveMessagesWorkspace";
+import {LiveMessagesWorkspace, useMessageDrafts} from "../components/shared/LiveMessagesWorkspace";
 import {LiveFamilyLearning} from "../components/shared/LiveLearningWorkspace";
 import {LiveFamilyAttendance} from "./LiveFamilyAttendance";
 import {clock} from "../components/shared/LiveTimetableWorkspace";
@@ -17,6 +17,7 @@ export default function LiveFamilyDashboard({children:childrenList,history:histo
  const [selected,setSelected]=useState(childrenList[0]?.enrollment_id??""),[priorEnrollmentId,setPriorEnrollmentId]=useState(""),[workspaceTab,setTab]=useState<Tab>(modules[0]),[load,setLoad]=useState<Load>({key:""}),[epoch,setEpoch]=useState(0),[historyState,setHistoryState]=useState<{rows:FamilyEnrollmentHistory[];unavailable:boolean}>({rows:historyList,unavailable:historyUnavailable});
  const tab:Tab=modules.some(k=>k===workspaceTab)?workspaceTab:modules[0];
  const {signOut,signingOut,logoutError}=useStaffLogout();
+ const messageDrafts = useMessageDrafts(signingOut);
  const child=childrenList.find(c=>c.enrollment_id===selected);
  const childHistory=child?historyState.rows.filter(h=>h.school_id===child.school_id&&h.student_id===child.student_id&&h.enrollment_id!==child.enrollment_id):[];
  const historySupportedTab=tab==="attendance"||tab==="fees"||tab==="progress";
@@ -47,7 +48,7 @@ export default function LiveFamilyDashboard({children:childrenList,history:histo
  {!child?<section className="rounded-3xl bg-white p-6">No current verified child enrollment is linked to your family. Contact your school.</section>:<>
  <section className="rounded-3xl bg-white p-5"><label className="block text-sm">Choose child<select value={selected} onChange={e=>{setSelected(e.target.value);setPriorEnrollmentId("");if(tab==="attendance")refresh();}} className="mt-1 block w-full rounded-xl border p-3">{childrenList.map(c=><option key={c.enrollment_id} value={c.enrollment_id}>{c.pupil_name} · {c.class_name}</option>)}</select></label><p className="mt-3 text-sm text-slate-500">Roll number {child.roll_number}</p></section>
  {modules.length>1&&<nav className="flex flex-wrap gap-2 rounded-3xl bg-white p-3">{modules.map(k=><button key={k} aria-pressed={tab===k} onClick={()=>{if(tab!==k&&(tab==="attendance"||k==="attendance"))refresh();setTab(k);}} className={"rounded-full px-4 py-2 capitalize "+(tab===k?"bg-indigo-700 text-white":"bg-slate-100")}>{k}</button>)}</nav>}
- {tab==="messages"?<LiveMessagesWorkspace key={child.enrollment_id} child={child} pollingPaused={signingOut}/>:tab==="learning"?<LiveFamilyLearning key={child.enrollment_id} child={child}/>:<section className="rounded-3xl bg-white p-5"><div className="flex justify-between"><h2 className="text-lg font-semibold capitalize">{tab}</h2><button className="rounded-full border px-3 py-1.5 text-xs" onClick={refresh}>Refresh</button></div>
+ {tab==="messages"?<LiveMessagesWorkspace draftState={messageDrafts} key={child.enrollment_id} child={child} pollingPaused={signingOut}/>:tab==="learning"?<LiveFamilyLearning key={child.enrollment_id} child={child}/>:<section className="rounded-3xl bg-white p-5"><div className="flex justify-between"><h2 className="text-lg font-semibold capitalize">{tab}</h2><button className="rounded-full border px-3 py-1.5 text-xs" onClick={refresh}>Refresh</button></div>
  {historySupportedTab&&historyState.unavailable&&<p role="alert" className="mt-3 text-sm text-amber-800">Enrolment history is temporarily unavailable. Select Refresh to try again.</p>}
  {historySupportedTab&&childHistory.length>0&&<label className="mt-3 block text-sm">Enrolment period<select value={priorEnrollmentId} onChange={e=>{setPriorEnrollmentId(e.target.value);if(tab==="attendance")refresh();}} className="mt-1 block w-full rounded-xl border p-2.5 text-sm"><option value="">Current · {child.class_name} (Roll {child.roll_number})</option>{childHistory.map(h=><option key={h.enrollment_id} value={h.enrollment_id}>Prior ({h.status}) · {h.class_name} · {h.academic_year_name} (Roll {h.roll_number})</option>)}</select></label>}
  {load.key!==key?<p role="status" className="mt-3 text-slate-500">{tab==="attendance"?"Loading attendance…":"Loading live records…"}</p>:load.error?<p role="alert" className="mt-3 text-red-700">{tab==="attendance"?"Unable to load attendance. Select Refresh to try again.":"Unable to load the live records. No sample data is displayed."}</p>:null}

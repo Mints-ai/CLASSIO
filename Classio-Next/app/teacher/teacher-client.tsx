@@ -30,7 +30,7 @@ export default function TeacherClient({
 
   if (authMode === "supabase") {
     if (!staff) return <ServiceUnavailableView retryHref="/teacher" />;
-    return <LiveStaffShell messagingEnabled={messagingEnabled} staff={staff} academics={academics ?? {status:"unavailable"}} operations={operations ?? {status:"unavailable"}} timetable={timetable ?? {status:"unavailable"}} />;
+    return <LiveStaffShell key={staff.userId} messagingEnabled={messagingEnabled} staff={staff} academics={academics ?? {status:"unavailable"}} operations={operations ?? {status:"unavailable"}} timetable={timetable ?? {status:"unavailable"}} />;
   }
 
   return (

@@ -511,7 +511,9 @@ export function LiveLearningWorkspace({
         <SharedModalBackdrop
           title={editing.mode === "new" ? "Create draft" : editing.mode === "replace" ? "Create replacement draft" : "Edit draft"}
           subtitle={editing.mode === "replace" ? `Current approved recap "${editing.target.title}" remains visible until approved.` : undefined}
-          onClose={() => !busy && setEditing(null)}
+          protectEdits
+          busy={busy}
+          onClose={() => setEditing(null)}
         >
           <form className="space-y-3 text-sm" onSubmit={save}>
             {editing.mode === "new" && (
@@ -592,7 +594,9 @@ export function LiveLearningWorkspace({
         <SharedModalBackdrop
           title={review.status === "approved" ? "Publish this post?" : "Request revisions"}
           subtitle={review.post.title}
-          onClose={() => !busy && setReview(null)}
+          protectEdits
+          busy={busy}
+          onClose={() => setReview(null)}
         >
           <form
             className="space-y-3"

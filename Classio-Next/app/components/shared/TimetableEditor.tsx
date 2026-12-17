@@ -171,7 +171,7 @@ export function TimetableEditor({
       )}
 
       {editor && (
-        <SharedModalBackdrop title={editor.original ? "Edit period" : "Add period"} onClose={close}>
+        <SharedModalBackdrop title={editor.original ? "Edit period" : "Add period"} protectEdits busy={busy} onClose={close}>
           <form onSubmit={save} className="space-y-4 text-sm">
             <div className="grid grid-cols-2 gap-3">
               <label>Class<select className={inputClass} value={editor.draft.grade} onChange={(event) => update("grade", event.target.value)}>
@@ -195,7 +195,7 @@ export function TimetableEditor({
             <label className="block">Lesson notes (optional)<textarea rows={2} maxLength={limits.description} className={inputClass} value={editor.draft.description} onChange={(event) => update("description", event.target.value)} /></label>
             {error && <p role="alert" className="text-red-700 dark:text-red-300">{error}</p>}
             <div className="flex flex-wrap justify-end gap-2">
-              <button type="button" className={secondaryButton} disabled={busy} onClick={close}>Cancel</button>
+              <button type="reset" className={secondaryButton} disabled={busy}>Cancel</button>
               <button type="submit" className={primaryButton} disabled={busy}>Save period</button>
             </div>
           </form>

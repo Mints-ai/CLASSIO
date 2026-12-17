@@ -220,7 +220,14 @@ test("family messaging acknowledges only incoming messages from the selected chi
     window: { setInterval(fn) { tick = fn; }, clearInterval() {} },
     document: { hidden: false },
   });
-  const render = () => { index = 0; return LiveMessagesWorkspace({ child }); };
+  let drafts = {
+    one: { enrollmentId: "a", text: "Current child draft" },
+    two: { enrollmentId: "b", text: "Sibling draft" },
+  };
+  const render = () => {
+    index = 0;
+    return LiveMessagesWorkspace({ child, draftState: [drafts, update => { drafts = update(drafts); }] });
+  };
   const flush = () => new Promise(resolve => setImmediate(resolve));
   render();
   const stop = effect();
@@ -235,10 +242,12 @@ test("family messaging acknowledges only incoming messages from the selected chi
   await flush();
   assert.deepEqual(receipts, [{ p_school_id: "school", p_thread_id: "one", p_message_ids: ["incoming"] }]);
   assert.ok(findElement(render(), node => node.props.children === "New"));
+  assert.equal(findElement(render(), node => node.type === "textarea").props.value, "Current child draft");
   threads = [];
   tick();
   await flush();
   assert.equal(findElement(render(), node => node.props.children === "New"), undefined);
+  assert.deepEqual(drafts, { two: { enrollmentId: "b", text: "Sibling draft" } });
   cleanup();
 });
 
@@ -274,7 +283,7 @@ test("teacher message polling pauses during sign-out and resumes when sign-out f
   });
   const startPollingEffect = pollingPaused => {
     effects.length = 0;
-    LiveMessagesWorkspace({ pollingPaused });
+    LiveMessagesWorkspace({ pollingPaused, draftState: [{}, () => {}] });
     return effects[0]();
   };
 
@@ -333,7 +342,7 @@ for (const screen of ["staff", "MFA"]) {
         "./LiveExtendedWorkspace": { LiveExtendedWorkspace: "test-live-extended" },
         "./LiveFamilyManagement": { LiveFamilyManagement: "test-live-families" },
         "./LiveLearningWorkspace": { LiveLearningWorkspace: "test-live-learning" },
-        "./LiveMessagesWorkspace": { LiveMessagesWorkspace: "test-live-messages" },
+        "./LiveMessagesWorkspace": { LiveMessagesWorkspace: "test-live-messages", useMessageDrafts: () => [{}, () => {}] },
         "./LiveOperationsWorkspace": { LiveOperationsWorkspace: "test-live-operations" },
         "./LiveTeacherRegister": { LiveTeacherRegister: "test-live-teacher-register" },
         "./LiveTeacherOverview": { LiveTeacherOverview: "test-live-teacher-overview" },

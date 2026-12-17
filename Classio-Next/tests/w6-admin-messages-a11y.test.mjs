@@ -158,6 +158,67 @@ test("SharedModalBackdrop sets dialog role, aria-modal, and tabIndex=-1 for focu
   assert.equal(tree.props.children.props.tabIndex, -1);
 });
 
+test("edited forms guard Escape, backdrop, close, Cancel and reload until reverted or discarded", t => {
+  const listeners = {};
+  let discard = false, prompts = 0, closes = 0;
+  const previous = globalThis.window;
+  globalThis.window = {
+    addEventListener(name, fn) { listeners[name] = fn; },
+    removeEventListener(name) { delete listeners[name]; },
+    confirm() { prompts++; return discard; },
+  };
+  t.after(() => {
+    if (previous === undefined) delete globalThis.window;
+    else globalThis.window = previous;
+  });
+  const refs = [], effects = [];
+  let index;
+  const { SharedModalBackdrop } = loadModule("../app/components/shared/BentoShell.tsx", {
+    react: {
+      useRef(value) { return refs[index++] ??= { current: value }; },
+      useEffect(fn) { effects.push(fn); },
+    },
+    "react-dom": { flushSync: fn => fn() },
+    "lucide-react": new Proxy({}, { get: () => "icon" }),
+  });
+  const render = (busy = false) => {
+    index = 0;
+    return SharedModalBackdrop({ title: "Review", protectEdits: true, busy, onClose() { closes++; } });
+  };
+  const fields = [{ type: "textarea", value: "Original" }, { type: "checkbox", checked: true }];
+  const tree = render();
+  tree.props.children.props.ref.current = { focus() {}, querySelectorAll: () => fields };
+  const cleanup = effects.map(fn => fn());
+  const escape = () => listeners.keydown({ key: "Escape", stopPropagation() {} });
+  const backdrop = {};
+  fields[0].value = "Changed";
+  escape();
+  tree.props.onClick({ target: backdrop, currentTarget: backdrop });
+  findElement(tree, n => n.props["aria-label"] === "Close").props.onClick();
+  let prevented = 0;
+  tree.props.onReset({ preventDefault() { prevented++; } });
+  listeners.beforeunload({ preventDefault() { prevented++; } });
+  assert.equal(prevented, 2);
+  assert.equal(prompts, 4);
+  assert.equal(closes, 0);
+  render(true);
+  escape();
+  assert.equal(prompts, 4);
+  render();
+  fields[0].value = "Original";
+  listeners.beforeunload({ preventDefault: assert.fail });
+  escape();
+  assert.equal(closes, 1);
+  assert.equal(prompts, 4);
+  fields[1].checked = false;
+  discard = true;
+  escape();
+  assert.equal(prompts, 5);
+  assert.equal(closes, 2);
+  cleanup.forEach(fn => fn());
+  assert.deepEqual(listeners, {});
+});
+
 test("LiveAcademicWorkspace distinguishes invite acceptance and staff membership labels", () => {
   const { LiveAcademicWorkspace } = loadModule("../app/components/shared/LiveAcademicWorkspace.tsx", {
     react: {
@@ -205,7 +266,7 @@ test("LiveAcademicWorkspace distinguishes invite acceptance and staff membership
   assert.match(text, /Membership: Inactive/);
 });
 
-test("LiveMessagesWorkspace shows Retry on failed send, preserves draft and idempotency key, then confirms submission", async () => {
+test("LiveMessagesWorkspace isolates drafts across threads and keeps retry IDs until successful submission", async () => {
   let stateVals = {
     threads: [{ id: "th-1", school_id: "s1", enrollment_id: "e1", pupil_name: "Anaya", counterpart: "Ms. Meera", last_message_at: "2026-12-17T00:00:00Z" }],
     contacts: [],
@@ -213,21 +274,23 @@ test("LiveMessagesWorkspace shows Retry on failed send, preserves draft and idem
     contact: "",
     messages: [],
     loadedThread: "th-1",
-    draft: "Hello teacher",
-    busy: false,
-    sendState: "idle",
+    opening: false,
+    sentThread: "",
     error: "",
     loaded: true,
     epoch: 0,
   };
+  stateVals.threads.push({ id: "th-2", school_id: "s1", enrollment_id: "e2", counterpart: "Second" });
   const keys = Object.keys(stateVals);
   let idx = 0;
-  const attemptRef = { current: null };
+  let drafts = {};
+  const setDrafts = update => { drafts = update(drafts); };
   const calls = [];
   let failFirst = true;
 
   const { LiveMessagesWorkspace } = loadModule("../app/components/shared/LiveMessagesWorkspace.tsx", {
     react: {
+      useRef: current => ({ current }),
       useState: () => {
         const key = keys[idx++];
         return [stateVals[key], next => {
@@ -235,7 +298,6 @@ test("LiveMessagesWorkspace shows Retry on failed send, preserves draft and idem
         }];
       },
       useEffect: () => {},
-      useRef: () => attemptRef,
     },
     "../../../lib/supabase/client": {
       createSupabaseBrowserClient: () => ({
@@ -253,7 +315,7 @@ test("LiveMessagesWorkspace shows Retry on failed send, preserves draft and idem
 
   const render = () => {
     idx = 0;
-    return LiveMessagesWorkspace({});
+    return LiveMessagesWorkspace({ draftState: [drafts, setDrafts] });
   };
   const find = (node, match) => {
     if (Array.isArray(node)) return node.map(c => find(c, match)).find(Boolean);
@@ -261,26 +323,43 @@ test("LiveMessagesWorkspace shows Retry on failed send, preserves draft and idem
     return match(node) ? node : find(node.props.children, match);
   };
 
+  const input = () => find(render(), n => n.type === "textarea").props;
+  const switchThread = () => find(render(), n => n.props["aria-pressed"] === false).props.onClick();
+  input().onChange({ target: { value: "Hello teacher" } });
   const form = find(render(), n => n.type === "form");
-  await form.props.onSubmit({ preventDefault: () => {} });
+  await Promise.all([form.props.onSubmit({ preventDefault() {} }), form.props.onSubmit({ preventDefault() {} })]);
+  assert.equal(calls.length, 1);
 
   const failedTree = render();
-  assert.equal(stateVals.draft, "Hello teacher");
-  assert.equal(stateVals.sendState, "failed");
+  assert.equal(input().value, "Hello teacher");
+  assert.equal(drafts["th-1"].state, "failed");
   assert.match(collectText(failedTree), /Retry/);
+  switchThread();
+  assert.equal(input().value, "");
+  assert.doesNotMatch(collectText(render()), /Retry/);
+  input().onChange({ target: { value: "Second message" } });
+  switchThread();
+  assert.equal(input().value, "Hello teacher");
+  assert.match(collectText(render()), /Retry/);
 
-  const retryForm = find(failedTree, n => n.type === "form");
+  const retryForm = find(render(), n => n.type === "form");
   await retryForm.props.onSubmit({ preventDefault: () => {} });
 
   const sentTree = render();
   assert.equal(calls.length, 2);
   assert.equal(calls[0].args.p_request_id, calls[1].args.p_request_id);
-  assert.equal(stateVals.draft, "");
-  assert.equal(stateVals.sendState, "sent");
+  assert.equal(input().value, "");
+  assert.equal(drafts["th-1"], undefined);
+  assert.equal(drafts["th-2"].text, "Second message");
   assert.match(collectText(sentTree), /Message sent/);
   assert.doesNotMatch(collectText(sentTree), /Delivered/);
+  stateVals.loadedThread = "th-1";
   stateVals.messages = [{ id: "msg-new", sender_role: "teacher", body: "Hello", created_at: "2026-12-17T00:00:00Z" }];
   assert.match(collectText(render()), /· Sent/);
   stateVals.messages[0].delivered_at = "2026-12-17T00:00:01Z";
   assert.match(collectText(render()), /· Delivered/);
+  switchThread();
+  assert.equal(input().value, "Second message");
+  input().onChange({ target: { value: "" } });
+  assert.deepEqual(drafts, {});
 });

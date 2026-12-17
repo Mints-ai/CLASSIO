@@ -21,7 +21,7 @@ import type { AuthenticatedStaffContext } from "../../../lib/auth/server-auth";
 import { useStaffLogout } from "../../../lib/auth/useStaffLogout";
 import type { AcademicResult, AdminAcademicManagementResult } from "../../../lib/academics/live-academics";
 import type { LiveEnrollmentNotice, LiveOperations } from "../../../lib/academics/live-operations";
-import {LiveMessagesWorkspace} from "./LiveMessagesWorkspace";
+import {LiveMessagesWorkspace, useMessageDrafts} from "./LiveMessagesWorkspace";
 import {LiveLearningWorkspace} from "./LiveLearningWorkspace";
 import { LiveExtendedWorkspace } from "./LiveExtendedWorkspace";
 import { LiveTimetableWorkspace } from "./LiveTimetableWorkspace";
@@ -38,6 +38,7 @@ type LiveTab = "overview" | "classes" | "people" | "admissions" | "operations" |
 export function LiveStaffShell({ messagingEnabled = false, staff, academics, operations, timetable, adminManagement }: { messagingEnabled?: boolean; staff: AuthenticatedStaffContext; academics: AcademicResult; operations: LiveOperations; timetable: TimetableResult; adminManagement?: AdminAcademicManagementResult }) {
   const router = useRouter();
   const { signOut, signingOut, logoutError } = useStaffLogout();
+  const messageDrafts = useMessageDrafts(signingOut);
   const logoutInProgress = useRef(false);
   const [activeView, setActiveView] = useState<LiveTab>("overview");
   const [selectedClassId, setSelectedClassId] = useState("");
@@ -193,7 +194,7 @@ export function LiveStaffShell({ messagingEnabled = false, staff, academics, ope
           <h2 className="font-semibold">New pupil enrolled</h2><p className="text-sm">{unread[0].pupilName} · {unread[0].className}</p><button className="mt-2 rounded-full bg-emerald-700 px-4 py-2 text-sm text-white" onClick={()=>void openNotice(unread[0])}>View enrolment details</button>
         </section>}
         {activeView === "messages" ? (
-          showMessages ? <LiveMessagesWorkspace key={staff.staffId} pollingPaused={signingOut} /> : <p>Messaging unavailable.</p>
+          showMessages ? <LiveMessagesWorkspace draftState={messageDrafts} key={staff.staffId} pollingPaused={signingOut} /> : <p>Messaging unavailable.</p>
         ) : activeView === "learning" ? (
           <LiveLearningWorkspace schoolId={staff.schoolId} staffId={staff.staffId} isAdmin={isAdmin} academics={academics} />
         ) : activeView === "fees" || activeView === "transport" || activeView === "reports" ? (

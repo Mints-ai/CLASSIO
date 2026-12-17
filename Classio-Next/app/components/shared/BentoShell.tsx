@@ -43,22 +43,58 @@ export interface NotificationItem {
   onClick: () => void;
 }
 
+// Include unnamed controlled inputs (timetable) and unchecked boxes, which FormData skips.
+function formSnapshot(panel: HTMLDivElement | null) {
+  const fields = panel?.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
+    "form input, form select, form textarea",
+  );
+  return JSON.stringify(Array.from(fields ?? [], field =>
+    field.type === "checkbox" || field.type === "radio" ? (field as HTMLInputElement).checked : field.value
+  ));
+}
+
 export function SharedModalBackdrop({
   title,
   subtitle,
   onClose,
   children,
   drawer = false,
+  protectEdits = false,
+  busy = false,
 }: {
   title: string;
   subtitle?: string;
   onClose: () => void;
   children: ReactNode;
   drawer?: boolean;
+  protectEdits?: boolean;
+  busy?: boolean;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+  const original = useRef<string | null>(null);
+  const hasChanges = () => original.current !== null && formSnapshot(panelRef.current) !== original.current;
+  function requestClose() {
+    if (busy) return;
+    if (hasChanges() && !window.confirm("Discard unsaved changes?")) return;
+    onClose();
+  }
+  const onCloseRef = useRef(requestClose);
+  onCloseRef.current = requestClose;
+
+  useEffect(() => {
+    if (!protectEdits) return;
+    original.current = formSnapshot(panelRef.current);
+    function warn(event: BeforeUnloadEvent) {
+      if (!hasChanges()) return;
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      original.current = null;
+      window.removeEventListener("beforeunload", warn);
+    };
+  }, [protectEdits]);
 
   useEffect(() => {
     const previous = typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null;
@@ -107,7 +143,12 @@ export function SharedModalBackdrop({
       aria-modal="true"
       aria-label={title}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) requestClose();
+      }}
+      onReset={(event) => {
+        if (!protectEdits) return;
+        event.preventDefault();
+        requestClose();
       }}
     >
       <div
@@ -125,14 +166,17 @@ export function SharedModalBackdrop({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            disabled={busy}
+            onClick={requestClose}
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[#64748B] transition hover:rotate-90 hover:bg-slate-200 hover:text-[#0F172A] dark:bg-white/10 dark:text-slate-300 dark:hover:bg-white/15"
             aria-label="Close"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="classio-scroll flex-1 overflow-y-auto px-6 py-5">{children}</div>
+        <div className="classio-scroll flex-1 overflow-y-auto px-6 py-5">
+          {protectEdits ? <fieldset className="min-w-0" disabled={busy}>{children}</fieldset> : children}
+        </div>
       </div>
     </div>
   );
