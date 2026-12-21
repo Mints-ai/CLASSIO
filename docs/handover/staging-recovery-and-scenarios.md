@@ -8,24 +8,24 @@ Use this worksheet to record staging verification, database/migration reconcilia
 
 | Version | Migration File | Hosted Ledger Status | Notes |
 | :--- | :--- | :--- | :--- |
-| `202612020001` | `202612020001_core_schools_staff_academics.sql` | Pending ledger check | Core schools, profiles, staff, years, classes, students |
-| `202612020002` | `202612020002_families_guardians_links_invitations.sql` | Pending ledger check | Families, guardians, verified links, invitations, devices |
-| `202612020003` | `202612020003_invitation_redemption_and_device_rpcs.sql` | Pending ledger check | Invitation redemption & lifecycle RPCs |
-| `202612030001` | `202612030001_admissions_notifications_attendance.sql` | Pending ledger check | Admissions, enrolment notifications, daily attendance |
-| `202612030002` | `202612030002_timetable_family_reads.sql` | Pending ledger check | Timetable, GiST exclusion, family projections |
-| `202612030003` | `202612030003_fees_transport_assessments.sql` | Pending ledger check | Fees, transport, assessments, family projections |
-| `202612030004` | `202612030004_family_communications_learning.sql` | Pending ledger check | Invitations, family conversations, learning approval |
-| `202612030005` | `202612030005_private_learning_storage.sql` | Pending ledger check | Private `classio-learning` bucket & attachment guards |
-| `202612080001` | `202612080001_guardian_privacy_and_auth_hardening.sql` | Applied on `classio-dev` | Suspended-family guard + AAL2 `student_guardian_links.notes` RPC |
-| `202612090001` | `202612090001_staff_provisioning_and_assignments.sql` | Applied on `classio-dev` | Staff invite provisioning & assignments |
-| `202612090002` | `202612090002_transfers_rollover_and_history.sql` | Applied on `classio-dev` | Transfers, rollover, and history |
-| `202612090003` | `202612090003_pilot_invites_register_recaps.sql` | Applied on `classio-dev` | Pilot invites, register drafts/versions, recaps |
-| `202612090004` | `202612090004_pilot_hardening_and_boundaries.sql` | Applied on `classio-dev` | Pilot hardening & boundaries |
-| `202612100001` | `202612100001_learning_storage_hardening.sql` | Pending hosted check | Metadata MIME/size validation & stale pending cleanup |
-| `202612150001` | `202612150001_staff_offboarding_authorization.sql` | Pending hosted check | Staff offboarding authorization & session invalidation |
-| `202612150002` | `202612150002_staff_invitation_activation.sql` | Pending hosted check | Staff invitation token & activation lifecycle |
-| `202612150003` | `202612150003_staff_password_recovery.sql` | Pending hosted check | Staff password recovery & audit controls |
-| `202612170001` | `202612170001_assigned_teacher_message_receipts.sql` | Pending hosted check | Assigned teacher contacts and recipient acknowledgements |
+| `202612020001` | `202612020001_core_schools_staff_academics.sql` | Objects present on `classio-dev` | Core schools, profiles, staff, years, classes, students |
+| `202612020002` | `202612020002_families_guardians_links_invitations.sql` | Objects present on `classio-dev` | Families, guardians, verified links, invitations, devices |
+| `202612020003` | `202612020003_invitation_redemption_and_device_rpcs.sql` | Objects present on `classio-dev` | Invitation redemption & lifecycle RPCs |
+| `202612030001` | `202612030001_admissions_notifications_attendance.sql` | Objects present on `classio-dev` | Admissions, enrolment notifications, daily attendance |
+| `202612030002` | `202612030002_timetable_family_reads.sql` | Objects present on `classio-dev` | Timetable, GiST exclusion, family projections |
+| `202612030003` | `202612030003_fees_transport_assessments.sql` | Objects present on `classio-dev` | Fees, transport, assessments, family projections |
+| `202612030004` | `202612030004_family_communications_learning.sql` | Objects present on `classio-dev` | Invitations, family conversations, learning approval |
+| `202612030005` | `202612030005_private_learning_storage.sql` | Objects present on `classio-dev` | Private `classio-learning` bucket (`public=false`, 25 MB) & 3 RLS policies verified |
+| `202612080001` | `202612080001_guardian_privacy_and_auth_hardening.sql` | Verified on `classio-dev` | `student_guardian_links.notes` hidden (`OK_HIDDEN`) + AAL2 RPC present |
+| `202612090001` | `202612090001_staff_provisioning_and_assignments.sql` | Verified on `classio-dev` | Staff invite provisioning & assignments |
+| `202612090002` | `202612090002_transfers_rollover_and_history.sql` | Verified on `classio-dev` | Transfers, rollover, and history |
+| `202612090003` | `202612090003_pilot_invites_register_recaps.sql` | Verified on `classio-dev` | Pilot invites, register drafts/versions, recaps |
+| `202612090004` | `202612090004_pilot_hardening_and_boundaries.sql` | Verified on `classio-dev` | `staff_only_pilot = false` observed on `classio-dev` |
+| `202612100001` | `202612100001_learning_storage_hardening.sql` | Verified on `classio-dev` | Re-audit confirmed 0 missing tables/RPCs |
+| `202612150001` | `202612150001_staff_offboarding_authorization.sql` | Verified on `classio-dev` | `admin_set_staff_active` and `admin_issue_staff_invitation` present |
+| `202612150002` | `202612150002_staff_invitation_activation.sql` | Verified on `classio-dev` | Re-audit confirmed 0 missing tables/RPCs |
+| `202612150003` | `202612150003_staff_password_recovery.sql` | Verified on `classio-dev` | Re-audit confirmed 0 missing tables/RPCs |
+| `202612170001` | `202612170001_assigned_teacher_message_receipts.sql` | Verified on `classio-dev` | Re-audit confirmed 0 missing tables/RPCs |
 
 SQL Verification Suites: `supabase/tests/01` through `18` (`18_learning_storage_hardening_test.sql`).
 
