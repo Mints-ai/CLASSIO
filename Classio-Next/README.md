@@ -43,18 +43,20 @@ Run `npm start` after building to serve the compiled application locally.
 ### Offline verification in GitHub Actions
 
 The [Offline verification workflow](../.github/workflows/offline-ci.yml) runs
-on pull requests targeting `main` and supports manual dispatch. Pull request
-runs test GitHub's proposed merge result and check whitespace against the PR
-base. Manual runs test the selected revision and check that commit for
-whitespace errors.
+on pushes to `main`, pull requests targeting `main`, and manual dispatch.
+Push runs test the pushed tip and check whitespace in the aggregate diff from
+the previous tip. If a push creates `main`, the check compares against an empty
+tree. Pull request runs test GitHub's proposed merge result and check whitespace
+against the PR base. Manual runs check the selected commit against its first
+parent, or the empty tree for a root commit.
 
 Use Node.js 24.24.0 and Bash in a clean checkout without private environment
 files to reproduce the checks. From the repository root, replace
-`BASE_COMMIT` with the commit you are comparing against. For the manual
-dispatch equivalent, use `git show --check --format= HEAD` instead.
+`BASE_COMMIT` with the pre-push tip or PR base. For manual dispatch, run
+`git show --check --format= --diff-merges=first-parent HEAD --`.
 
 ```bash
-git diff --check BASE_COMMIT HEAD
+git diff --check BASE_COMMIT HEAD --
 cd Classio-Next
 export NEXT_PUBLIC_CLASSIO_AUTH_MODE=supabase
 export NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:1
