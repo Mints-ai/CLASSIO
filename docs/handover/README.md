@@ -16,6 +16,7 @@
 | Phase 3.3 smoke test, fixture cleanup and team handoff | [Closeout checklist](phase33-closeout.md) |
 | Phase 8 implemented workflows, verified scope and release requirements | [Phase 8 handover](phase8-communications.md) |
 | Team ownership, migration review and staging | [Team workflow](team-workflow.md) |
+| Shared Supabase migration history, mobile compatibility and release gates | [Schema reconciliation and release handover](supabase-schema-reconciliation.md) |
 
 ## Foundation and team integration
 
