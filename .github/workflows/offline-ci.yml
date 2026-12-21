@@ -1,6 +1,8 @@
 name: Offline verification
 
 on:
+  push:
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -36,12 +38,28 @@ jobs:
       - name: Check Git whitespace
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
         run: |
-          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
-            git diff --check "${PR_BASE_SHA:?Missing pull request base SHA}" HEAD
-          else
-            git show --check --format= HEAD
-          fi
+          case "$GITHUB_EVENT_NAME" in
+            pull_request)
+              git diff --check "${PR_BASE_SHA:?Missing pull request base SHA}" HEAD --
+              ;;
+            push)
+              base="${PUSH_BEFORE_SHA:?Missing pre-push SHA}"
+              if [[ "$base" =~ ^0+$ ]]; then
+                # A newly created branch has no previous commit.
+                base=$(git mktree </dev/null)
+              fi
+              git diff --check "$base" HEAD --
+              ;;
+            workflow_dispatch)
+              git show --check --format= --diff-merges=first-parent HEAD --
+              ;;
+            *)
+              echo "Unexpected workflow event" >&2
+              exit 1
+              ;;
+          esac
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
