@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { LiveFamilyManagement } from "./LiveFamilyManagement";
 import { useRouter } from "next/navigation";
 import {
@@ -44,6 +44,9 @@ export function LiveStaffShell({ onboarding = false, messagingEnabled = false, s
   const [activeView, setActiveView] = useState<LiveTab>("overview");
   const [selectedClassId, setSelectedClassId] = useState("");
   const [darkMode, setDarkMode] = useState(false);
+  const [refreshing, startRefresh] = useTransition();
+  // A refresh that leaves the same server result in place cannot make it current.
+  const [operationsAtRefresh, setOperationsAtRefresh] = useState<LiveOperations | null>(null);
 
   const isAdmin = staff.role === "school_admin";
   const [selectedNoticeId,setSelectedNoticeId]=useState<string|null>(null);
@@ -53,8 +56,10 @@ export function LiveStaffShell({ onboarding = false, messagingEnabled = false, s
   const selectedNotice=notices.find(n=>n.id===selectedNoticeId);
 
   const refreshWorkspace = useCallback(() => {
-    if (!logoutInProgress.current && !signingOut) router.refresh();
-  }, [router, signingOut]);
+    if (logoutInProgress.current || signingOut) return;
+    setOperationsAtRefresh(operations);
+    startRefresh(() => router.refresh());
+  }, [operations, router, signingOut, startRefresh]);
 
   async function handleSignOut() {
     if (logoutInProgress.current || signingOut) return;
@@ -233,7 +238,8 @@ export function LiveStaffShell({ onboarding = false, messagingEnabled = false, s
         ) : !isAdmin && activeView === "overview" ? (
           <LiveTeacherOverview
             academics={academics}
-            operations={operations}
+            operations={operations === operationsAtRefresh ? { status: "unavailable" } : operations}
+            attendanceLoading={refreshing}
             timetable={timetable}
             schoolId={staff.schoolId}
             staffId={staff.staffId}

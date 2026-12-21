@@ -171,3 +171,57 @@ test("LiveTeacherOverview shows empty day message and unavailable academics aler
   });
   assert.match(collectText(unavailableTree), /Your live academic assignments could not be loaded/);
 });
+
+function attendanceOverviewProps(pupils = [{ enrollmentId: "e1" }, { enrollmentId: "e2" }]) {
+  return {
+    schoolId: "s1",
+    staffId: "t1",
+    academics: { status: "ready", data: {
+      year: { id: "y1", name: "2026-2027" },
+      classes: [{ id: "c1", name: "Class 4A", pupils }],
+      staff: [],
+    } },
+    timetable: { status: "ready", periods: [] },
+    onOpenRegister: () => {},
+    onOpenTimetable: () => {},
+  };
+}
+
+const readyAttendance = (attendance) => ({ status: "ready", admissions: [], notices: [], attendance, today: "2026-12-15" });
+
+test("teacher overview hides stale counts while refreshing and after failure, then displays recovered data", () => {
+  const Overview = loadTeacherOverview();
+  const props = attendanceOverviewProps();
+  const previous = readyAttendance({ e1: "present", e2: "present" });
+  assert.match(collectText(Overview({ ...props, operations: previous })), /Present Today: 2 of 2 pupils/);
+
+  for (const status of ["unavailable", "migration_required"]) {
+    const failed = collectText(Overview({ ...props, operations: { status } }));
+    assert.match(failed, /Attendance unavailable/);
+    assert.doesNotMatch(failed, /Present Today:|Register Marked:|Marked today:/);
+  }
+
+  const loading = collectText(Overview({ ...props, operations: previous, attendanceLoading: true }));
+  assert.match(loading, /Loading attendance/);
+  assert.doesNotMatch(loading, /Present Today:|Register Marked:|Marked today:/);
+
+  const recovered = collectText(Overview({ ...props, operations: readyAttendance({ e1: "present", e2: "absent" }) }));
+  assert.match(recovered, /Present Today: 1 of 2 pupils/);
+  assert.match(recovered, /Marked today: 2 \/ 2/);
+});
+
+test("teacher overview distinguishes zero present, an unmarked register, and an empty roster", () => {
+  const Overview = loadTeacherOverview();
+  const props = attendanceOverviewProps();
+  const zero = collectText(Overview({ ...props, operations: readyAttendance({ e1: "absent", e2: "absent" }) }));
+  assert.match(zero, /Present Today: 0 of 2 pupils/);
+  assert.match(zero, /Register Marked: 2 of 2 marked/);
+
+  const unmarked = collectText(Overview({ ...props, operations: readyAttendance({ e1: "not_marked" }) }));
+  assert.match(unmarked, /Attendance not yet marked/);
+  assert.doesNotMatch(unmarked, /Present Today:|Marked today:/);
+
+  const empty = collectText(Overview({ ...attendanceOverviewProps([]), operations: readyAttendance({}) }));
+  assert.match(empty, /No enrolled pupils/);
+  assert.doesNotMatch(empty, /Present Today:|Marked today:/);
+});
