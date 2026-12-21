@@ -313,6 +313,9 @@ for (const screen of ["staff", "MFA"]) {
     let requests = 0;
     let refreshes = 0;
     let timer;
+    let refreshing = false;
+    let stateIndex = 0;
+    const state = [];
     const effects = [];
     const logoutRef = { current: false };
     const errorMessage = "Sign-out could not be completed. Your session may still be active. Please try again.";
@@ -333,6 +336,12 @@ for (const screen of ["staff", "MFA"]) {
       ? loadComponent("../../app/components/shared/LiveStaffShell.tsx", {
         react: {
           ...componentReact,
+          useState(initial) {
+            const index = stateIndex++;
+            if (!(index in state)) state[index] = initial;
+            return [state[index], value => { state[index] = value; }];
+          },
+          useTransition: () => [refreshing, callback => callback()],
           useRef: () => logoutRef,
           useEffect: effect => effects.push(effect),
         },
@@ -379,13 +388,15 @@ for (const screen of ["staff", "MFA"]) {
         "../../lib/supabase/client": {},
         "../../lib/auth/mfa-helpers": {},
       }).default;
+    let operations = { status: "ready", admissions: [], notices: [], attendance: {}, today: "2026-12-03" };
     const render = (messagingEnabled = false, role = screen === "staff" ? "teacher" : "school_admin") => {
       effects.length = 0;
+      stateIndex = 0;
       return component({
         messagingEnabled,
         staff: { fullName: "Dev Staff", schoolName: "Test School", schoolCode: "TEST", role, aal: "aal1" },
         academics: { status: "ready", data: { year: null, classes: [], staff: [] } },
-        operations: { status: "ready", admissions: [], notices: [], attendance: {}, today: "2026-12-03" },
+        operations,
         timetable: { status: "ready", periods: [] },
       });
     };
@@ -408,8 +419,16 @@ for (const screen of ["staff", "MFA"]) {
       assert.equal(initial.props.onResetDemo, undefined);
       stopTimer = effects[0]();
       timer();
-      refreshWorkspace = findElement(initial, node => node.type === "test-live-teacher-overview" || node.type === "test-live-academics").props.onRefresh;
+      const overview = tree => findElement(tree, node => node.type === "test-live-teacher-overview").props;
+      refreshWorkspace = overview(initial).onRefresh;
       assert.equal(refreshes, 1);
+      assert.equal(overview(initial).operations, operations);
+      refreshing = true;
+      assert.equal(overview(render()).attendanceLoading, true);
+      refreshing = false;
+      assert.equal(overview(render()).operations.status, "unavailable");
+      operations = { ...operations };
+      assert.equal(overview(render()).operations, operations);
     }
     const first = handler(control(initial))();
     if (screen === "staff") {

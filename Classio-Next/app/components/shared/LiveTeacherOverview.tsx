@@ -19,6 +19,7 @@ const card =
 export function LiveTeacherOverview({
   academics,
   operations,
+  attendanceLoading = false,
   timetable,
   schoolId,
   staffId,
@@ -28,6 +29,7 @@ export function LiveTeacherOverview({
 }: {
   academics: AcademicResult;
   operations: LiveOperations;
+  attendanceLoading?: boolean;
   timetable: TimetableResult;
   schoolId: string;
   staffId: string;
@@ -37,7 +39,6 @@ export function LiveTeacherOverview({
 }) {
   const [spotlightId, setSpotlightId] = useState("");
   const [selectedMetricId, setSelectedMetricId] = useState("marked");
-  void onRefresh;
 
   if (academics.status !== "ready") {
     return (
@@ -90,37 +91,29 @@ export function LiveTeacherOverview({
   const activeSlot = todaySlots.find((slot) => slot.id === spotlightId) ?? todaySlots[0] ?? null;
 
   const totalPupils = classes.reduce((sum, cls) => sum + cls.pupils.length, 0);
-  const attendanceMap = operations.status === "ready" ? operations.attendance : null;
-  const markedCount = attendanceMap
-    ? classes.reduce(
-        (sum, cls) =>
-          sum +
-          cls.pupils.filter((pupil) => {
-            const st = attendanceMap[pupil.enrollmentId];
-            return st === "present" || st === "absent";
-          }).length,
-        0,
-      )
-    : 0;
-  const presentCount = attendanceMap
-    ? classes.reduce(
-        (sum, cls) =>
-          sum +
-          cls.pupils.filter((pupil) => attendanceMap[pupil.enrollmentId] === "present").length,
-        0,
-      )
-    : 0;
+  const attendance = !attendanceLoading && operations.status === "ready" ? operations : null;
+  const classCounts = attendance && classes.map(({ pupils }) => {
+    let marked = 0;
+    let present = 0;
+    for (const { enrollmentId } of pupils) {
+      const status = attendance.attendance[enrollmentId];
+      if (status === "present" || status === "absent") marked++;
+      if (status === "present") present++;
+    }
+    return { marked, present };
+  });
+  const totals = classCounts && classCounts.reduce(
+    (sum, counts) => ({ marked: sum.marked + counts.marked, present: sum.present + counts.present }),
+    { marked: 0, present: 0 },
+  );
 
-  const markedPercent = totalPupils > 0 ? Math.round((markedCount / totalPupils) * 100) : 0;
-  const presentPercent = totalPupils > 0 ? Math.round((presentCount / totalPupils) * 100) : 0;
-
-  const pulseMetrics: CircularRingItem[] = [
+  const pulseMetrics: CircularRingItem[] = attendance && totals && totals.marked > 0 ? [
     {
       id: "marked",
       label: "Register Marked",
-      subtitle: `${markedCount} of ${totalPupils} marked`,
-      percent: markedPercent,
-      delta: operations.status === "ready" ? operations.today : "Unavailable",
+      subtitle: `${totals.marked} of ${totalPupils} marked`,
+      percent: Math.round((totals.marked / totalPupils) * 100),
+      delta: attendance.today,
       stroke: "#6366F1",
       track: "#E0E7FF",
       badgeBg: "bg-indigo-50 dark:bg-indigo-500/15",
@@ -129,15 +122,15 @@ export function LiveTeacherOverview({
     {
       id: "present",
       label: "Present Today",
-      subtitle: `${presentCount} of ${totalPupils} pupils`,
-      percent: presentPercent,
+      subtitle: `${totals.present} of ${totalPupils} pupils`,
+      percent: Math.round((totals.present / totalPupils) * 100),
       delta: `${classes.length} ${classes.length === 1 ? "class" : "classes"}`,
       stroke: "#10B981",
       track: "#D1FAE5",
       badgeBg: "bg-emerald-50 dark:bg-emerald-500/15",
       badgeText: "text-emerald-700 dark:text-emerald-200",
     },
-  ];
+  ] : [];
 
   return (
     <div className="flex flex-col gap-5">
@@ -254,7 +247,7 @@ export function LiveTeacherOverview({
             </button>
           </div>
 
-          <div className="mt-3 grid grid-cols-2 gap-3">
+          {pulseMetrics.length > 0 ? <div className="mt-3 grid grid-cols-2 gap-3">
             {pulseMetrics.map((metric) => (
               <CircularRing
                 key={metric.id}
@@ -263,7 +256,21 @@ export function LiveTeacherOverview({
                 onSelect={() => setSelectedMetricId(metric.id)}
               />
             ))}
-          </div>
+          </div> : (
+            <div className="mt-3 rounded-[20px] border border-slate-100 bg-[#FAFBFD] p-4 text-sm text-slate-700 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-200">
+              <p role={totalPupils > 0 && !attendanceLoading && !attendance ? "alert" : "status"}>
+                {totalPupils === 0 ? "No enrolled pupils in your assigned classes."
+                  : attendanceLoading ? "Loading attendance…"
+                  : !attendance ? "Attendance unavailable. Today’s marks could not be loaded."
+                  : "Attendance not yet marked today."}
+              </p>
+              {totalPupils > 0 && !attendanceLoading && !attendance && onRefresh && (
+                <button type="button" onClick={onRefresh} className="mt-2 font-medium text-indigo-700 underline dark:text-indigo-300">
+                  Retry attendance
+                </button>
+              )}
+            </div>
+          )}
         </section>
       </div>
 
@@ -272,13 +279,8 @@ export function LiveTeacherOverview({
           Your assigned classes
         </h3>
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {classes.map((cls) => {
-            const classMarked = attendanceMap
-              ? cls.pupils.filter((p) => {
-                  const st = attendanceMap[p.enrollmentId];
-                  return st === "present" || st === "absent";
-                }).length
-              : null;
+          {classes.map((cls, index) => {
+            const counts = classCounts?.[index];
             return (
               <article
                 key={cls.id}
@@ -294,9 +296,9 @@ export function LiveTeacherOverview({
                   <p className="mt-1 text-xs text-[#64748B] dark:text-slate-400">
                     {cls.subject_focus || "Assigned class"} · {cls.pupils.length} pupils
                   </p>
-                  {classMarked !== null && (
+                  {counts && cls.pupils.length > 0 && (
                     <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
-                      Marked today: {classMarked} / {cls.pupils.length}
+                      {counts.marked > 0 ? `Marked today: ${counts.marked} / ${cls.pupils.length}` : "Attendance not yet marked today."}
                     </p>
                   )}
                 </div>
