@@ -6,7 +6,9 @@ Use this worksheet to record staging verification, database/migration reconcilia
 
 ## 1. Migration & Schema Comparison (Page 7)
 
-| Version | Migration File | Hosted Ledger Status | Notes |
+> **Ledger vs. catalog note:** The table below preserves historical object-presence checks recorded on `classio-dev`. **Object presence does not verify migration ledger history.** A read-only audit run via [hosted_audit_readonly.sql](../../supabase/checks/hosted_audit_readonly.sql) (see [Hosted schema audit guide](hosted-schema-audit.md)) must confirm both catalog shape and `supabase_migrations.schema_migrations` version records separately before any ledger repair or release sign-off.
+
+| Version | Migration File | Catalog / Historical Status | Notes |
 | :--- | :--- | :--- | :--- |
 | `202612020001` | `202612020001_core_schools_staff_academics.sql` | Objects present on `classio-dev` | Core schools, profiles, staff, years, classes, students |
 | `202612020002` | `202612020002_families_guardians_links_invitations.sql` | Objects present on `classio-dev` | Families, guardians, verified links, invitations, devices |
@@ -27,7 +29,7 @@ Use this worksheet to record staging verification, database/migration reconcilia
 | `202612150003` | `202612150003_staff_password_recovery.sql` | Verified on `classio-dev` | Re-audit confirmed 0 missing tables/RPCs |
 | `202612170001` | `202612170001_assigned_teacher_message_receipts.sql` | Verified on `classio-dev` | Re-audit confirmed 0 missing tables/RPCs |
 
-SQL Verification Suites: `supabase/tests/01` through `18` (`18_learning_storage_hardening_test.sql`).
+SQL Verification Suites: `supabase/tests/01` through `19` (`19_family_onboarding_test.sql`). `03_invitation_mfa_concurrency_test_plan.sql` is a live Auth/concurrency test plan.
 
 ---
 
